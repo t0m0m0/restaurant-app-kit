@@ -81,6 +81,8 @@ function ShopRow({ shop, onPress }: { shop: Shop; onPress: () => void }) {
             source={{ uri: photo }}
             style={{ width: THUMBNAIL, height: THUMBNAIL }}
             contentFit="cover"
+            // 店の写真を端末に保存しない(メモリにだけ持つ)
+            cachePolicy="memory"
             accessible={false}
           />
         ) : null}

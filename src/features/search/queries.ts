@@ -36,10 +36,17 @@ export function useShopSearch(place: SearchPlace | undefined) {
   });
 }
 
-/** 検索結果のキャッシュから店を探す。店舗データは端末に保存しないので、キャッシュになければ undefined */
+/**
+ * 検索結果のキャッシュから店を探す。店舗データは端末に保存しないので、キャッシュになければ undefined。
+ * 同じ店が複数の検索結果にあるときは、いちばん新しく取得したものを使う
+ */
 export function findCachedShop(client: QueryClient, id: string): Shop | undefined {
-  for (const [, data] of client.getQueriesData<SearchResponse>({ queryKey: [SEARCH_KEY] })) {
-    const shop = data?.shops.find((s) => s.id === id);
+  const queries = client
+    .getQueryCache()
+    .findAll({ queryKey: [SEARCH_KEY] })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
+  for (const query of queries) {
+    const shop = (query.state.data as SearchResponse | undefined)?.shops.find((s) => s.id === id);
     if (shop) return shop;
   }
   return undefined;

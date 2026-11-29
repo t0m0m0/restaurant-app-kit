@@ -71,6 +71,8 @@ export default function ShopScreen() {
               backgroundColor: colors.placeholder,
             }}
             contentFit="cover"
+            // 店の写真を端末に保存しない(メモリにだけ持つ)
+            cachePolicy="memory"
             accessibilityLabel={`${shop.name}の写真`}
           />
           <PhotoCredit />
