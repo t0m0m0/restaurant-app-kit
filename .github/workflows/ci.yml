@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          # package-lock.json はフェーズ1でできる。それまではキャッシュしない
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+
+      # プロジェクト作成前(package.json がない間)は check.sh も何もせず通る
+      - name: Install dependencies
+        if: hashFiles('package.json') != ''
+        run: npm ci
+
+      # 型チェック、テスト、APIキー漏れ・クレジット表記のチェック。
+      # .claude/tdd-red はコミットされないので、CI では常に Green(全テスト通過)を求める。
+      # テストは fetch をモックするので HOTPEPPER_API_KEY は渡さない
+      - name: Run checks
+        run: scripts/check.sh

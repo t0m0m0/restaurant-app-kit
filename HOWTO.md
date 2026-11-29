@@ -9,29 +9,32 @@ SPEC.md
 CLAUDE.md
 scripts/check.sh
 scripts/guard-tests.sh
+scripts/install-plugins.sh
 .claude/settings.json
 .claude/skills/hotpepper-api/SKILL.md
 .claude/agents/spec-reviewer.md
 ```
 
 ```sh
-chmod +x scripts/check.sh scripts/guard-tests.sh
+chmod +x scripts/check.sh scripts/guard-tests.sh scripts/install-plugins.sh
 git init && git add -A && git commit -m "Add spec and Claude Code setup"
 ```
 
-Claude Code の中でプラグインとスキルを入れる。
-
-```
-/plugin install expo@claude-plugins-official
-/plugin marketplace add anthropics/knowledge-work-plugins
-/plugin install design@knowledge-work-plugins
-```
+プラグイン(スキル)を入れる。使うのは Expo の公式スキル(`expo@claude-plugins-official`)と、アクセシビリティレビュー用の `design@knowledge-work-plugins` の2つ。どちらも `.claude/settings.json` の `enabledPlugins` に書いてあるが、入っていなければ次を実行してから Claude Code を起動し直す。
 
 ```sh
-npx skills add vercel-labs/agent-skills --skill react-native-skills
+scripts/install-plugins.sh
 ```
 
-`/context` で CLAUDE.md が読み込まれていること、`/hooks` で Stop フックが登録されていることを確認する。
+画面の実装は Expo の公式スキルに任せるので、ほかの React Native 向けスキルは入れない。
+
+クラウドのセッション(claude.ai/code)では、プロジェクトの設定に書いたプラグインが自動では入らないことがある。プラグインは Claude の起動時に読み込まれるので、クラウド環境の設定の Setup script に次を入れておく。
+
+```sh
+if [ -x restaurant-app-kit/scripts/install-plugins.sh ]; then (cd restaurant-app-kit && scripts/install-plugins.sh); fi
+```
+
+`/context` で CLAUDE.md が読み込まれていること、`/hooks` で Stop フックが登録されていること、`/skills` で `hotpepper-api` と Expo のスキル(`expo-overview` など)と `design:accessibility-review` が出ていることを確認する。
 
 ## 2. SPEC.md を自分の言葉で詰める(任意)
 
@@ -83,6 +86,7 @@ scripts/check.sh で型チェックが通り、テストが失敗することを
 ```
 /rename phase1-green
 フェーズ1の Red のコミットで書かれたテストを通す実装をして。テストファイルは編集しないで。
+先に expo-overview スキルを読み、SPEC.md の「UIとデザイン」から作業に合うスキルを選んで読んで。
 テストを1つずつ通して、全部通ったらリファクタリングして。
 画面も SPEC.md のとおりに作って、シミュレーターのスクリーンショットで示して。
 最後に scripts/check.sh を実行して、コマンドと出力を見せて。
@@ -91,8 +95,10 @@ scripts/check.sh で型チェックが通り、テストが失敗することを
 ### 検証とレビュー
 
 ```
-/verify
+/run
 ```
+
+`/run` でアプリを起動し、変更した画面が実際に動くことを確かめる。
 
 画面を作ったフェーズでは、アクセシビリティレビューを回す。
 
@@ -126,6 +132,7 @@ spec-reviewer サブエージェントで、フェーズ1の差分を SPEC.md �
 
 - 　基本的にhttps://code.claude.com/docs/ja/best-practicesに従う
 - `scripts/check.sh` は Stop フックで毎ターン走る。Red の段階(`.claude/tdd-red` があるとき)はテストが失敗していることを、Green の段階はテストがすべて通ることを確かめる。条件を満たしていないと、Claude はターンを終えずに直しにいく
+- スキルの使いどころ: ホットペッパーAPIまわりは `hotpepper-api`、Expo のコードと画面は `expo-overview` を入口に SPEC.md の「UIとデザイン」に挙げたスキル、画面のレビューは `design:accessibility-review`。`spec-reviewer` サブエージェントには `hotpepper-api` を先に読み込ませてある
 - `scripts/guard-tests.sh` は PreToolUse フック。Green の段階で Edit や Write によるテストファイルの編集を止める。Bash 経由の書き換えまでは防げないので、spec-reviewer が Red のコミットからテストが変わっていないかを確認する
 - `eas submit` と本番デプロイは settings.json で禁止してある。ストア提出は自分で行う
 - アフィリエイトはリクルートの書面承諾が取れてから、フェーズ4で有効にする

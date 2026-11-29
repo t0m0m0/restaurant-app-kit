@@ -119,8 +119,13 @@ function applyExclusions(shops: Shop[], rules: ExclusionRule[], ctx: ExclusionCo
 - 計測は予約ボタンのタップ数だけ。店舗データと位置情報は送らない
 
 ## UIとデザイン
-画面の実装は Expo の公式Skillsに任せる。独自のデザインルールはこの SPEC.md に書かない。画面を作る前に、作業に合うSkillを読む。
+画面の実装は Expo の公式Skills(`expo@claude-plugins-official` プラグイン)に任せる。独自のデザインルールはこの SPEC.md に書かない。Expo の作業では最初に `expo-overview` を読み、そのうえで作業に合うSkillを読む。ほかの React Native 向けのスキルは使わない。
 
+- `expo-overview`: Expo と EAS の作業の入口。最初に読む
+- `expo-project-structure`: フェーズ1のプロジェクト作成とフォルダ構成
+- `expo-router`: 画面遷移、タブ、モーダル、動的ルート
+- `expo-data-fetching`: TanStack Query での取得、キャッシュ、読み込み中とエラーの状態、API Routes の呼び出し
+- `eas-hosting`: API Routes の EAS Hosting へのデプロイと、サーバー側の環境変数
 - `expo-native-ui`: 画面全体の作り。iOS は Apple HIG のスタイル、コントロール、SF Symbols に沿う
 - `expo-design-system`: テーマ、色、余白、文字サイズのトークンと共通コンポーネント。フェーズ1で土台を作り、以降はそれを使う
 - `expo-ui`: @expo/ui で SwiftUI と Jetpack Compose のネイティブ部品を使う場面
@@ -128,7 +133,7 @@ function applyExclusions(shops: Shop[], rules: ExclusionRule[], ctx: ExclusionCo
 
 ### アクセシビリティレビュー
 画面を作ったフェーズでは、最後に `design:accessibility-review` で画面をレビューする。
-1. そのフェーズで作った、または変えた画面すべてを、iOS と Android のシミュレーターでスクリーンショットに撮る。ライトモードとダークモードの両方。文字サイズを最大にした状態も1枚撮る
+1. そのフェーズで作った、または変えた画面すべてを、iOS と Android のシミュレーターでスクリーンショットに撮る。ライトモードとダークモードの両方。文字サイズを最大にした状態も1枚撮る。手元にシミュレーターがない環境(クラウドのセッションなど)では、`eas-simulator` スキルでリモートのシミュレーターを使う
 2. スクリーンショットを `docs/screenshots/phase<N>/` に保存する
 3. `design:accessibility-review` に渡してレビューする。基準は WCAG 2.1 AA に加えて、モバイルの基準で見る。タップ領域は iOS で 44pt、Android で 48dp 以上。端末の文字サイズ設定に追従すること。スクリーンリーダー用のラベルがあること
 4. 指摘のうち、AA の基準を満たさないものは直す。直したら撮り直して再レビューする

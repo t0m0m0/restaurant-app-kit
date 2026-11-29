@@ -31,6 +31,15 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/guard-tests.sh"
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*__wrap_up",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/japanese-guard/japanese-guard.py"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -55,10 +64,27 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/pr-goal.sh reset"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/japanese-guard/japanese-guard.py"
+          }
+        ]
       }
     ]
   },
   "enabledPlugins": {
-    "expo@claude-plugins-official": true
+    "expo@claude-plugins-official": true,
+    "design@knowledge-work-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "knowledge-work-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/knowledge-work-plugins"
+      }
+    }
   }
 }
