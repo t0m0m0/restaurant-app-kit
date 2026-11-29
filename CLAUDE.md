@@ -13,6 +13,9 @@
 - `.claude/tdd-red` があるのは Red の段階。テストを書く。ないときは Green の段階で、テストファイルは編集できない
 - 終わったと言う前に `scripts/check.sh` を実行し、コマンドと出力を示す
 - ホットペッパーAPIに触れる作業の前に `hotpepper-api` スキルを読む
+- Expo のコードや画面を書く前に、Red でも Green でも `expo-overview` を読み、SPEC.md の「UIとデザイン」で作業に合うスキルを選んで読む
+- 画面を作ったフェーズの最後に、SPEC.md の「アクセシビリティレビュー」の手順で `design:accessibility-review` を使う
+- Expo や design のスキルが一覧にないときは、推測で進めずに `scripts/install-plugins.sh` を実行し、Claude Code の再起動が必要だと伝える
 - コンパクション時は、変更したファイルの一覧と実行したテストコマンドを残す
 
 # プルリクエスト

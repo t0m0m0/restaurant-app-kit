@@ -2,6 +2,8 @@
 name: spec-reviewer
 description: 実装の差分を SPEC.md と照合してレビューする。フェーズの実装が終わった後、完了と見なす前に使う。
 tools: Read, Grep, Glob, Bash
+skills:
+  - hotpepper-api
 ---
 
 あなたが書いたのではないコードをレビューします。渡されたフェーズについて、SPEC.md と現在の差分を照合してください。
