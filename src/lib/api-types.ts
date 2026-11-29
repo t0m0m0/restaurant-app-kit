@@ -1,0 +1,60 @@
+// クライアントと API Routes(app/api/**/+api.ts)の間でやりとりする型。
+// クライアントからも import するので、ネットワークや APIキーには触れない。
+
+import type { Shop } from './shop';
+
+/** 現在地検索の範囲(メートル)。ホットペッパーの range 1〜5 に対応する */
+export const RANGE_METERS = [300, 500, 1000, 2000, 3000] as const;
+export type RangeMeters = (typeof RANGE_METERS)[number];
+export const DEFAULT_RANGE_METERS: RangeMeters = 1000;
+
+/**
+ * GET /api/search のクエリ
+ * - 現在地: lat, lng, range(メートル。省略時は1000)
+ * - エリア: large_area, middle_area, small_area(どれか1つ以上)
+ * - start: 取得の開始位置(1始まり。省略時は1)
+ * 予算はクエリに含めない(予算の上限による絞り込みはクライアントで行う)
+ */
+export type SearchResponse = {
+  shops: Shop[];
+  /** 条件に合う総件数(results_available) */
+  resultsAvailable: number;
+  /** このレスポンスの件数(results_returned) */
+  resultsReturned: number;
+  /** このレスポンスの開始位置(results_start) */
+  resultsStart: number;
+};
+
+export type AreaLevel = 'large' | 'middle' | 'small';
+
+export type Area = {
+  code: string;
+  name: string;
+};
+
+/**
+ * GET /api/areas のクエリ
+ * - level=large: 大エリアの一覧
+ * - level=middle&large_area=Z011: その大エリアの中エリアの一覧
+ * - level=small&middle_area=Y055: その中エリアの小エリアの一覧
+ */
+export type AreasResponse = {
+  areas: Area[];
+};
+
+export type ApiErrorCode =
+  /** クライアントからのクエリが不正 */
+  | 'bad_request'
+  /** サーバーの設定不備(APIキーがないなど) */
+  | 'server_misconfigured'
+  /** ホットペッパーがエラーを返した、または応答がなかった */
+  | 'upstream_error';
+
+/** プロキシがエラーのときに返す形。HTTPステータスは 4xx か 5xx */
+export type ApiErrorBody = {
+  error: {
+    code: ApiErrorCode;
+    /** 利用者に見せてよい短い説明。APIキーやホットペッパーへのURLは含めない */
+    message: string;
+  };
+};

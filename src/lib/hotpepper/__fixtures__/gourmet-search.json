@@ -1,0 +1,76 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 247,
+    "results_returned": "3",
+    "results_start": 1,
+    "shop": [
+      {
+        "id": "J000000001",
+        "name": "居酒屋 テスト 新宿東口店",
+        "logo_image": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_69.jpg",
+        "name_kana": "いざかや てすと しんじゅくひがしぐちてん",
+        "address": "東京都新宿区新宿3-1-1",
+        "station_name": "新宿",
+        "ktai_coupon": 0,
+        "large_service_area": { "code": "SS10", "name": "関東" },
+        "service_area": { "code": "SA11", "name": "東京" },
+        "large_area": { "code": "Z011", "name": "東京" },
+        "middle_area": { "code": "Y055", "name": "新宿" },
+        "small_area": { "code": "X150", "name": "東口・歌舞伎町方面" },
+        "lat": 35.6909,
+        "lng": 139.7033,
+        "genre": { "name": "居酒屋", "catch": "炭火焼き鳥と日本酒", "code": "G001" },
+        "sub_genre": { "name": "焼き鳥", "code": "G012" },
+        "budget": { "code": "B002", "name": "2001～3000円", "average": "2500円" },
+        "budget_memo": "お通し代300円",
+        "catch": "駅から徒歩3分 個室あり",
+        "capacity": 60,
+        "access": "JR新宿駅東口より徒歩3分",
+        "mobile_access": "JR新宿駅東口徒歩3分",
+        "urls": { "pc": "https://www.hotpepper.jp/strJ000000001/" },
+        "photo": {
+          "pc": {
+            "l": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_238.jpg",
+            "m": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_168.jpg",
+            "s": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_58_s.jpg"
+          },
+          "mobile": {
+            "l": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_168.jpg",
+            "s": "https://imgfp.hotp.jp/IMGH/00/00/P000000001/P000000001_100.jpg"
+          }
+        },
+        "open": "月～金: 17:00～翌0:00",
+        "close": "日",
+        "party_capacity": 40,
+        "free_drink": "あり",
+        "free_food": "なし",
+        "private_room": "あり",
+        "non_smoking": "全面禁煙",
+        "card": "利用可",
+        "other_memo": "",
+        "shop_detail_memo": "",
+        "coupon_urls": {
+          "pc": "https://www.hotpepper.jp/strJ000000001/map/",
+          "sp": "https://www.hotpepper.jp/strJ000000001/scoupon/"
+        }
+      },
+      {
+        "id": "J000000002",
+        "name": "カフェ サンプル",
+        "address": "東京都新宿区新宿4-2-2",
+        "lat": "35.6895",
+        "lng": "139.7005",
+        "genre": { "name": "カフェ・スイーツ", "code": "G014" },
+        "budget": { "code": "", "name": "", "average": "" },
+        "access": "新宿三丁目駅より徒歩2分",
+        "urls": { "pc": "https://www.hotpepper.jp/strJ000000002/" },
+        "photo": { "pc": { "l": "https://imgfp.hotp.jp/IMGH/00/00/P000000002/P000000002_238.jpg" } }
+      },
+      {
+        "id": "J000000003",
+        "name": "ダイニング 最小"
+      }
+    ]
+  }
+}
