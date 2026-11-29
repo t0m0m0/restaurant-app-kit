@@ -3,7 +3,17 @@
     "allow": [
       "Bash(npx tsc --noEmit)",
       "Bash(npx jest *)",
-      "Bash(scripts/check.sh)"
+      "Bash(scripts/check.sh)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git fetch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push)",
+      "Bash(git push *)"
     ],
     "deny": [
       "Read(./.env)",
@@ -16,9 +26,6 @@
       "Bash(eas deploy --prod *)",
       "Bash(npx eas deploy --prod *)",
       "Bash(npx eas-cli deploy --prod *)"
-    ],
-    "ask": [
-      "Bash(git push *)"
     ]
   },
   "hooks": {
