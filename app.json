@@ -32,6 +32,12 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "現在地の近くのお店を探すために位置情報を使います。位置情報は保存しません。"
+        }
       ]
     ],
     "experiments": {
