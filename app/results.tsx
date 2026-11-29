@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HotpepperCredit, PhotoCredit } from '@/components/credits';
 import { Button, StateMessage, Text } from '@/components/ui';
 import { fetchSearch, type SearchQuery } from '@/client/api';
-import { rememberShops } from '@/client/shop-store';
+import { rememberShops, SHOP_DATA_TTL_MS } from '@/client/shop-store';
 import { budgetLabel, filterByBudget } from '@/lib/budget';
 import type { SearchRadius, Shop } from '@/lib/types';
 import { minTouchSize, radius, space, useTheme } from '@/theme';
@@ -91,16 +91,21 @@ export default function ResultsScreen() {
     queryKey: ['search', query],
     queryFn: ({ signal }) => fetchSearch(query!, signal),
     enabled: query !== null,
+    // 開いたままでも、使ってよい時間が切れる前に取り直す
+    refetchInterval: SHOP_DATA_TTL_MS / 2,
   });
 
+  // 取り直しに失敗して時間が切れたデータは表示しない
+  const expired = result.data !== undefined && Date.now() - result.dataUpdatedAt > SHOP_DATA_TTL_MS;
+
   const kept = useMemo(
-    () => (result.data ? filterByBudget(result.data.shops, maxBudget).kept : []),
-    [result.data, maxBudget],
+    () => (result.data && !expired ? filterByBudget(result.data.shops, maxBudget).kept : []),
+    [result.data, expired, maxBudget],
   );
 
   useEffect(() => {
-    if (result.data) rememberShops(result.data.shops);
-  }, [result.data]);
+    if (result.data) rememberShops(result.data.shops, result.dataUpdatedAt);
+  }, [result.data, result.dataUpdatedAt]);
 
   if (query === null) {
     return <StateMessage title="検索条件が正しくありません" action={<Button label="検索画面に戻る" onPress={() => router.back()} />} />;
@@ -110,6 +115,12 @@ export default function ResultsScreen() {
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       {result.isPending ? (
         <StateMessage title="検索しています" />
+      ) : expired ? (
+        <StateMessage
+          title="検索結果の有効期限が切れました"
+          message="お店の情報が古くなったため破棄しました。もう一度検索してください"
+          action={<Button variant="secondary" label="もう一度検索する" onPress={() => result.refetch()} />}
+        />
       ) : result.isError ? (
         <StateMessage
           title="検索できませんでした"

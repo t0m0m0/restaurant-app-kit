@@ -7,24 +7,37 @@ import { minTouchSize, space, useTheme } from '@/theme';
 
 const CREDIT_URL = 'http://webservice.recruit.co.jp/';
 
-/** 「Powered by ホットペッパーグルメ Webサービス」。「ホットペッパーグルメ Webサービス」がリンク */
+/**
+ * 「Powered by ホットペッパーグルメ Webサービス」。リンクは「ホットペッパーグルメ Webサービス」の部分だけ。
+ * リンク部分は押しやすいよう、最小のタップ領域を持たせる。
+ */
 export function HotpepperCredit() {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel="Powered by ホットペッパーグルメ Webサービス"
-      accessibilityHint="ホットペッパーグルメ Webサービスのサイトを開きます"
-      onPress={() => Linking.openURL(CREDIT_URL)}
-      style={{ minHeight: minTouchSize, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm }}
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: space.lg,
+      }}
     >
-      <Text variant="footnote" tone="secondary" style={{ textAlign: 'center' }}>
-        Powered by{' '}
+      <Text variant="footnote" tone="secondary">
+        {'Powered by '}
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="ホットペッパーグルメ Webサービス"
+        accessibilityHint="ホットペッパーグルメ Webサービスのサイトを開きます"
+        onPress={() => Linking.openURL(CREDIT_URL)}
+        style={{ minHeight: minTouchSize, justifyContent: 'center' }}
+      >
         <Text variant="footnote" style={{ color: colors.link, textDecorationLine: 'underline' }}>
           ホットペッパーグルメ Webサービス
         </Text>
-      </Text>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 

@@ -1,9 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { useTheme } from '@/theme';
+
+// React Native ではアプリが前面に戻ったことを TanStack Query に伝える。古い検索結果を取り直すため
+if (Platform.OS !== 'web') {
+  focusManager.setEventListener((setFocused) => {
+    const subscription = AppState.addEventListener('change', (status) => setFocused(status === 'active'));
+    return () => subscription.remove();
+  });
+}
 
 export default function RootLayout() {
   const { scheme, colors } = useTheme();
