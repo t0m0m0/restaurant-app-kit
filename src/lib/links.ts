@@ -17,6 +17,8 @@ export type AppConfig = {
 };
 
 /** 店舗ページのURLを返す。アフィリエイトがオフなら店舗URLをそのまま返す */
-export function buildShopLink(_shop: Shop, _config: AppConfig): string | undefined {
-  throw new Error('not implemented');
+export function buildShopLink(shop: Shop, config: AppConfig): string | undefined {
+  if (!config.affiliate.enabled) return shop.url;
+  // ASPが決まるまでのダミー実装。フェーズ4で config.affiliate.linkFormat に沿った変換に置き換える
+  return shop.url;
 }
