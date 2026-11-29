@@ -13,9 +13,6 @@ CLAUDE.local.md
 # TDD の Red 段階を示すローカルの印。コミットに残さない
 .claude/tdd-red
 
-# PR のゴール未達のまま止まるときの理由(scripts/pr-goal.sh)。ローカルだけで使う
-.claude/pr-goal-waiting
-
 # Expo / Node(create-expo-app の .gitignore とマージ済み)
 node_modules/
 .expo/

@@ -2,26 +2,30 @@
 # PR のゴール(SPEC.md の、いま取り組んでいるフェーズの完了条件)を満たすまで、Claude にターンを終わらせない。
 #
 #   scripts/pr-goal.sh stop     Stop フック。未達の条件があれば exit 2 で差し戻す
-#   scripts/pr-goal.sh reset    UserPromptSubmit フック。「ユーザー待ち」の印を消す
 #   scripts/pr-goal.sh status   残っている条件を表示するだけ(手動確認用)
 #
 # いま取り組んでいるフェーズは .claude/pr-goal に「phase=1」のように書く(コミットする)。
 # ファイルがない、または phase=none なら何もしない。
 #
-# 抜け道は1つだけ: Claude が自分では進められない(シミュレーター、APIキー、ユーザーの判断が要る)とき、
-# .claude/pr-goal-waiting に理由を書けば、そのターンだけ終われる。理由はユーザーに表示する。
-# この印は次のターンの始まり(ユーザーのメッセージや通知。UserPromptSubmit)で消える(reset)ので、毎回あらためて理由が要る。
+# 差し戻すのは1ターンに1回だけ。差し戻されたあとにもう一度止まろうとしたとき
+# (Claude Code が stop_hook_active: true を渡す)は止まってよいことにし、未達の条件をユーザーに表示する。
+# シミュレーターやAPIキーなど、Claude が自分では用意できないものを待つときに無限ループしないため。
 set -uo pipefail
 
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/..}"
 
 GOAL_FILE=.claude/pr-goal
-WAITING_FILE=.claude/pr-goal-waiting
 mode="${1:-stop}"
 
-if [ "$mode" = "reset" ]; then
-  rm -f "$WAITING_FILE"
-  exit 0
+stop_hook_active=false
+if [ "$mode" = "stop" ]; then
+  stop_hook_active=$(node -e '
+    let s = "";
+    process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      try { process.stdout.write(JSON.parse(s).stop_hook_active === true ? "true" : "false"); }
+      catch { process.stdout.write("false"); }
+    });
+  ')
 fi
 
 phase=$(sed -n 's/^phase=\([0-9a-z]*\)$/\1/p' "$GOAL_FILE" 2>/dev/null | head -1)
@@ -76,11 +80,9 @@ if [ "$mode" = "status" ]; then
   exit 1
 fi
 
-# ユーザー待ちの理由が書かれていれば、このターンは終わってよい。理由をユーザーに見せる
-if [ -s "$WAITING_FILE" ]; then
-  reason=$(head -c 2000 "$WAITING_FILE")
-  node -e 'process.stdout.write(JSON.stringify({systemMessage: process.argv[1]}))' \
-    "PR のゴールは未達です。ユーザーの対応待ちとして止まります: ${reason}"
+# すでに一度差し戻したあとなら止まってよい。未達の条件をユーザーに見せる
+if [ "$stop_hook_active" = "true" ]; then
+  node -e 'process.stdout.write(JSON.stringify({systemMessage: process.argv[1]}))' "PR のゴールは未達のまま止まります。$report"
   exit 0
 fi
 
@@ -88,7 +90,6 @@ cat >&2 <<EOF
 pr-goal: $report
 
 PR のゴールを満たすまでターンを終わらせないでください。残りの条件に取り組んでください。
-自分では進められない(シミュレーター、APIキー、ユーザーの判断が要る)ときだけ、
-何が必要かを $WAITING_FILE に書いてから、ユーザーに同じ内容を伝えて止まってください。
+自分では進められない(シミュレーター、APIキー、ユーザーの判断が要る)ときは、何が必要かをユーザーに伝えてから止まってください。
 EOF
 exit 2
