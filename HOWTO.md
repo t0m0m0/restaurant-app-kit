@@ -129,3 +129,4 @@ spec-reviewer サブエージェントで、フェーズ1の差分を SPEC.md �
 - `scripts/guard-tests.sh` は PreToolUse フック。Green の段階で Edit や Write によるテストファイルの編集を止める。Bash 経由の書き換えまでは防げないので、spec-reviewer が Red のコミットからテストが変わっていないかを確認する
 - `eas submit` と本番デプロイは settings.json で禁止してある。ストア提出は自分で行う
 - アフィリエイトはリクルートの書面承諾が取れてから、フェーズ4で有効にする
+- `HOTPEPPER_API_KEY` は当面 `.env` に置く。EAS とは何か、EAS の環境変数への移し方、EAS Hosting の制約は `docs/notes/eas-and-env.md` にまとめてある
