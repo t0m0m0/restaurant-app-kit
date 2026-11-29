@@ -13,12 +13,31 @@ CLAUDE.local.md
 # TDD の Red 段階を示すローカルの印。コミットに残さない
 .claude/tdd-red
 
-# Expo / Node(フェーズ1で create-expo-app の .gitignore とマージする)
+# Expo / Node(create-expo-app の .gitignore とマージ済み)
 node_modules/
 .expo/
 dist/
 web-build/
-ios/
-android/
-*.tsbuildinfo
+expo-env.d.ts
 coverage/
+*.tsbuildinfo
+
+# Native(Continuous Native Generation で生成する)
+/ios
+/android
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
