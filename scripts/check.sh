@@ -50,8 +50,12 @@ fi
 
 # 検索画面ができたらクレジットがあるか
 if [ -d app ] && grep -rqi "hotpepper\|search" app --include='*.tsx' 2>/dev/null; then
-  grep -rq "Powered by ホットペッパーグルメ Webサービス" app src 2>/dev/null \
-    || fail "クレジット表記『Powered by ホットペッパーグルメ Webサービス』が見つかりません"
+  # React Native では「ホットペッパーグルメ Webサービス」の部分をリンクにするため、
+  # 文言が1つの文字列にならない。部品ごとに存在を確かめる
+  for part in "Powered by" "ホットペッパーグルメ Webサービス" "webservice.recruit.co.jp"; do
+    grep -rq "$part" app src 2>/dev/null \
+      || fail "クレジット表記『Powered by ホットペッパーグルメ Webサービス』(リンク先 webservice.recruit.co.jp)の『$part』が見つかりません"
+  done
 fi
 
 echo "check.sh: すべて通過しました"
