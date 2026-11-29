@@ -1,0 +1,8 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "error": [
+      { "code": 2000, "message": "APIキーまたはIPアドレスの認証エラーです" }
+    ]
+  }
+}

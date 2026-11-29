@@ -1,0 +1,6 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "error": { "code": 3000, "message": "パラメータが不正です" }
+  }
+}
