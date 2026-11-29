@@ -1,0 +1,60 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 245,
+    "results_returned": "3",
+    "results_start": 1,
+    "shop": [
+      {
+        "id": "J001234567",
+        "name": "炭火焼鳥 とり源 新宿東口店",
+        "logo_image": "https://imgfp.hotp.jp/SYS/cmn/images/front_002/logo_hotopepper_264x45.png",
+        "name_kana": "すみびやきとり とりげん しんじゅくひがしぐちてん",
+        "address": "東京都新宿区新宿3-1-1",
+        "station_name": "新宿",
+        "ktai_coupon": 0,
+        "large_service_area": { "code": "SS10", "name": "関東" },
+        "service_area": { "code": "SA11", "name": "東京" },
+        "large_area": { "code": "Z011", "name": "東京" },
+        "middle_area": { "code": "Y055", "name": "新宿" },
+        "small_area": { "code": "X005", "name": "新宿東口" },
+        "lat": 35.6912345678,
+        "lng": 139.7034567891,
+        "genre": { "code": "G001", "name": "居酒屋", "catch": "炭火で焼く備長炭の焼鳥" },
+        "sub_genre": { "code": "G002", "name": "ダイニングバー・バル" },
+        "budget": { "code": "B002", "name": "2001～3000円", "average": "2500円" },
+        "budget_memo": "お通し代300円",
+        "catch": "駅から徒歩2分 個室あり",
+        "capacity": 40,
+        "access": "JR新宿駅東口より徒歩2分",
+        "mobile_access": "新宿駅東口徒歩2分",
+        "urls": { "pc": "https://www.hotpepper.jp/strJ001234567/?vos=nhppalsa000016" },
+        "photo": {
+          "pc": {
+            "l": "https://imgfp.hotp.jp/IMGH/00/00/P000000000/P000000000_238.jpg",
+            "m": "https://imgfp.hotp.jp/IMGH/00/00/P000000000/P000000000_168.jpg",
+            "s": "https://imgfp.hotp.jp/IMGH/00/00/P000000000/P000000000_58_s.jpg"
+          },
+          "mobile": {
+            "l": "https://imgfp.hotp.jp/IMGH/00/00/P000000000/P000000000_168.jpg",
+            "s": "https://imgfp.hotp.jp/IMGH/00/00/P000000000/P000000000_100.jpg"
+          }
+        },
+        "open": "月～金: 17:00～翌0:00",
+        "close": "日",
+        "non_smoking": "全面禁煙",
+        "coupon_urls": {
+          "pc": "https://www.hotpepper.jp/strJ001234567/map/?vos=nhppalsa000016",
+          "sp": "https://www.hotpepper.jp/strJ001234567/scoupon/?vos=nhppalsa000016"
+        }
+      },
+      {
+        "id": "J000000002",
+        "name": "喫茶 こもれび"
+      },
+      {
+        "name": "IDのない店"
+      }
+    ]
+  }
+}

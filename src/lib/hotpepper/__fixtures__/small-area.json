@@ -1,0 +1,26 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 2,
+    "results_returned": "2",
+    "results_start": 1,
+    "small_area": [
+      {
+        "code": "X005",
+        "name": "新宿東口",
+        "middle_area": { "code": "Y055", "name": "新宿" },
+        "large_area": { "code": "Z011", "name": "東京" },
+        "service_area": { "code": "SA11", "name": "東京" },
+        "large_service_area": { "code": "SS10", "name": "関東" }
+      },
+      {
+        "code": "X006",
+        "name": "新宿西口",
+        "middle_area": { "code": "Y055", "name": "新宿" },
+        "large_area": { "code": "Z011", "name": "東京" },
+        "service_area": { "code": "SA11", "name": "東京" },
+        "large_service_area": { "code": "SS10", "name": "関東" }
+      }
+    ]
+  }
+}
