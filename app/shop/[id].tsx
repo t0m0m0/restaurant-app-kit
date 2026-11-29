@@ -53,6 +53,8 @@ export default function ShopScreen() {
           <>
             <Image
               source={{ uri: shop.photo.l }}
+              // 店の写真はディスクに残さない(店舗データの永続保存の禁止)
+              cachePolicy="memory"
               style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: colors.surface }}
               contentFit="cover"
               accessibilityIgnoresInvertColors

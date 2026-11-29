@@ -58,6 +58,8 @@ function ShopRow({ shop }: { shop: Shop }) {
       {shop.photo.m ? (
         <Image
           source={{ uri: shop.photo.m }}
+          // 店の写真はディスクに残さない(店舗データの永続保存の禁止)
+          cachePolicy="memory"
           style={{ width: 72, height: 72, borderRadius: radius.sm, backgroundColor: colors.surface }}
           accessibilityIgnoresInvertColors
           accessible={false}
