@@ -1,0 +1,115 @@
+// 店舗詳細。店舗データは検索結果のキャッシュから取り、端末には保存しない
+import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { ScrollView, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
+import { MessageState } from '@/components/state-view';
+import { ThemedText } from '@/components/themed-text';
+import { findCachedShop } from '@/features/search/queries';
+import { DEFAULT_APP_CONFIG } from '@/features/shop/config';
+import { BUDGET_UNKNOWN } from '@/features/shop/format';
+import { isBudgetUnknown } from '@/lib/budget';
+import { buildShopLink } from '@/lib/links';
+import type { Shop } from '@/lib/shop';
+import { colors, radius, spacing } from '@/theme';
+
+function InfoItem({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <ThemedText variant="subhead" accessibilityRole="header">
+        {label}
+      </ThemedText>
+      <ThemedText selectable>{value}</ThemedText>
+    </View>
+  );
+}
+
+function budgetText(shop: Shop): string {
+  if (isBudgetUnknown(shop)) return BUDGET_UNKNOWN;
+  const { name, average } = shop.budget ?? {};
+  return [name, average ? `平均 ${average}` : undefined].filter(Boolean).join('\n');
+}
+
+export default function ShopScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const shop = findCachedShop(useQueryClient(), id);
+
+  if (!shop) {
+    return (
+      <MessageState
+        title="店舗情報がありません"
+        message="店舗情報は検索したときだけ読み込みます。もう一度検索してください。"
+        actionTitle="検索画面に戻る"
+        onAction={() => router.dismissTo('/')}
+      />
+    );
+  }
+
+  const link = buildShopLink(shop, DEFAULT_APP_CONFIG);
+  const photo = shop.photo?.large ?? shop.photo?.medium;
+  const genre = [shop.genre.name, shop.subGenre?.name].filter(Boolean).join(' / ');
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+    >
+      {photo ? (
+        <View style={{ gap: spacing.xs }}>
+          <Image
+            source={{ uri: photo }}
+            style={{
+              width: '100%',
+              aspectRatio: 4 / 3,
+              borderRadius: radius.md,
+              backgroundColor: colors.placeholder,
+            }}
+            contentFit="cover"
+            accessibilityLabel={`${shop.name}の写真`}
+          />
+          <PhotoCredit />
+        </View>
+      ) : null}
+
+      <View style={{ gap: spacing.sm }}>
+        <ThemedText variant="title" accessibilityRole="header" selectable>
+          {shop.name}
+        </ThemedText>
+        {shop.catch ? <ThemedText selectable>{shop.catch}</ThemedText> : null}
+      </View>
+
+      {link ? (
+        <Button
+          title="ホットペッパーで予約する"
+          accessibilityHint="ブラウザでホットペッパーグルメの店舗ページを開きます"
+          onPress={() => WebBrowser.openBrowserAsync(link)}
+        />
+      ) : null}
+
+      <View
+        style={{
+          gap: spacing.md,
+          padding: spacing.md,
+          backgroundColor: colors.groupedRow,
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+        }}
+      >
+        <InfoItem label="ジャンル" value={genre || undefined} />
+        <InfoItem label="予算(ディナー)" value={budgetText(shop)} />
+        <InfoItem label="アクセス" value={shop.access} />
+        <InfoItem label="住所" value={shop.address} />
+        <InfoItem label="営業時間" value={shop.open} />
+        <InfoItem label="定休日" value={shop.close} />
+      </View>
+
+      <CreditFooter withPhotoCredit={false} />
+    </ScrollView>
+  );
+}

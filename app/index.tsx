@@ -1,9 +1,165 @@
-import { Text, View } from 'react-native';
+// 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { AccessibilityInfo, Linking, ScrollView, View } from 'react-native';
 
-export default function Index() {
+import { Button } from '@/components/button';
+import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
+import { ThemedText } from '@/components/themed-text';
+import { useSearchConditions } from '@/features/search/conditions';
+import { formatBudgetLimit, formatRange } from '@/features/search/format';
+import { getCurrentCoords } from '@/features/search/location';
+import { colors, spacing } from '@/theme';
+
+const LOCATION_ERRORS = {
+  denied:
+    '位置情報の利用が許可されていません。設定で許可するか、エリアを選んで探してください。',
+  unavailable:
+    '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
+} as const;
+
+export default function SearchScreen() {
+  const router = useRouter();
+  const conditions = useSearchConditions();
+  const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
+
+  const budgetParam = budgetLimit === null ? {} : { budget: String(budgetLimit) };
+
+  async function search() {
+    setLocationError(null);
+    if (mode === 'area') {
+      if (!middleArea) return;
+      router.push({
+        pathname: '/results',
+        params: {
+          middle_area: middleArea.code,
+          ...(smallArea ? { small_area: smallArea.code } : {}),
+          label: smallArea?.name ?? middleArea.name,
+          ...budgetParam,
+        },
+      });
+      return;
+    }
+
+    setLocating(true);
+    const result = await getCurrentCoords();
+    setLocating(false);
+    if (!result.ok) {
+      setLocationError(result.reason);
+      // iOS は accessibilityLiveRegion が効かないので、読み上げを明示する
+      AccessibilityInfo.announceForAccessibility(LOCATION_ERRORS[result.reason]);
+      return;
+    }
+    router.push({
+      pathname: '/results',
+      params: {
+        lat: String(result.lat),
+        lng: String(result.lng),
+        range: String(range),
+        label: `現在地から${formatRange(range)}`,
+        ...budgetParam,
+      },
+    });
+  }
+
+  const canSearch = mode === 'current' || middleArea !== undefined;
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>準備中</Text>
-    </View>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+    >
+      <Section title="場所" radioGroup>
+        <ChoiceRow
+          label="現在地の近く"
+          selected={mode === 'current'}
+          onPress={() => conditions.setMode('current')}
+        />
+        <ChoiceRow
+          label="エリアを選ぶ"
+          selected={mode === 'area'}
+          onPress={() => conditions.setMode('area')}
+        />
+      </Section>
+
+      {mode === 'current' ? (
+        <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
+          <NavigationRow
+            label="現在地から"
+            value={formatRange(range)}
+            onPress={() => router.push('/range')}
+          />
+        </Section>
+      ) : (
+        <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
+          <NavigationRow
+            label="大エリア"
+            value={largeArea?.name}
+            placeholder="選んでください"
+            onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
+          />
+          <NavigationRow
+            label="中エリア"
+            value={middleArea?.name}
+            placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
+            disabled={!largeArea}
+            onPress={() =>
+              largeArea &&
+              router.push({
+                pathname: '/area/[level]',
+                params: { level: 'middle', parent: largeArea.code },
+              })
+            }
+          />
+          <NavigationRow
+            label="小エリア(任意)"
+            value={smallArea?.name}
+            placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
+            disabled={!middleArea}
+            onPress={() =>
+              middleArea &&
+              router.push({
+                pathname: '/area/[level]',
+                params: { level: 'small', parent: middleArea.code },
+              })
+            }
+          />
+        </Section>
+      )}
+
+      <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
+        <NavigationRow
+          label="上限"
+          value={formatBudgetLimit(budgetLimit)}
+          onPress={() => router.push('/budget')}
+        />
+      </Section>
+
+      <View style={{ gap: spacing.sm }}>
+        <Button
+          title="この条件で探す"
+          loading={locating}
+          disabled={!canSearch}
+          accessibilityHint={canSearch ? undefined : '中エリアを選ぶと探せます'}
+          onPress={search}
+        />
+        {locationError ? (
+          <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
+            <ThemedText selectable style={{ color: colors.error }}>
+              {LOCATION_ERRORS[locationError]}
+            </ThemedText>
+            {locationError === 'denied' ? (
+              <Button
+                title="設定を開く"
+                variant="secondary"
+                onPress={() => Linking.openSettings()}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    </ScrollView>
   );
 }
