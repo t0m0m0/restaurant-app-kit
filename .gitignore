@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# 秘密情報(HOTPEPPER_API_KEY など)
+.env
+.env.local
+.env.*.local
+
+# Claude Code の個人設定
+.claude/settings.local.json
+CLAUDE.local.md
+
+# TDD の Red 段階を示すローカルの印。コミットに残さない
+.claude/tdd-red
+
+# Expo / Node(フェーズ1で create-expo-app の .gitignore とマージする)
+node_modules/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.tsbuildinfo
+coverage/
