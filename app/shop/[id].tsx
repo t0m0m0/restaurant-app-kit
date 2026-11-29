@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HotpepperCredit, PhotoCredit } from '@/components/credits';
 import { Button, StateMessage, Text } from '@/components/ui';
-import { findShop } from '@/client/shop-store';
+import { useStoredShop } from '@/client/shop-store';
 import { budgetLabel } from '@/lib/budget';
 import { buildShopLink, type AffiliateConfig } from '@/lib/links';
 import { radius, space, useTheme } from '@/theme';
@@ -30,7 +30,7 @@ function Field({ label, value }: { label: string; value: string }) {
 export default function ShopScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const shop = id ? findShop(id) : null;
+  const shop = useStoredShop(id);
 
   if (!shop) {
     return (
