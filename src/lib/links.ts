@@ -12,5 +12,7 @@ export type AffiliateConfig = {
 
 /** 店舗ページへのリンクを作る。リンクはこの関数だけが作る */
 export function buildShopLink(shop: Shop, config: AffiliateConfig): string {
-  throw new Error('not implemented');
+  if (!config.enabled) return shop.url;
+  // アフィリエイトの変換はフェーズ4で実装する(ASP未定)。それまではオンでも店舗URLをそのまま返す
+  return shop.url;
 }
