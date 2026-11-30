@@ -3,19 +3,22 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
 import { MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
+import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { findCachedShop } from '@/features/search/queries';
 import { DEFAULT_APP_CONFIG } from '@/features/shop/config';
 import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
+import { createShopIdRule } from '@/lib/exclusion';
 import { buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
-import { radius, spacing, useColors } from '@/theme';
+import { radius, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function InfoItem({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -36,10 +39,14 @@ function budgetText(shop: Shop): string {
 }
 
 export default function ShopScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const shop = findCachedShop(useQueryClient(), id);
   const colors = useColors();
+  const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
+  // この画面で作ったルール。取り消すと消す。前からあったルールは、取り消すとオフに戻す
+  const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
 
   if (!shop) {
     return (
@@ -53,13 +60,42 @@ export default function ShopScreen() {
   }
 
   const link = buildShopLink(shop, DEFAULT_APP_CONFIG);
+  const shopRule = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
+  const excludedByShopRule = shopRule?.enabled === true;
+
+  function exclude(target: Shop) {
+    // 前にオフにしたルールがあれば、それをオンに戻す(同じ店のルールを増やさない)
+    if (shopRule) {
+      setEnabled(shopRule.id, true);
+    } else {
+      const rule = createShopIdRule(newRuleId(), target);
+      addRule(rule);
+      setCreatedRuleId(rule.id);
+    }
+    AccessibilityInfo.announceForAccessibility('この店を除外しました。検索結果に出ません');
+  }
+
+  function undoExclude() {
+    if (!shopRule) return;
+    if (shopRule.id === createdRuleId) {
+      removeRule(shopRule.id);
+      setCreatedRuleId(null);
+    } else {
+      setEnabled(shopRule.id, false);
+    }
+    AccessibilityInfo.announceForAccessibility('除外を取り消しました');
+  }
   const photo = shop.photo?.large ?? shop.photo?.medium;
   const genre = [shop.genre.name, shop.subGenre?.name].filter(Boolean).join(' / ');
 
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.md,
+        paddingBottom: spacing.md + bottomInset,
+        gap: spacing.lg,
+      }}
     >
       {photo ? (
         <View style={{ gap: spacing.xs }}>
@@ -94,6 +130,20 @@ export default function ShopScreen() {
           onPress={() => WebBrowser.openBrowserAsync(link)}
         />
       ) : null}
+
+      {excludedByShopRule ? (
+        <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
+          <ThemedText selectable>この店を除外しています。検索結果に出ません。</ThemedText>
+          <Button title="取り消す" variant="secondary" onPress={undoExclude} />
+        </View>
+      ) : (
+        <Button
+          title="この店を除外"
+          variant="secondary"
+          accessibilityHint="この店を検索結果に出さないようにします"
+          onPress={() => exclude(shop)}
+        />
+      )}
 
       <View
         style={{

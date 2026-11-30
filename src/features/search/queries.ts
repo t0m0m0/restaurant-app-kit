@@ -1,7 +1,14 @@
 // TanStack Query で API Routes を呼ぶ
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import type { AreaLevel, AreasResponse, SearchResponse } from '@/lib/api-types';
+import { loadBatch, type SearchBatch } from '@/lib/pagination';
 import type { Shop } from '@/lib/shop';
 
 import { getJson } from './api';
@@ -27,13 +34,50 @@ export function searchParamsOf(place: SearchPlace, start = 1): URLSearchParams {
 
 const SEARCH_KEY = 'search';
 
-export function useShopSearch(place: SearchPlace | undefined) {
-  return useQuery({
-    queryKey: [SEARCH_KEY, place],
-    queryFn: ({ signal }) =>
-      getJson<SearchResponse>('/api/search', searchParamsOf(place!), signal),
+/**
+ * 検索結果を読み込む。1回の読み込み(1ページ分のデータ)は loadBatch で、
+ * 絞り込みのあとに20件残るまで、最大5ページを取る。続きは fetchNextPage で読む。
+ *
+ * countKept は、取った店のうち絞り込み(予算と除外)のあとに残る件数を返す関数。
+ * 予算の上限は何ページ取るかに関わるのでクエリキーに入れる。
+ * 除外ルールはクエリキーに入れない。ルールを変えても取り直さず、取った店を絞り直す
+ */
+export function useShopSearch(
+  place: SearchPlace | undefined,
+  budgetLimit: number | null,
+  countKept: (shops: Shop[]) => number,
+) {
+  const countRef = useRef(countKept);
+  useEffect(() => {
+    countRef.current = countKept;
+  });
+
+  return useInfiniteQuery({
+    queryKey: [SEARCH_KEY, place, budgetLimit],
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      loadBatch(
+        (start) => getJson<SearchResponse>('/api/search', searchParamsOf(place!, start), signal),
+        { start: pageParam, countKept: (shops) => countRef.current(shops) },
+      ),
+    getNextPageParam: (last: SearchBatch) => last.nextStart ?? undefined,
     enabled: place !== undefined,
   });
+}
+
+/** 読み込んだ店を、取った順に1つの一覧にする。ページの境目で同じ店が重なったら最初のものを使う */
+export function shopsOf(data: InfiniteData<SearchBatch> | undefined): Shop[] {
+  if (!data) return [];
+  const seen = new Set<string>();
+  const shops: Shop[] = [];
+  for (const batch of data.pages) {
+    for (const shop of batch.shops) {
+      if (seen.has(shop.id)) continue;
+      seen.add(shop.id);
+      shops.push(shop);
+    }
+  }
+  return shops;
 }
 
 /**
@@ -46,7 +90,8 @@ export function findCachedShop(client: QueryClient, id: string): Shop | undefine
     .findAll({ queryKey: [SEARCH_KEY] })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
   for (const query of queries) {
-    const shop = (query.state.data as SearchResponse | undefined)?.shops.find((s) => s.id === id);
+    const data = query.state.data as InfiniteData<SearchBatch> | undefined;
+    const shop = shopsOf(data).find((s) => s.id === id);
     if (shop) return shop;
   }
   return undefined;

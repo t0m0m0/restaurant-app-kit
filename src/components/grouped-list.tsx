@@ -1,6 +1,6 @@
 // 設定画面のような、グループ化した行のリスト。検索条件の入力に使う
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, Switch, useWindowDimensions, View } from 'react-native';
 
 import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
 
@@ -99,12 +99,13 @@ export function NavigationRow({
   // 文字が大きいときは、ラベルを1行に置き、値をその下に左寄せで出す。
   // 横に並べたままだと値の欄が細くなり、「1km」が「1」と「km」に割れる
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < stackBelowWidth;
+  // 値がない行は、縦に積んでもシェブロンだけの2行目ができるので積まない
+  const stacked = width / fontScale < stackBelowWidth && shown !== '';
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}、${shown}`}
+      accessibilityLabel={shown === '' ? label : `${label}、${shown}`}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
@@ -152,14 +153,14 @@ export function ChoiceRow({
   label: string;
   detail?: string;
   selected: boolean;
-  role?: 'radio' | 'button';
+  role?: 'radio' | 'checkbox' | 'button';
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { checked: selected } : { selected }}
+      accessibilityState={role === 'button' ? { selected } : { checked: selected }}
       onPress={onPress}
       style={({ pressed }) => [rowStyle, pressed ? { backgroundColor: colors.placeholder } : null]}
     >
@@ -171,5 +172,108 @@ export function ChoiceRow({
         {selected ? <Icon name="check" color={colors.tint} /> : null}
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * オンオフの行。行全体がスイッチとして押せる(タップ領域を行の高さにするため)。
+ * onOpen を渡すと、左側(ラベル)を押したときに別の画面を開き、スイッチは右側だけになる
+ */
+export function ToggleRow({
+  label,
+  detail,
+  value,
+  onValueChange,
+  onOpen,
+  openHint,
+  accessibilityLabel,
+}: {
+  label: string;
+  detail?: string;
+  /** 読み上げの名前。同じ label の行が画面に複数あるときに、何のスイッチかわかるようにする */
+  accessibilityLabel?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  onOpen?: () => void;
+  openHint?: string;
+}) {
+  const colors = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < stackBelowWidth;
+  // スイッチは見た目だけに使い、操作と読み上げは囲んだ Pressable が受け持つ
+  const toggle = (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      trackColor={{ true: colors.tint }}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+    />
+  );
+  const text = (
+    <View style={{ flex: 1, gap: spacing.xs }}>
+      <ThemedText>{label}</ThemedText>
+      {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
+    </View>
+  );
+
+  if (!onOpen) {
+    return (
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
+        accessibilityState={{ checked: value }}
+        onPress={() => onValueChange(!value)}
+        style={({ pressed }) => [
+          rowStyle,
+          pressed ? { backgroundColor: colors.placeholder } : null,
+        ]}
+      >
+        {text}
+        {toggle}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      style={{
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: stacked ? 'stretch' : 'center',
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={detail ? `${label}、${detail}` : label}
+        accessibilityHint={openHint}
+        onPress={onOpen}
+        style={({ pressed }) => [
+          rowStyle,
+          { flex: stacked ? undefined : 1, paddingRight: spacing.sm },
+          pressed ? { backgroundColor: colors.placeholder } : null,
+        ]}
+      >
+        {text}
+        <Icon name="chevron" />
+      </Pressable>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={`${label}を使う`}
+        accessibilityState={{ checked: value }}
+        onPress={() => onValueChange(!value)}
+        style={({ pressed }) => [
+          rowStyle,
+          {
+            justifyContent: stacked ? 'space-between' : 'center',
+            paddingLeft: stacked ? spacing.md : spacing.sm,
+          },
+          pressed ? { backgroundColor: colors.placeholder } : null,
+        ]}
+      >
+        {stacked ? <ThemedText variant="subhead">使う</ThemedText> : null}
+        {toggle}
+      </Pressable>
+    </View>
   );
 }

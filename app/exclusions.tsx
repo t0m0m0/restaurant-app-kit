@@ -1,0 +1,161 @@
+// 除外の内訳。ルールごとの件数と、そのルールで外れた店の名前を出す。ここからルールをオフにできる。
+// 予算の上限で外した店は検索条件による絞り込みなので、ここには出さない
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, SectionList, View } from 'react-native';
+
+import { CreditFooter } from '@/components/hotpepper-credit';
+import { Icon } from '@/components/icon';
+import { ToggleRow } from '@/components/grouped-list';
+import { LoadingState, MessageState } from '@/components/state-view';
+import { ThemedText } from '@/components/themed-text';
+import { errorMessage } from '@/features/search/api';
+import { ruleKind, ruleTitle } from '@/features/exclusion/format';
+import { useExclusionRules } from '@/features/exclusion/rules-context';
+import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use-filtered-search';
+import type { ExclusionRule } from '@/lib/exclusion';
+import type { Shop } from '@/lib/shop';
+import { minTouchSize, radius, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+type SectionData = { rule: ExclusionRule; count: number; data: Shop[] };
+
+export default function ExclusionsScreen() {
+  const bottomInset = useScrollBottomInset();
+  const router = useRouter();
+  const colors = useColors();
+  const params = useLocalSearchParams<SearchRouteParams>();
+  const { rules, setEnabled } = useExclusionRules();
+  const { query, breakdown, fetchedCount } = useFilteredSearch(params);
+  // この画面でオフにしたルールも、オンに戻せるように残しておく
+  const [shownIds, setShownIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setShownIds((current) => {
+      const ids = breakdown.byRule.map((b) => b.rule.id).filter((id) => !current.includes(id));
+      return ids.length === 0 ? current : [...current, ...ids];
+    });
+  }, [breakdown]);
+
+  if (query.data === undefined) {
+    return query.error ? (
+      <MessageState
+        title="店舗を読み込めませんでした"
+        message={errorMessage(query.error)}
+        actionTitle="再読み込み"
+        onAction={() => query.refetch()}
+      />
+    ) : (
+      <LoadingState label="読み込んでいます" />
+    );
+  }
+
+  // ルールの順に並べる。表示し始めたあとにオフにしたルールは0件で残す
+  const sections: SectionData[] = rules
+    .filter((rule) => shownIds.includes(rule.id))
+    .map((rule) => {
+      const b = breakdown.byRule.find((x) => x.rule.id === rule.id);
+      return { rule, count: b?.count ?? 0, data: b?.shops ?? [] };
+    });
+
+  const last = (section: SectionData, index: number) => index === section.data.length - 1;
+
+  return (
+    <SectionList
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.md + bottomInset }}
+      sections={sections}
+      keyExtractor={(shop, index) => `${shop.id}-${index}`}
+      stickySectionHeadersEnabled={false}
+      ListHeaderComponent={
+        <ThemedText
+          variant="subhead"
+          accessibilityLiveRegion="polite"
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingBottom: spacing.md,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {`読み込んだ${fetchedCount.toLocaleString('ja-JP')}件のうち、${breakdown.total}件を除外しています。1つの店が複数のルールに当たると、それぞれのルールで数えます。`}
+        </ThemedText>
+      }
+      renderSectionHeader={({ section }) => (
+        <View
+          style={{
+            marginTop: spacing.md,
+            backgroundColor: colors.groupedRow,
+            borderTopLeftRadius: radius.md,
+            borderTopRightRadius: radius.md,
+            borderBottomLeftRadius: section.data.length === 0 ? radius.md : 0,
+            borderBottomRightRadius: section.data.length === 0 ? radius.md : 0,
+            borderCurve: 'continuous',
+            overflow: 'hidden',
+          }}
+        >
+          <View
+            style={{
+              paddingHorizontal: spacing.md,
+              paddingTop: spacing.sm + spacing.xs,
+              gap: spacing.xs,
+            }}
+          >
+            <ThemedText variant="footnote">{ruleKind(section.rule)}</ThemedText>
+            <ThemedText variant="headline" accessibilityRole="header">
+              {`${ruleTitle(section.rule)}(${section.count}件)`}
+            </ThemedText>
+          </View>
+          <ToggleRow
+            label="このルールを使う"
+            accessibilityLabel={`${ruleTitle(section.rule)}を使う`}
+            detail={
+              section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また外します。'
+            }
+            value={section.rule.enabled}
+            onValueChange={(v) => setEnabled(section.rule.id, v)}
+          />
+          {section.data.length > 0 ? (
+            <View
+              style={{ height: 1, marginLeft: spacing.md, backgroundColor: colors.separator }}
+            />
+          ) : null}
+        </View>
+      )}
+      renderItem={({ item, index, section }) => (
+        <View
+          style={{
+            backgroundColor: colors.groupedRow,
+            borderBottomLeftRadius: last(section, index) ? radius.md : 0,
+            borderBottomRightRadius: last(section, index) ? radius.md : 0,
+            borderCurve: 'continuous',
+            overflow: 'hidden',
+          }}
+        >
+          {index > 0 ? (
+            <View
+              style={{ height: 1, marginLeft: spacing.md, backgroundColor: colors.separator }}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="店舗の詳細を開きます"
+            onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
+            style={({ pressed }) => ({
+              minHeight: minTouchSize,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              backgroundColor: pressed ? colors.placeholder : undefined,
+            })}
+          >
+            <ThemedText style={{ flex: 1 }}>{item.name}</ThemedText>
+            <Icon name="chevron" />
+          </Pressable>
+        </View>
+      )}
+      ListEmptyComponent={<MessageState title="除外した店はありません" />}
+      ListFooterComponent={<CreditFooter withPhotoCredit={false} />}
+    />
+  );
+}

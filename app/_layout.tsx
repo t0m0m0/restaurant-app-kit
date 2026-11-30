@@ -3,7 +3,9 @@ import { Stack } from 'expo-router';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { WebColorStyle, useColors } from '@/theme';
 
@@ -27,32 +29,40 @@ export default function RootLayout() {
   const colors = useColors();
 
   return (
-    <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <WebColorStyle />
-      <QueryClientProvider client={queryClient}>
-        <SearchConditionsProvider>
-          <Stack
-            screenOptions={{
-              headerBackButtonDisplayMode: 'minimal',
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen
-              name="index"
-              options={{
-                title: 'お店を探す',
-                // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
-                headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
-              }}
-            />
-            <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
-            <Stack.Screen name="range" options={{ title: '範囲' }} />
-            <Stack.Screen name="budget" options={{ title: '予算の上限' }} />
-            <Stack.Screen name="results" options={{ title: '検索結果' }} />
-            <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
-          </Stack>
-        </SearchConditionsProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <WebColorStyle />
+        <QueryClientProvider client={queryClient}>
+          <ExclusionRulesProvider>
+            <SearchConditionsProvider>
+              <Stack
+                screenOptions={{
+                  headerBackButtonDisplayMode: 'minimal',
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              >
+                <Stack.Screen
+                  name="index"
+                  options={{
+                    title: 'お店を探す',
+                    // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
+                    headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
+                  }}
+                />
+                <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
+                <Stack.Screen name="range" options={{ title: '範囲' }} />
+                <Stack.Screen name="budget" options={{ title: '予算の上限' }} />
+                <Stack.Screen name="results" options={{ title: '検索結果' }} />
+                <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
+                <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
+                <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
+                <Stack.Screen name="rules/new-group" options={{ title: 'グループを作る' }} />
+                <Stack.Screen name="rules/[id]" options={{ title: 'ルールの編集' }} />
+              </Stack>
+            </SearchConditionsProvider>
+          </ExclusionRulesProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
