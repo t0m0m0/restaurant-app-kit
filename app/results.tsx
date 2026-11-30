@@ -29,6 +29,7 @@ import type { Shop } from '@/lib/shop';
 import {
   minTouchSize,
   radius,
+  readableContent,
   spacing,
   stackBelowWidth,
   useColors,
@@ -268,7 +269,7 @@ export default function ResultsScreen() {
       {header}
       <Animated.FlatList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: (undo ? 120 : 0) + bottomInset }}
+        contentContainerStyle={{ ...readableContent, paddingBottom: (undo ? 120 : 0) + bottomInset }}
         data={kept}
         keyExtractor={(shop) => shop.id}
         itemLayoutAnimation={reflow}

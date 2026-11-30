@@ -1,7 +1,7 @@
 // 読み込み中、エラー、0件の状態の表示
 import { ActivityIndicator, View } from 'react-native';
 
-import { spacing, useColors } from '@/theme';
+import { readableContent, spacing, useColors } from '@/theme';
 
 import { Button } from './button';
 import { ThemedText } from './themed-text';
@@ -10,6 +10,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <View
       style={{
+        ...readableContent,
         flexGrow: 1,
         alignItems: 'center',
         justifyContent: 'center',

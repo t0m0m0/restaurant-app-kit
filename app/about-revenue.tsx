@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useAppConfig } from '@/features/shop/config';
-import { spacing, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 function Paragraphs({ items }: { items: string[] }) {
   return (
@@ -27,6 +27,7 @@ export default function AboutRevenueScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
+        ...readableContent,
         padding: spacing.md,
         paddingBottom: spacing.md + bottomInset,
         gap: spacing.lg,

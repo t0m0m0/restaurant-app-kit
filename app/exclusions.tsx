@@ -19,7 +19,14 @@ import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use
 import { extractBrand, judgeShop } from '@/lib/chain';
 import type { ExclusionRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
-import { minTouchSize, radius, spacing, useColors, useScrollBottomInset } from '@/theme';
+import {
+  minTouchSize,
+  radius,
+  readableContent,
+  spacing,
+  useColors,
+  useScrollBottomInset,
+} from '@/theme';
 
 type SectionData = { rule: ExclusionRule; count: number; data: Shop[] };
 
@@ -75,7 +82,11 @@ export default function ExclusionsScreen() {
     <>
       <SectionList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.md + bottomInset }}
+        contentContainerStyle={{
+          ...readableContent,
+          padding: spacing.md,
+          paddingBottom: spacing.md + bottomInset,
+        }}
         sections={sections}
         keyExtractor={(shop, index) => `${shop.id}-${index}`}
         stickySectionHeadersEnabled={false}

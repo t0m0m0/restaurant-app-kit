@@ -15,3 +15,25 @@ export const minTouchSize = 48;
  * 文字サイズを大きくしたときに、1行に数文字しか入らなくなるのを防ぐ
  */
 export const stackBelowWidth = 280;
+
+/**
+ * 広い画面(タブレット、パソコンのブラウザ)での、内容の最大の幅。
+ * 1行が長すぎると読みにくく、ボタンも間延びするので、これより広い画面では中央に寄せる
+ */
+export const readableWidth = 720;
+
+/** 2段組にした画面での、内容の最大の幅 */
+export const wideReadableWidth = 1080;
+
+/** 文字の幅で見た画面幅(width / fontScale)がこれ以上なら、店舗詳細を2段組にする */
+export const twoColumnMinWidth = 960;
+
+/**
+ * 内容を readableWidth までにして中央に置く。ScrollView や FlatList の contentContainerStyle に混ぜる。
+ * スマホの幅では何も変わらない
+ */
+export const readableContent = {
+  width: '100%',
+  maxWidth: readableWidth,
+  alignSelf: 'center',
+} as const;
