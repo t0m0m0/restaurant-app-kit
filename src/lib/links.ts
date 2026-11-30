@@ -1,10 +1,13 @@
 // 店舗ページへのリンクを作る。リンクはこの関数だけが作る。
 import type { Shop } from './shop';
 
-/** config+api.ts が返すアフィリエイトの設定(フェーズ4で中身を決める) */
+/** config+api.ts が返すアフィリエイトの設定 */
 export type AffiliateConfig = {
   enabled: boolean;
-  /** ASPのリンク形式。ASPが決まるまでは未使用 */
+  /**
+   * ASPのリンク形式。{url} に店舗URL、{affiliateId} に ID を埋める(どちらもエンコードする)。
+   * 例: https://asp.example.com/click?id={affiliateId}&url={url}
+   */
   linkFormat?: string;
   /** ASPのID */
   affiliateId?: string;
@@ -17,8 +20,11 @@ export type AppConfig = {
 };
 
 /** 店舗ページのURLを返す。アフィリエイトがオフなら店舗URLをそのまま返す */
-export function buildShopLink(shop: Shop, config: AppConfig): string | undefined {
-  if (!config.affiliate.enabled) return shop.url;
-  // ASPが決まるまでのダミー実装。フェーズ4で config.affiliate.linkFormat に沿った変換に置き換える
-  return shop.url;
+export function buildShopLink(_shop: Shop, _config: AppConfig): string | undefined {
+  throw new Error('not implemented');
+}
+
+/** 予約ボタンの近くに出す、広告であることの表記。アフィリエイトのリンクでなければ undefined */
+export function affiliateDisclosure(_shop: Shop, _config: AppConfig): string | undefined {
+  throw new Error('not implemented');
 }
