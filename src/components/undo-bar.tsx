@@ -1,11 +1,11 @@
 // 操作の直後に出す「取り消す」のバー。時間では消さない(読み上げや操作に時間がかかる人のため)。
 // 閉じるボタンか、次の操作で消える
 import { useEffect } from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { minTouchSize, radius, spacing, useColors } from '@/theme';
+import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
 
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
@@ -21,6 +21,10 @@ export function UndoBar({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  // 文字が大きいときは、文言を1行目、ボタンを2行目に置く。
+  // 横に並べたままだと文言の欄が細くなり、1文字ずつ折り返してバーが画面の上まで伸びる
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < stackBelowWidth;
 
   // iOS は accessibilityLiveRegion が効かないので、出たことを読み上げる
   useEffect(() => {
@@ -37,9 +41,8 @@ export function UndoBar({
         left: spacing.md,
         right: spacing.md,
         bottom: insets.bottom + spacing.md,
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: stacked ? 'stretch' : 'center',
         columnGap: spacing.sm,
         paddingLeft: spacing.md,
         paddingVertical: spacing.xs,
@@ -52,11 +55,14 @@ export function UndoBar({
       }}
     >
       <ThemedText
-        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: spacing.sm }}
+        style={[
+          { paddingVertical: spacing.sm },
+          stacked ? { paddingRight: spacing.md } : { flex: 1 },
+        ]}
       >
         {message}
       </ThemedText>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="取り消す"
