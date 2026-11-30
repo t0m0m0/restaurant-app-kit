@@ -14,6 +14,7 @@ import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { UndoBar } from '@/components/undo-bar';
+import { useAnnounceChainCheck } from '@/features/chain/use-announce-chain-check';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
@@ -159,6 +160,7 @@ export default function ResultsScreen() {
     filtered,
     breakdown,
   } = useFilteredSearch(params);
+  useAnnounceChainCheck(checkingChains, breakdown.total);
   const {
     data,
     error,
