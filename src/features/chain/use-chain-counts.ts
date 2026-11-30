@@ -1,5 +1,5 @@
 // 検索結果の店のブランドについて、件数確認(/api/brand-count)を頼み、結果を端末に覚える。
-// 1回の検索(検索条件が同じあいだ)で頼むのは10ブランドまで。続きを読み込んでも、
+// 1回の検索(「この条件で探す」を押してから次に押すまで)で頼むのは10ブランドまで。続きを読み込んでも、
 // 同じ検索をほかの画面(除外の内訳)で開いても、合計で10ブランドを超えない
 import { useEffect, useState } from 'react';
 
@@ -11,7 +11,7 @@ import type { Shop } from '@/lib/shop';
 import { useChainVerdicts } from './chain-context';
 
 /**
- * @param searchKey 検索条件を表す文字列。変わったら、頼んだブランドの数を数え直す
+ * @param searchKey 1回の検索を表す文字列(検索のID)。変わったら、頼んだブランドの数を数え直す
  * @param shops 件数確認の候補にする店(予算で残り、ほかの除外ルールでは外れていない店)
  * @param active チェーン除外のルールが有効なときだけ true
  * @returns 件数確認の返事を待っているあいだ true

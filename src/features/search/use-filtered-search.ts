@@ -20,7 +20,17 @@ export type SearchRouteParams = {
   small_area?: string;
   label?: string;
   budget?: string;
+  /**
+   * 「この条件で探す」を押すたびに作る、検索のID。件数確認の「1回の検索で10ブランドまで」を数える単位。
+   * 検索結果から開く除外の内訳にも同じIDを渡し、同じ検索として数える
+   */
+  search_id?: string;
 };
+
+/** 新しい検索のID。端末の中で重ならなければよい */
+export function newSearchId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export function placeOf(params: SearchRouteParams): SearchPlace | undefined {
   if (params.lat && params.lng) {
@@ -48,6 +58,7 @@ export function searchParamsForRoute(params: SearchRouteParams): Record<string, 
     'small_area',
     'label',
     'budget',
+    'search_id',
   ] as const) {
     const value = params[key];
     if (value) out[key] = value;
@@ -90,7 +101,8 @@ export function useFilteredSearch(params: SearchRouteParams) {
         : [],
     [chainActive, shops, budgetLimit, rules],
   );
-  const searchKey = JSON.stringify([place ?? null, budgetLimit]);
+  // 同じ条件でも、探し直したら別の検索として数える(前の検索で確かめられなかったブランドをまた確かめる)
+  const searchKey = params.search_id ?? JSON.stringify([place ?? null, budgetLimit]);
   const checkingChains = useChainCounts(searchKey, chainCandidates, chainActive);
   const breakdown = useMemo(
     () => summarizeExclusions(filtered.excluded, rules),
