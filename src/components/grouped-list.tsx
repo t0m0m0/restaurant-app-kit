@@ -186,9 +186,12 @@ export function ToggleRow({
   onValueChange,
   onOpen,
   openHint,
+  accessibilityLabel,
 }: {
   label: string;
   detail?: string;
+  /** 読み上げの名前。同じ label の行が画面に複数あるときに、何のスイッチかわかるようにする */
+  accessibilityLabel?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
   onOpen?: () => void;
@@ -219,7 +222,7 @@ export function ToggleRow({
     return (
       <Pressable
         accessibilityRole="switch"
-        accessibilityLabel={detail ? `${label}、${detail}` : label}
+        accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
         accessibilityState={{ checked: value }}
         onPress={() => onValueChange(!value)}
         style={({ pressed }) => [

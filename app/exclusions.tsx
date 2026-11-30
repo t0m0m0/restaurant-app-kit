@@ -106,6 +106,7 @@ export default function ExclusionsScreen() {
           </View>
           <ToggleRow
             label="このルールを使う"
+            accessibilityLabel={`${ruleTitle(section.rule)}を使う`}
             detail={
               section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また外します。'
             }
