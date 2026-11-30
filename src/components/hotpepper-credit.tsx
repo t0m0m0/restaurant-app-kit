@@ -3,7 +3,7 @@
 // のとおりに出す。文言を変えない。
 import { Linking, Pressable, View } from 'react-native';
 
-import { colors, minTouchSize, spacing } from '@/theme';
+import { minTouchSize, spacing, useColors } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -15,6 +15,7 @@ export const PHOTO_CREDIT = '【画像提供：ホットペッパー グルメ�
 
 /** 店舗データを表示する画面に出すクレジット */
 export function HotpepperCredit() {
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="link"

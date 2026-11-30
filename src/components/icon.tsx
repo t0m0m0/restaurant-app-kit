@@ -1,7 +1,7 @@
 import { SymbolView } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import { Platform, useWindowDimensions, type ColorValue } from 'react-native';
 
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 // SF Symbols(iOS)と Material Symbols(Android、Web)の対応
 const ICONS = {
@@ -17,17 +17,23 @@ export type IconName = keyof typeof ICONS;
 export function Icon({
   name,
   size = 17,
-  color = colors.secondaryLabel,
+  color,
 }: {
   name: IconName;
   size?: number;
   color?: ColorValue;
 }) {
+  const colors = useColors();
+  // Android の SymbolView は記号を文字として描くので、端末の文字サイズで記号だけが大きくなり、
+  // 大きさ size の枠からはみ出して欠ける。枠も同じ倍率で広げる
+  const { fontScale } = useWindowDimensions();
+  const box = Platform.OS === 'android' ? size * fontScale : size;
   return (
     <SymbolView
       name={ICONS[name]}
       size={size}
-      tintColor={color}
+      tintColor={color ?? colors.secondaryLabel}
+      style={{ width: box, height: box }}
       accessible={false}
       importantForAccessibility="no-hide-descendants"
     />

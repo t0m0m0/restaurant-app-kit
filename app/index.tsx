@@ -1,7 +1,7 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo, Linking, ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { AccessibilityInfo, Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
-import { colors, spacing } from '@/theme';
+import { spacing, useColors } from '@/theme';
 
 const LOCATION_ERRORS = {
   denied:
@@ -21,7 +21,9 @@ const LOCATION_ERRORS = {
 export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
+  const colors = useColors();
   const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
 
@@ -68,6 +70,7 @@ export default function SearchScreen() {
 
   return (
     <ScrollView
+      ref={scrollRef}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
     >
@@ -80,7 +83,11 @@ export default function SearchScreen() {
         <ChoiceRow
           label="エリアを選ぶ"
           selected={mode === 'area'}
-          onPress={() => conditions.setMode('area')}
+          onPress={() => {
+            // 現在地のエラーはエリアで探すときには関係ないので消す
+            setLocationError(null);
+            conditions.setMode('area');
+          }}
         />
       </Section>
 
@@ -146,7 +153,12 @@ export default function SearchScreen() {
           onPress={search}
         />
         {locationError ? (
-          <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
+          <View
+            style={{ gap: spacing.sm }}
+            accessibilityLiveRegion="polite"
+            // 文字が大きいと、エラーがボタンの下の画面外に出て気づけない。出たら見える位置まで送る
+            onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          >
             <ThemedText selectable style={{ color: colors.error }}>
               {LOCATION_ERRORS[locationError]}
             </ThemedText>

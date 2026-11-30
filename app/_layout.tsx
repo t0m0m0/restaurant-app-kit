@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { SearchConditionsProvider } from '@/features/search/conditions';
-import { colors, WebColorStyle } from '@/theme';
+import { WebColorStyle, useColors } from '@/theme';
 
 // 店舗データはメモリにだけ持ち、端末に保存しない。ガイドラインの「24時間以内に破棄」より短くしている
 function createQueryClient() {
@@ -24,6 +24,7 @@ export default function RootLayout() {
   // Android ではテーマが変わったときに色を引き直すため、ここで購読する
   const scheme = useColorScheme();
   const [queryClient] = useState(createQueryClient);
+  const colors = useColors();
 
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
