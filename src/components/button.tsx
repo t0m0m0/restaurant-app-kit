@@ -4,12 +4,17 @@ import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
-type Variant = 'primary' | 'secondary';
+type Variant = 'primary' | 'secondary' | 'destructive';
 
 function variantColors(colors: Colors, variant: Variant) {
-  return variant === 'primary'
-    ? { backgroundColor: colors.tint, color: colors.onTint }
-    : { backgroundColor: colors.groupedRow, color: colors.tint };
+  switch (variant) {
+    case 'primary':
+      return { backgroundColor: colors.tint, color: colors.onTint };
+    case 'secondary':
+      return { backgroundColor: colors.groupedRow, color: colors.tint };
+    case 'destructive':
+      return { backgroundColor: colors.groupedRow, color: colors.error };
+  }
 }
 
 export function Button({
@@ -57,10 +62,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={colors.color} />
       ) : (
-        <ThemedText
-          variant="headline"
-          style={{ color: colors.color, textAlign: 'center' }}
-        >
+        <ThemedText variant="headline" style={{ color: colors.color, textAlign: 'center' }}>
           {title}
         </ThemedText>
       )}

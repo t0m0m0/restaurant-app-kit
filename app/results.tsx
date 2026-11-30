@@ -1,50 +1,70 @@
-// 検索結果の一覧。予算の上限で絞った店を出す
+// 検索結果の一覧。予算の上限で絞り、除外ルールを当てた店を出す。
+// 店を左にスワイプすると除外する(スワイプできない人は詳細画面のボタンか、読み上げのアクションで同じ操作ができる)
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
+import { Button } from '@/components/button';
+import { HeaderButton } from '@/components/header-button';
 import { CreditFooter } from '@/components/hotpepper-credit';
 import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
+import { UndoBar } from '@/components/undo-bar';
+import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
-import { useShopSearch, type SearchPlace } from '@/features/search/queries';
+import {
+  searchParamsForRoute,
+  useFilteredSearch,
+  type SearchRouteParams,
+} from '@/features/search/use-filtered-search';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
-import { filterByBudget } from '@/lib/budget';
+import { createShopIdRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
 import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
-
-type Params = {
-  lat?: string;
-  lng?: string;
-  range?: string;
-  middle_area?: string;
-  small_area?: string;
-  label?: string;
-  budget?: string;
-};
-
-function placeOf(params: Params): SearchPlace | undefined {
-  if (params.lat && params.lng) {
-    return {
-      kind: 'current',
-      lat: Number(params.lat),
-      lng: Number(params.lng),
-      range: Number(params.range) || 1000,
-    };
-  }
-  if (params.middle_area) {
-    return { kind: 'area', middleArea: params.middle_area, smallArea: params.small_area };
-  }
-  return undefined;
-}
 
 const THUMBNAIL = 64;
 // 文字の幅で見た画面幅が stackBelowWidth より狭いと、写真を文字の上に置く(文字サイズを大きくしたとき)
 
-function ShopRow({ shop, onPress }: { shop: Shop; onPress: () => void }) {
+// 除外した店が抜けたあと、下の行が詰まる動き。動きを減らす設定では動かさない
+const reflow = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
+
+function ExcludeAction() {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        width: 112,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: spacing.xs,
+        backgroundColor: colors.error,
+      }}
+      // 読み上げでは行のアクション(この店を除外)で同じ操作をする
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Icon name="hide" color={colors.onTint} />
+      <ThemedText variant="headline" style={{ color: colors.onTint }} maxFontSizeMultiplier={1.4}>
+        除外
+      </ThemedText>
+    </View>
+  );
+}
+
+function ShopRow({
+  shop,
+  onPress,
+  onExclude,
+}: {
+  shop: Shop;
+  onPress: () => void;
+  onExclude: () => void;
+}) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
   const photo = shop.photo?.medium ?? shop.photo?.small;
@@ -52,69 +72,159 @@ function ShopRow({ shop, onPress }: { shop: Shop; onPress: () => void }) {
   const stacked = width / fontScale < stackBelowWidth;
   const colors = useColors();
   return (
+    <Swipeable
+      renderRightActions={() => <ExcludeAction />}
+      rightThreshold={56}
+      overshootRight={false}
+      friction={1.5}
+      onSwipeableOpen={onExclude}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="店舗の詳細を開きます"
+        accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'exclude') onExclude();
+        }}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          minHeight: minTouchSize,
+          flexDirection: stacked ? 'column' : 'row',
+          alignItems: stacked ? 'flex-start' : 'center',
+          gap: stacked ? spacing.sm : spacing.md,
+          paddingVertical: spacing.sm + spacing.xs,
+          paddingHorizontal: spacing.md,
+          backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
+        })}
+      >
+        <View
+          style={{
+            width: THUMBNAIL,
+            height: THUMBNAIL,
+            borderRadius: radius.sm,
+            borderCurve: 'continuous',
+            overflow: 'hidden',
+            backgroundColor: colors.placeholder,
+          }}
+        >
+          {photo ? (
+            <Image
+              source={{ uri: photo }}
+              style={{ width: THUMBNAIL, height: THUMBNAIL }}
+              contentFit="cover"
+              // 店の写真を端末に保存しない(メモリにだけ持つ)
+              cachePolicy="memory"
+              accessible={false}
+            />
+          ) : null}
+        </View>
+        <View style={{ flex: stacked ? undefined : 1, alignSelf: 'stretch', gap: spacing.xs }}>
+          <ThemedText variant="headline">{shop.name}</ThemedText>
+          {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
+          <ThemedText variant="subhead">{budget}</ThemedText>
+        </View>
+        {stacked ? null : <Icon name="chevron" />}
+      </Pressable>
+    </Swipeable>
+  );
+}
+
+/** 「〇件を除外しました」。押すと内訳を開く */
+function ExclusionSummary({ total, onPress }: { total: number; onPress: () => void }) {
+  const colors = useColors();
+  return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="店舗の詳細を開きます"
+      accessibilityLabel={`${total}件を除外しました`}
+      accessibilityHint="除外の内訳を開きます"
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: minTouchSize,
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'flex-start' : 'center',
-        gap: stacked ? spacing.sm : spacing.md,
-        paddingVertical: spacing.sm + spacing.xs,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
         paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.md,
+        borderCurve: 'continuous',
         backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
       })}
     >
-      <View
-        style={{
-          width: THUMBNAIL,
-          height: THUMBNAIL,
-          borderRadius: radius.sm,
-          borderCurve: 'continuous',
-          overflow: 'hidden',
-          backgroundColor: colors.placeholder,
-        }}
-      >
-        {photo ? (
-          <Image
-            source={{ uri: photo }}
-            style={{ width: THUMBNAIL, height: THUMBNAIL }}
-            contentFit="cover"
-            // 店の写真を端末に保存しない(メモリにだけ持つ)
-            cachePolicy="memory"
-            accessible={false}
-          />
-        ) : null}
-      </View>
-      <View style={{ flex: stacked ? undefined : 1, alignSelf: 'stretch', gap: spacing.xs }}>
-        <ThemedText variant="headline">{shop.name}</ThemedText>
-        {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
-        <ThemedText variant="subhead">{budget}</ThemedText>
-      </View>
-      {stacked ? null : <Icon name="chevron" />}
+      <ThemedText
+        style={{ flex: 1, fontVariant: ['tabular-nums'] }}
+      >{`${total}件を除外しました`}</ThemedText>
+      <ThemedText variant="subhead" style={{ color: colors.tint }}>
+        内訳
+      </ThemedText>
+      <Icon name="chevron" />
     </Pressable>
   );
 }
 
 export default function ResultsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<Params>();
+  const params = useLocalSearchParams<SearchRouteParams>();
   const colors = useColors();
   const { width, fontScale } = useWindowDimensions();
   const separatorInset =
     width / fontScale < stackBelowWidth ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
-  // クエリキーは中身で比べられるので、毎回作り直してよい
-  const place = placeOf(params);
-  const budgetLimit = params.budget ? Number(params.budget) : null;
-  const { data, error, isLoading, isRefetching, refetch } = useShopSearch(place);
+  const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
+  // 取り消すときに、作ったルールは消し、前からあったルールはオフに戻す
+  const [undo, setUndo] = useState<{ ruleId: string; name: string; created: boolean } | null>(null);
 
-  const filtered = useMemo(
-    () => (data ? filterByBudget(data.shops, budgetLimit) : undefined),
-    [data, budgetLimit],
+  const {
+    query,
+    place,
+    budgetLimit,
+    rulesLoaded,
+    fetchedCount,
+    resultsAvailable,
+    filtered,
+    breakdown,
+  } = useFilteredSearch(params);
+  const {
+    data,
+    error,
+    isLoading,
+    isRefetching,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = query;
+
+  const routeParams = searchParamsForRoute(params);
+
+  function exclude(shop: Shop) {
+    const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
+    if (existing) {
+      setEnabled(existing.id, true);
+      setUndo({ ruleId: existing.id, name: shop.name, created: false });
+      return;
+    }
+    const rule = createShopIdRule(newRuleId(), shop);
+    addRule(rule);
+    setUndo({ ruleId: rule.id, name: shop.name, created: true });
+  }
+
+  function loadMore() {
+    if (hasNextPage && !isFetchingNextPage && !error) fetchNextPage();
+  }
+
+  const header = (
+    <Stack.Screen
+      options={{
+        title: params.label ?? '検索結果',
+        headerRight: () => (
+          <HeaderButton
+            title="除外ルール"
+            accessibilityHint="除外ルールの管理画面を開きます"
+            onPress={() => router.push('/rules')}
+          />
+        ),
+      }}
+    />
   );
-
-  const header = <Stack.Screen options={{ title: params.label ?? '検索結果' }} />;
 
   if (!place) {
     return (
@@ -129,7 +239,7 @@ export default function ResultsScreen() {
     );
   }
 
-  if (data === undefined || filtered === undefined) {
+  if (data === undefined) {
     return (
       <>
         {header}
@@ -140,7 +250,7 @@ export default function ResultsScreen() {
             actionTitle="再読み込み"
             onAction={() => refetch()}
           />
-        ) : isLoading ? (
+        ) : isLoading || !rulesLoaded ? (
           <LoadingState label="お店を探しています" />
         ) : (
           <MessageState title="検索条件がありません" />
@@ -149,20 +259,53 @@ export default function ResultsScreen() {
     );
   }
 
-  const { kept, removed } = filtered;
+  const { kept, budgetRemoved } = filtered;
   const hasPhoto = kept.some((s) => s.photo?.medium ?? s.photo?.small);
+
+  const footer = (
+    <View style={{ padding: spacing.md, gap: spacing.md, alignItems: 'stretch' }}>
+      {isFetchingNextPage ? (
+        <View style={{ alignItems: 'center', gap: spacing.sm }} accessibilityLiveRegion="polite">
+          <ActivityIndicator
+            color={colors.secondaryLabel}
+            accessibilityLabel="続きを読み込んでいます"
+          />
+          <ThemedText variant="subhead">続きを読み込んでいます</ThemedText>
+        </View>
+      ) : error ? (
+        <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
+          <ThemedText selectable style={{ color: colors.error, textAlign: 'center' }}>
+            {`続きを読み込めませんでした。${errorMessage(error)}`}
+          </ThemedText>
+          <Button title="もう一度読み込む" variant="secondary" onPress={() => fetchNextPage()} />
+        </View>
+      ) : hasNextPage ? (
+        // スクロールの末尾で自動で読むが、読み上げで操作する人のためにボタンも置く
+        kept.length > 0 ? (
+          <Button title="続きを読み込む" variant="secondary" onPress={() => fetchNextPage()} />
+        ) : null
+      ) : kept.length > 0 ? (
+        <ThemedText variant="subhead" style={{ textAlign: 'center' }}>
+          条件に合うお店をすべて読み込みました
+        </ThemedText>
+      ) : null}
+    </View>
+  );
 
   return (
     <>
       {header}
-      <FlatList
+      <Animated.FlatList
         contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: undo ? 120 : 0 }}
         data={kept}
         keyExtractor={(shop) => shop.id}
+        itemLayoutAnimation={reflow}
         renderItem={({ item }) => (
           <ShopRow
             shop={item}
             onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
+            onExclude={() => exclude(item)}
           />
         )}
         ItemSeparatorComponent={() => (
@@ -177,33 +320,58 @@ export default function ResultsScreen() {
           </View>
         )}
         ListHeaderComponent={
-          <View style={{ padding: spacing.md, gap: spacing.xs }} accessibilityLiveRegion="polite">
+          <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
             <ThemedText variant="subhead" selectable style={{ fontVariant: ['tabular-nums'] }}>
-              {`${kept.length}件を表示しています(全${data.resultsAvailable.toLocaleString('ja-JP')}件のうち先頭${data.resultsReturned}件から)`}
+              {`${kept.length}件を表示しています(全${resultsAvailable.toLocaleString('ja-JP')}件のうち${fetchedCount.toLocaleString('ja-JP')}件を読み込み)`}
             </ThemedText>
             {budgetLimit !== null ? (
               <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
-                {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${removed.length}件は表示していません`}
+                {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
               </ThemedText>
             ) : null}
+            {breakdown.total > 0 ? (
+              <ExclusionSummary
+                total={breakdown.total}
+                onPress={() => router.push({ pathname: '/exclusions', params: routeParams })}
+              />
+            ) : null}
+            <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             <CreditFooter withPhotoCredit={hasPhoto} />
           </View>
         }
+        ListFooterComponent={footer}
         ListEmptyComponent={
           <MessageState
             title="条件に合うお店がありません"
             message={
-              removed.length > 0
-                ? '予算の上限を上げると見つかるかもしれません。'
-                : '範囲を広げるか、別のエリアで探してください。'
+              hasNextPage
+                ? 'ここまでに読み込んだお店はすべて外れました。続きを読み込むと見つかるかもしれません。'
+                : breakdown.total > 0
+                  ? '除外ルールをオフにすると見つかるかもしれません。'
+                  : budgetRemoved.length > 0
+                    ? '予算の上限を上げると見つかるかもしれません。'
+                    : '範囲を広げるか、別のエリアで探してください。'
             }
-            actionTitle="条件を変える"
-            onAction={() => router.back()}
+            actionTitle={hasNextPage ? '続きを読み込む' : '条件を変える'}
+            onAction={hasNextPage ? () => fetchNextPage() : () => router.back()}
           />
         }
-        refreshing={isRefetching}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        refreshing={isRefetching && !isFetchingNextPage}
         onRefresh={() => refetch()}
       />
+      {undo ? (
+        <UndoBar
+          message={`「${undo.name}」を除外しました`}
+          onUndo={() => {
+            if (undo.created) removeRule(undo.ruleId);
+            else setEnabled(undo.ruleId, false);
+            setUndo(null);
+          }}
+          onClose={() => setUndo(null)}
+        />
+      ) : null}
     </>
   );
 }

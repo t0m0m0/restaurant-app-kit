@@ -9,6 +9,8 @@ const ICONS = {
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   location: { ios: 'location.fill', android: 'my_location', web: 'my_location' },
   external: { ios: 'arrow.up.right.square', android: 'open_in_new', web: 'open_in_new' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  hide: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

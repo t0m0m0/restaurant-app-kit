@@ -1,9 +1,16 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Linking,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { Button } from '@/components/button';
+import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useSearchConditions } from '@/features/search/conditions';
@@ -12,10 +19,8 @@ import { getCurrentCoords } from '@/features/search/location';
 import { spacing, useColors } from '@/theme';
 
 const LOCATION_ERRORS = {
-  denied:
-    '位置情報の利用が許可されていません。設定で許可するか、エリアを選んで探してください。',
-  unavailable:
-    '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
+  denied: '位置情報の利用が許可されていません。設定で許可するか、エリアを選んで探してください。',
+  unavailable: '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
 } as const;
 
 export default function SearchScreen() {
@@ -69,109 +74,122 @@ export default function SearchScreen() {
   const canSearch = mode === 'current' || middleArea !== undefined;
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
-    >
-      <Section title="場所" radioGroup>
-        <ChoiceRow
-          label="現在地の近く"
-          selected={mode === 'current'}
-          onPress={() => conditions.setMode('current')}
-        />
-        <ChoiceRow
-          label="エリアを選ぶ"
-          selected={mode === 'area'}
-          onPress={() => {
-            // 現在地のエラーはエリアで探すときには関係ないので消す
-            setLocationError(null);
-            conditions.setMode('area');
-          }}
-        />
-      </Section>
-
-      {mode === 'current' ? (
-        <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
-          <NavigationRow
-            label="現在地から"
-            value={formatRange(range)}
-            onPress={() => router.push('/range')}
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderButton
+              title="除外ルール"
+              accessibilityHint="除外ルールの管理画面を開きます"
+              onPress={() => router.push('/rules')}
+            />
+          ),
+        }}
+      />
+      <ScrollView
+        ref={scrollRef}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+      >
+        <Section title="場所" radioGroup>
+          <ChoiceRow
+            label="現在地の近く"
+            selected={mode === 'current'}
+            onPress={() => conditions.setMode('current')}
+          />
+          <ChoiceRow
+            label="エリアを選ぶ"
+            selected={mode === 'area'}
+            onPress={() => {
+              // 現在地のエラーはエリアで探すときには関係ないので消す
+              setLocationError(null);
+              conditions.setMode('area');
+            }}
           />
         </Section>
-      ) : (
-        <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
+
+        {mode === 'current' ? (
+          <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
+            <NavigationRow
+              label="現在地から"
+              value={formatRange(range)}
+              onPress={() => router.push('/range')}
+            />
+          </Section>
+        ) : (
+          <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
+            <NavigationRow
+              label="大エリア"
+              value={largeArea?.name}
+              placeholder="選んでください"
+              onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
+            />
+            <NavigationRow
+              label="中エリア"
+              value={middleArea?.name}
+              placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
+              disabled={!largeArea}
+              onPress={() =>
+                largeArea &&
+                router.push({
+                  pathname: '/area/[level]',
+                  params: { level: 'middle', parent: largeArea.code },
+                })
+              }
+            />
+            <NavigationRow
+              label="小エリア(任意)"
+              value={smallArea?.name}
+              placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
+              disabled={!middleArea}
+              onPress={() =>
+                middleArea &&
+                router.push({
+                  pathname: '/area/[level]',
+                  params: { level: 'small', parent: middleArea.code },
+                })
+              }
+            />
+          </Section>
+        )}
+
+        <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
           <NavigationRow
-            label="大エリア"
-            value={largeArea?.name}
-            placeholder="選んでください"
-            onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
-          />
-          <NavigationRow
-            label="中エリア"
-            value={middleArea?.name}
-            placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
-            disabled={!largeArea}
-            onPress={() =>
-              largeArea &&
-              router.push({
-                pathname: '/area/[level]',
-                params: { level: 'middle', parent: largeArea.code },
-              })
-            }
-          />
-          <NavigationRow
-            label="小エリア(任意)"
-            value={smallArea?.name}
-            placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
-            disabled={!middleArea}
-            onPress={() =>
-              middleArea &&
-              router.push({
-                pathname: '/area/[level]',
-                params: { level: 'small', parent: middleArea.code },
-              })
-            }
+            label="上限"
+            value={formatBudgetLimit(budgetLimit)}
+            onPress={() => router.push('/budget')}
           />
         </Section>
-      )}
 
-      <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
-        <NavigationRow
-          label="上限"
-          value={formatBudgetLimit(budgetLimit)}
-          onPress={() => router.push('/budget')}
-        />
-      </Section>
-
-      <View style={{ gap: spacing.sm }}>
-        <Button
-          title="この条件で探す"
-          loading={locating}
-          disabled={!canSearch}
-          accessibilityHint={canSearch ? undefined : '中エリアを選ぶと探せます'}
-          onPress={search}
-        />
-        {locationError ? (
-          <View
-            style={{ gap: spacing.sm }}
-            accessibilityLiveRegion="polite"
-            // 文字が大きいと、エラーがボタンの下の画面外に出て気づけない。出たら見える位置まで送る
-            onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
-          >
-            <ThemedText selectable style={{ color: colors.error }}>
-              {LOCATION_ERRORS[locationError]}
-            </ThemedText>
-            {locationError === 'denied' ? (
-              <Button
-                title="設定を開く"
-                variant="secondary"
-                onPress={() => Linking.openSettings()}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-    </ScrollView>
+        <View style={{ gap: spacing.sm }}>
+          <Button
+            title="この条件で探す"
+            loading={locating}
+            disabled={!canSearch}
+            accessibilityHint={canSearch ? undefined : '中エリアを選ぶと探せます'}
+            onPress={search}
+          />
+          {locationError ? (
+            <View
+              style={{ gap: spacing.sm }}
+              accessibilityLiveRegion="polite"
+              // 文字が大きいと、エラーがボタンの下の画面外に出て気づけない。出たら見える位置まで送る
+              onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            >
+              <ThemedText selectable style={{ color: colors.error }}>
+                {LOCATION_ERRORS[locationError]}
+              </ThemedText>
+              {locationError === 'denied' ? (
+                <Button
+                  title="設定を開く"
+                  variant="secondary"
+                  onPress={() => Linking.openSettings()}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    </>
   );
 }

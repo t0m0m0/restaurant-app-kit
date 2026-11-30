@@ -59,8 +59,13 @@ const SHOPS = [
   ['バル エヘンプロ', 'ダイニングバー・バル', 'タパスとクラフトビール', 'B002', 11],
 ];
 
-function shopJson(row, i) {
-  const [name, genre, catchText, budgetCode, photoNo] = row;
+// 総件数。12件の見本を繰り返して作る。13件目からは店名に番号を付けて、別の店として扱う
+const TOTAL = 247;
+
+function shopJson(i) {
+  const row = SHOPS[i % SHOPS.length];
+  const [baseName, genre, catchText, budgetCode, photoNo] = row;
+  const name = i < SHOPS.length ? baseName : `${baseName} ${i + 1}号`;
   const id = `J9${String(i + 1).padStart(8, '0')}`;
   const photo = photoNo
     ? {
@@ -117,8 +122,12 @@ function mockResponse(url) {
     return results({ results_available: list.length, results_returned: String(list.length), results_start: 1, small_area: list });
   }
   if (url.pathname.includes('/gourmet/')) {
-    const shops = SHOPS.map(shopJson);
-    return results({ results_available: 247, results_returned: String(shops.length), results_start: Number(p.get('start') || 1), shop: shops });
+    // start と count に合わせてページを返す(フェーズ2の追加取得と続きの読み込みを確かめるため)
+    const start = Number(p.get('start') || 1);
+    const count = Number(p.get('count') || 10);
+    const shops = [];
+    for (let i = start - 1; i < Math.min(start - 1 + count, TOTAL); i++) shops.push(shopJson(i));
+    return results({ results_available: TOTAL, results_returned: String(shops.length), results_start: start, shop: shops });
   }
   return results({ error: [{ code: 3000, message: 'mock: unknown path' }] });
 }
