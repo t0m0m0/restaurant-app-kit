@@ -6,7 +6,18 @@ export const RESERVE_TAP_EVENT = 'reserve_tap';
 /** POST /api/events の本文 */
 export type AppEventBody = { event: typeof RESERVE_TAP_EVENT };
 
+const EVENTS_PATH = '/api/events';
+
 /** 予約ボタンのタップを送る。失敗しても例外を投げない */
-export async function sendReserveTap(_fetchFn: typeof fetch = fetch): Promise<void> {
-  throw new Error('not implemented');
+export async function sendReserveTap(fetchFn: typeof fetch = fetch): Promise<void> {
+  const body: AppEventBody = { event: RESERVE_TAP_EVENT };
+  try {
+    await fetchFn(EVENTS_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // 計測が失敗しても予約の操作には関係ないので、何もしない
+  }
 }

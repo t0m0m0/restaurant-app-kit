@@ -12,11 +12,12 @@ import { MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { findCachedShop } from '@/features/search/queries';
-import { DEFAULT_APP_CONFIG } from '@/features/shop/config';
+import { useAppConfig } from '@/features/shop/config';
 import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
 import { createShopIdRule } from '@/lib/exclusion';
-import { buildShopLink } from '@/lib/links';
+import { sendReserveTap } from '@/lib/analytics';
+import { affiliateDisclosure, buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
 import { radius, spacing, useColors, useScrollBottomInset } from '@/theme';
 
@@ -28,6 +29,32 @@ function InfoItem({ label, value }: { label: string; value?: string }) {
         {label}
       </ThemedText>
       <ThemedText selectable>{value}</ThemedText>
+    </View>
+  );
+}
+
+/** 予約ボタンの近くに出す、広告であることの表記。文言は config で変えられる */
+function AdDisclosure({ text }: { text: string }) {
+  const colors = useColors();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`広告。${text}`}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}
+    >
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: colors.secondaryLabel,
+          borderRadius: radius.sm,
+          paddingHorizontal: spacing.xs,
+        }}
+      >
+        <ThemedText variant="footnote">広告</ThemedText>
+      </View>
+      <ThemedText variant="footnote" selectable style={{ flex: 1 }}>
+        {text}
+      </ThemedText>
     </View>
   );
 }
@@ -45,6 +72,7 @@ export default function ShopScreen() {
   const shop = findCachedShop(useQueryClient(), id);
   const colors = useColors();
   const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
+  const appConfig = useAppConfig();
   // この画面で作ったルール。取り消すと消す。前からあったルールは、取り消すとオフに戻す
   const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
 
@@ -59,7 +87,8 @@ export default function ShopScreen() {
     );
   }
 
-  const link = buildShopLink(shop, DEFAULT_APP_CONFIG);
+  const link = buildShopLink(shop, appConfig);
+  const disclosure = affiliateDisclosure(shop, appConfig);
   const shopRule = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
   const excludedByShopRule = shopRule?.enabled === true;
 
@@ -124,11 +153,22 @@ export default function ShopScreen() {
       </View>
 
       {link ? (
-        <Button
-          title="ホットペッパーで予約する"
-          accessibilityHint="ブラウザでホットペッパーグルメの店舗ページを開きます"
-          onPress={() => WebBrowser.openBrowserAsync(link)}
-        />
+        <View style={{ gap: spacing.sm }}>
+          <Button
+            title="ホットペッパーで予約する"
+            accessibilityHint={
+              disclosure
+                ? '広告のリンクです。ブラウザでホットペッパーグルメの店舗ページを開きます'
+                : 'ブラウザでホットペッパーグルメの店舗ページを開きます'
+            }
+            onPress={() => {
+              // 計測はタップの数だけ。店舗データと位置情報は送らない
+              void sendReserveTap();
+              void WebBrowser.openBrowserAsync(link);
+            }}
+          />
+          {disclosure ? <AdDisclosure text={disclosure} /> : null}
+        </View>
       ) : null}
 
       {excludedByShopRule ? (

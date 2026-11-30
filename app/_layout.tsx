@@ -8,11 +8,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
+import { prefetchAppConfig } from '@/features/shop/config';
 import { WebColorStyle, useColors } from '@/theme';
 
 // 店舗データはメモリにだけ持ち、端末に保存しない。ガイドラインの「24時間以内に破棄」より短くしている
 function createQueryClient() {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5,
@@ -21,6 +22,8 @@ function createQueryClient() {
       },
     },
   });
+  prefetchAppConfig(client);
+  return client;
 }
 
 export default function RootLayout() {
@@ -62,6 +65,7 @@ export default function RootLayout() {
                   <Stack.Screen name="rules/[id]" options={{ title: 'ルールの編集' }} />
                   <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
                   <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
+                  <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
                 </Stack>
               </SearchConditionsProvider>
             </ChainVerdictsProvider>
