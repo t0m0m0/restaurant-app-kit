@@ -1,7 +1,10 @@
 // チェーン判定。辞書、ブランド名での件数、ユーザーの訂正から、ブランドがチェーンかどうかを決める。
 // React やネットワークに依存しない純粋関数。件数の取得は呼び出し側が行う
+import { normalizeText } from '../exclusion/normalize';
 import type { ExclusionContext } from '../exclusion/types';
 import type { Shop } from '../shop';
+
+import { extractBrand } from './brand';
 
 /** 件数確認は1回の検索につき最大10ブランドまで */
 export const MAX_BRANDS_PER_SEARCH = 10;
@@ -31,36 +34,32 @@ export type ChainJudgement =
 
 /** ブランド名を比べるためのキー。表記の揺れ(全角半角、ひらがなカタカナ、空白)をそろえる */
 export function brandKey(brand: string): string {
-  void brand;
-  throw new Error('not implemented');
+  return normalizeText(brand);
 }
 
 /** 辞書のブランド名の一覧を、brandKey の集合にする */
 export function createBrandDictionary(names: readonly string[]): ReadonlySet<string> {
-  void names;
-  throw new Error('not implemented');
+  return new Set(names.map(brandKey).filter((key) => key !== ''));
 }
 
 /** ブランドがチェーンかどうか。ユーザーの訂正、辞書、件数の順に見る */
 export function judgeBrand(brand: string, threshold: number, knowledge: ChainKnowledge): ChainJudgement {
-  void brand;
-  void threshold;
-  void knowledge;
-  throw new Error('not implemented');
+  const key = brandKey(brand);
+  if (knowledge.notChain.has(key)) return { isChain: false, reason: 'corrected' };
+  if (knowledge.dictionary.has(key)) return { isChain: true, reason: 'dictionary' };
+  const count = knowledge.counts.get(key);
+  if (count !== undefined) return { isChain: count >= threshold, reason: 'count', count };
+  return { isChain: false, reason: 'unchecked' };
 }
 
 /** 店がチェーンかどうか。店名からブランド名を取り出して judgeBrand で決める */
 export function judgeShop(shop: Pick<Shop, 'name'>, threshold: number, knowledge: ChainKnowledge): ChainJudgement {
-  void shop;
-  void threshold;
-  void knowledge;
-  throw new Error('not implemented');
+  return judgeBrand(extractBrand(shop.name), threshold, knowledge);
 }
 
 /** applyExclusions の chain ルールに渡す判定関数 */
 export function createIsChain(knowledge: ChainKnowledge): NonNullable<ExclusionContext['isChain']> {
-  void knowledge;
-  throw new Error('not implemented');
+  return (shop, threshold) => judgeShop(shop, threshold, knowledge).isChain;
 }
 
 export type BrandsToCountOptions = {
@@ -81,8 +80,32 @@ export function brandsToCount(
   knowledge: ChainKnowledge,
   options: BrandsToCountOptions = {},
 ): string[] {
-  void shops;
-  void knowledge;
-  void options;
-  throw new Error('not implemented');
+  const alreadyRequested = options.alreadyRequested ?? new Set<string>();
+  const remaining = (options.limit ?? MAX_BRANDS_PER_SEARCH) - alreadyRequested.size;
+  if (remaining <= 0) return [];
+
+  // ブランドごとに、最初に出てきた表記と、出てきた店の数を数える。Map は入れた順を保つ
+  const candidates = new Map<string, { brand: string; shops: number }>();
+  for (const shop of shops) {
+    const brand = extractBrand(shop.name);
+    const key = brandKey(brand);
+    if (key === '') continue;
+    const seen = candidates.get(key);
+    if (seen) {
+      seen.shops++;
+    } else if (
+      !alreadyRequested.has(key) &&
+      !knowledge.notChain.has(key) &&
+      !knowledge.dictionary.has(key) &&
+      !knowledge.counts.has(key)
+    ) {
+      candidates.set(key, { brand, shops: 1 });
+    }
+  }
+
+  // sort は安定なので、同じ数なら先に出てきた順のまま
+  return [...candidates.values()]
+    .sort((a, b) => b.shops - a.shops)
+    .slice(0, remaining)
+    .map((c) => c.brand);
 }
