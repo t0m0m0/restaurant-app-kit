@@ -39,7 +39,15 @@ type Value = {
   recordCounts: (counts: { brand: string; count: number }[]) => void;
   /** 「チェーンではない」と訂正する(true)か、訂正を取り消す(false) */
   setNotChain: (brand: string, notChain: boolean) => void;
+  /**
+   * その検索で件数確認を頼んだブランド(brandKey)。検索結果と除外の内訳など、
+   * 同じ検索を表示する画面すべてで共有し、1回の検索で10ブランドを超えないようにする
+   */
+  requestedBrands: (searchKey: string) => Set<string>;
 };
+
+// 覚えておく検索の数。古い検索から忘れる(忘れた検索をもう一度開くと、また10ブランドまで確かめる)
+const MAX_REMEMBERED_SEARCHES = 20;
 
 type Updater = (current: BrandRecord[]) => BrandRecord[];
 
@@ -142,11 +150,27 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
     [change, persist],
   );
 
+  const requested = useRef(new Map<string, Set<string>>());
+  const requestedBrands = useCallback((searchKey: string) => {
+    const map = requested.current;
+    let keys = map.get(searchKey);
+    if (!keys) {
+      keys = new Set();
+      map.set(searchKey, keys);
+      while (map.size > MAX_REMEMBERED_SEARCHES) {
+        const oldest = map.keys().next().value;
+        if (oldest === undefined) break;
+        map.delete(oldest);
+      }
+    }
+    return keys;
+  }, []);
+
   const knowledge = useMemo(() => toChainKnowledge(records, BRAND_DICTIONARY), [records]);
 
   const value = useMemo<Value>(
-    () => ({ knowledge, records, loaded, saveFailed, recordCounts, setNotChain }),
-    [knowledge, records, loaded, saveFailed, recordCounts, setNotChain],
+    () => ({ knowledge, records, loaded, saveFailed, recordCounts, setNotChain, requestedBrands }),
+    [knowledge, records, loaded, saveFailed, recordCounts, setNotChain, requestedBrands],
   );
 
   return <Context value={value}>{children}</Context>;

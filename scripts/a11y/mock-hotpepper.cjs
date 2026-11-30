@@ -59,13 +59,22 @@ const SHOPS = [
   ['バル エヘンプロ', 'ダイニングバー・バル', 'タパスとクラフトビール', 'B002', 11],
 ];
 
-// 総件数。12件の見本を繰り返して作る。13件目からは店名に番号を付けて、別の店として扱う
+// 総件数。12件の見本を繰り返して作る。13件目からは店名に番号を付けて、別の店として扱う。
+// 「〇〇店」で終わる見本は「架空N号店」の支店として増やし、同じブランドの店が多い架空のチェーンにする
+// (フェーズ3のチェーン判定を確かめるため)
 const TOTAL = 247;
+
+function shopName(i) {
+  const baseName = SHOPS[i % SHOPS.length][0];
+  if (i < SHOPS.length) return baseName;
+  if (/\S+店$/.test(baseName)) return baseName.replace(/\S+店$/, `架空${i + 1}号店`);
+  return `${baseName} ${i + 1}号`;
+}
 
 function shopJson(i) {
   const row = SHOPS[i % SHOPS.length];
-  const [baseName, genre, catchText, budgetCode, photoNo] = row;
-  const name = i < SHOPS.length ? baseName : `${baseName} ${i + 1}号`;
+  const [, genre, catchText, budgetCode, photoNo] = row;
+  const name = shopName(i);
   const id = `J9${String(i + 1).padStart(8, '0')}`;
   const photo = photoNo
     ? {
@@ -120,6 +129,13 @@ function mockResponse(url) {
   if (url.pathname.includes('/small_area/')) {
     const list = SMALL[p.get('middle_area')] || [];
     return results({ results_available: list.length, results_returned: String(list.length), results_start: 1, small_area: list });
+  }
+  if (url.pathname.includes('/gourmet/') && p.has('name')) {
+    // ブランド名での件数確認(/api/brand-count)。店名に name を含む架空の店を数える
+    const name = p.get('name');
+    let available = 0;
+    for (let i = 0; i < TOTAL; i++) if (shopName(i).includes(name)) available++;
+    return results({ results_available: available, results_returned: '0', results_start: 1 });
   }
   if (url.pathname.includes('/gourmet/')) {
     // start と count に合わせてページを返す(フェーズ2の追加取得と続きの読み込みを確かめるため)
