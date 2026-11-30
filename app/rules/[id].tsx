@@ -7,6 +7,7 @@ import { Section, ToggleRow } from '@/components/grouped-list';
 import { MessageState } from '@/components/state-view';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { ChainRuleForm } from '@/features/chain/chain-rule-form';
 import { ruleTitle } from '@/features/exclusion/format';
 import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
@@ -131,15 +132,7 @@ export default function RuleScreen() {
       body = <KeywordGroupForm value={rule} onChange={updateRule} />;
       break;
     case 'chain':
-      body = (
-        <Section>
-          <ToggleRow
-            label="チェーン店を除外する"
-            value={rule.enabled}
-            onValueChange={(v) => setEnabled(rule.id, v)}
-          />
-        </Section>
-      );
+      body = <ChainRuleForm rule={rule} onEnabledChange={(v) => setEnabled(rule.id, v)} />;
       break;
   }
 

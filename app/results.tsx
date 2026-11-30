@@ -153,6 +153,7 @@ export default function ResultsScreen() {
     place,
     budgetLimit,
     rulesLoaded,
+    checkingChains,
     fetchedCount,
     resultsAvailable,
     filtered,
@@ -312,6 +313,11 @@ export default function ResultsScreen() {
                 onPress={() => router.push('/rules')}
               />
             </Section>
+            {checkingChains ? (
+              <ThemedText variant="footnote" accessibilityLiveRegion="polite">
+                チェーン店かどうかを確かめています。わかった店から外します。
+              </ThemedText>
+            ) : null}
             <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             <CreditFooter withPhotoCredit={hasPhoto} />
           </View>
