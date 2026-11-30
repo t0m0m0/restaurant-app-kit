@@ -14,6 +14,17 @@ export async function getCurrentCoords(): Promise<LocationResult> {
     });
     return { ok: true, lat: position.coords.latitude, lng: position.coords.longitude };
   } catch {
+    // Android では「位置情報の精度」の確認ダイアログを断ると失敗する。
+    // GPS だけでも現在地は取れるので、ダイアログを出さずにもう一度取る。
+    // Balanced のままだと GPS を使わずに待ち続けるので、High にする
+  }
+  try {
+    const position = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.High,
+      mayShowUserSettingsDialog: false,
+    });
+    return { ok: true, lat: position.coords.latitude, lng: position.coords.longitude };
+  } catch {
     return { ok: false, reason: 'unavailable' };
   }
 }

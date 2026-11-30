@@ -1,13 +1,16 @@
 import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, minTouchSize, radius, spacing } from '@/theme';
+import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
-const variants = {
-  primary: { backgroundColor: colors.tint, color: colors.onTint },
-  secondary: { backgroundColor: colors.groupedRow, color: colors.tint },
-} as const;
+type Variant = 'primary' | 'secondary';
+
+function variantColors(colors: Colors, variant: Variant) {
+  return variant === 'primary'
+    ? { backgroundColor: colors.tint, color: colors.onTint }
+    : { backgroundColor: colors.groupedRow, color: colors.tint };
+}
 
 export function Button({
   title,
@@ -19,13 +22,14 @@ export function Button({
   onPress,
 }: {
   title: string;
-  variant?: keyof typeof variants;
+  variant?: Variant;
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 }) {
+  const colors = variantColors(useColors(), variant);
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -44,18 +48,18 @@ export function Button({
           borderCurve: 'continuous',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: variants[variant].backgroundColor,
+          backgroundColor: colors.backgroundColor,
           opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variants[variant].color} />
+        <ActivityIndicator color={colors.color} />
       ) : (
         <ThemedText
           variant="headline"
-          style={{ color: variants[variant].color, textAlign: 'center' }}
+          style={{ color: colors.color, textAlign: 'center' }}
         >
           {title}
         </ThemedText>

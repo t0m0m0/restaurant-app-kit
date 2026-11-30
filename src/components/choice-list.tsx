@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import { FlatList, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 
 import { ChoiceRow } from './grouped-list';
 
@@ -22,6 +22,7 @@ export function ChoiceList<T>({
   empty?: ReactElement;
 }) {
   const last = choices.length - 1;
+  const colors = useColors();
   return (
     <FlatList
       contentInsetAdjustmentBehavior="automatic"

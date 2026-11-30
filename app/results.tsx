@@ -14,7 +14,7 @@ import { useShopSearch, type SearchPlace } from '@/features/search/queries';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
 import { filterByBudget } from '@/lib/budget';
 import type { Shop } from '@/lib/shop';
-import { colors, minTouchSize, radius, spacing } from '@/theme';
+import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
 
 type Params = {
   lat?: string;
@@ -42,15 +42,15 @@ function placeOf(params: Params): SearchPlace | undefined {
 }
 
 const THUMBNAIL = 64;
-/** 文字の幅で見た画面幅がこれより狭いと、写真を文字の上に置く(文字サイズを大きくしたとき) */
-const STACKED_BELOW = 280;
+// 文字の幅で見た画面幅が stackBelowWidth より狭いと、写真を文字の上に置く(文字サイズを大きくしたとき)
 
 function ShopRow({ shop, onPress }: { shop: Shop; onPress: () => void }) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
   const photo = shop.photo?.medium ?? shop.photo?.small;
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < STACKED_BELOW;
+  const stacked = width / fontScale < stackBelowWidth;
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -100,9 +100,10 @@ function ShopRow({ shop, onPress }: { shop: Shop; onPress: () => void }) {
 export default function ResultsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
+  const colors = useColors();
   const { width, fontScale } = useWindowDimensions();
   const separatorInset =
-    width / fontScale < STACKED_BELOW ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
+    width / fontScale < stackBelowWidth ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
   // クエリキーは中身で比べられるので、毎回作り直してよい
   const place = placeOf(params);
   const budgetLimit = params.budget ? Number(params.budget) : null;

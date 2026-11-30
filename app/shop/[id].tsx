@@ -15,7 +15,7 @@ import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
 import { buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 
 function InfoItem({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -39,6 +39,7 @@ export default function ShopScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const shop = findCachedShop(useQueryClient(), id);
+  const colors = useColors();
 
   if (!shop) {
     return (

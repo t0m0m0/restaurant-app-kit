@@ -1,7 +1,7 @@
 // 読み込み中、エラー、0件の状態の表示
 import { ActivityIndicator, View } from 'react-native';
 
-import { colors, spacing } from '@/theme';
+import { spacing, useColors } from '@/theme';
 
 import { Button } from './button';
 import { ThemedText } from './themed-text';
@@ -23,6 +23,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 export function LoadingState({ label }: { label: string }) {
+  const colors = useColors();
   return (
     <Frame>
       <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel={label} />

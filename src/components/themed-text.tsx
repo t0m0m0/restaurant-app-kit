@@ -1,6 +1,6 @@
 import { Text, type TextProps } from 'react-native';
 
-import { type, type TypeVariant } from '@/theme';
+import { textColor, type, useColors, type TypeVariant } from '@/theme';
 
 /** 文字はこのコンポーネントで出す。画面では fontSize を直接書かない */
 export function ThemedText({
@@ -8,5 +8,6 @@ export function ThemedText({
   style,
   ...props
 }: TextProps & { variant?: TypeVariant }) {
-  return <Text style={[type[variant], style]} {...props} />;
+  const colors = useColors();
+  return <Text style={[type[variant], { color: colors[textColor[variant]] }, style]} {...props} />;
 }

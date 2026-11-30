@@ -1,8 +1,8 @@
 // 設定画面のような、グループ化した行のリスト。検索条件の入力に使う
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { colors, minTouchSize, radius, spacing } from '@/theme';
+import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
 
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
@@ -20,6 +20,7 @@ export function Section({
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
+  const colors = useColors();
   return (
     <View style={{ gap: spacing.sm }}>
       {title ? (
@@ -95,6 +96,11 @@ export function NavigationRow({
   onPress: () => void;
 }) {
   const shown = value ?? placeholder ?? '';
+  // 文字が大きいときは、ラベルを1行に置き、値をその下に左寄せで出す。
+  // 横に並べたままだと値の欄が細くなり、「1km」が「1」と「km」に割れる
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < stackBelowWidth;
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -109,19 +115,23 @@ export function NavigationRow({
         pressed ? { backgroundColor: colors.placeholder } : null,
       ]}
     >
-      <ThemedText style={{ flexShrink: 0 }}>{label}</ThemedText>
+      <ThemedText style={stacked ? { flexBasis: '100%' } : { flexShrink: 0 }}>{label}</ThemedText>
       <View
         style={{
           flexGrow: 1,
           flexShrink: 1,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'flex-end',
+          justifyContent: stacked ? 'space-between' : 'flex-end',
           gap: spacing.xs,
         }}
       >
         <ThemedText
-          style={{ flexShrink: 1, textAlign: 'right', color: value ? colors.label : colors.secondaryLabel }}
+          style={{
+            flexShrink: 1,
+            textAlign: stacked ? 'left' : 'right',
+            color: value ? colors.label : colors.secondaryLabel,
+          }}
         >
           {shown}
         </ThemedText>
@@ -145,6 +155,7 @@ export function ChoiceRow({
   role?: 'radio' | 'button';
   onPress: () => void;
 }) {
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole={role}
@@ -156,7 +167,7 @@ export function ChoiceRow({
         <ThemedText>{label}</ThemedText>
         {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
       </View>
-      <View style={{ width: 20, alignItems: 'center' }}>
+      <View style={{ minWidth: 20, alignItems: 'center' }}>
         {selected ? <Icon name="check" color={colors.tint} /> : null}
       </View>
     </Pressable>
