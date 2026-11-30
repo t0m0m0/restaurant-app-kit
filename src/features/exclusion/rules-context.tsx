@@ -30,6 +30,8 @@ type Value = {
   setEnabled: (id: string, enabled: boolean) => void;
 };
 
+type Updater = (current: ExclusionRule[]) => ExclusionRule[];
+
 const Context = createContext<Value | null>(null);
 
 /** ルールの id。端末の中で重ならなければよい */
@@ -44,28 +46,10 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
   const db = useRef<Promise<SQLiteDatabase | null> | null>(null);
   // 保存は順に行う。前の保存が終わる前に次の変更が来ても、最後の内容が残るようにする
   const queue = useRef<Promise<void>>(Promise.resolve());
-
-  useEffect(() => {
-    let cancelled = false;
-    db.current = (async () => {
-      try {
-        const opened = await openDatabaseAsync(DB_NAME);
-        await initRuleStore(opened);
-        const saved = await loadRules(opened);
-        if (!cancelled) setRules(saved);
-        return opened;
-      } catch (e) {
-        console.warn('除外ルールを読み込めませんでした', e);
-        if (!cancelled) setSaveFailed(true);
-        return null;
-      } finally {
-        if (!cancelled) setLoaded(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // 端末からの読み込みが終わる前の変更。読み込んだルールの上にあとから当てる。
+  // 読み込みの前に保存すると、保存してあったルールを、変更だけの一覧で上書きして消してしまうため
+  const loadedRef = useRef(false);
+  const pending = useRef<Updater[]>([]);
 
   const persist = useCallback((next: ExclusionRule[]) => {
     queue.current = queue.current.then(async () => {
@@ -81,8 +65,48 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    db.current = (async () => {
+      let saved: ExclusionRule[] = [];
+      let opened: SQLiteDatabase | null = null;
+      try {
+        opened = await openDatabaseAsync(DB_NAME);
+        await initRuleStore(opened);
+        saved = await loadRules(opened);
+      } catch (e) {
+        console.warn('除外ルールを読み込めませんでした', e);
+        opened = null;
+        if (!cancelled) setSaveFailed(true);
+      }
+      if (!cancelled) {
+        // 読み込みの前に受けた変更を、読み込んだルールに当て直す
+        const merged = pending.current.reduce((rs, update) => update(rs), saved);
+        const hadPending = pending.current.length > 0;
+        pending.current = [];
+        loadedRef.current = true;
+        setRules(merged);
+        setLoaded(true);
+        if (hadPending && opened) {
+          // persist は db.current を待つので、この関数が返したあとに保存される
+          persist(merged);
+        }
+      }
+      return opened;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [persist]);
+
   const change = useCallback(
-    (update: (current: ExclusionRule[]) => ExclusionRule[]) => {
+    (update: Updater) => {
+      if (!loadedRef.current) {
+        // まだ保存しない。画面にはすぐ反映し、読み込みが終わったら当て直して保存する
+        pending.current.push(update);
+        setRules(update);
+        return;
+      }
       setRules((current) => {
         const next = update(current);
         if (next !== current) persist(next);
