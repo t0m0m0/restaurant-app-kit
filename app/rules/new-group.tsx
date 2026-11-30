@@ -7,9 +7,10 @@ import { Button } from '@/components/button';
 import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { createKeywordGroupRule } from '@/lib/exclusion';
-import { spacing } from '@/theme';
+import { spacing, useScrollBottomInset } from '@/theme';
 
 export default function NewGroupScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const { addRule } = useExclusionRules();
   const [draft, setDraft] = useState(() => createKeywordGroupRule(newRuleId(), ''));
@@ -32,7 +33,11 @@ export default function NewGroupScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.md,
+        paddingBottom: spacing.md + bottomInset,
+        gap: spacing.lg,
+      }}
     >
       <KeywordGroupForm
         value={draft}

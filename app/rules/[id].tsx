@@ -11,7 +11,7 @@ import { ruleTitle } from '@/features/exclusion/format';
 import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
-import { spacing, useColors } from '@/theme';
+import { spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const TITLES: Record<ExclusionRule['type'], string> = {
   name_contains: '店名のルール',
@@ -28,6 +28,7 @@ const REMOVE_TITLES: Record<ExclusionRule['type'], string> = {
 };
 
 export default function RuleScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -148,7 +149,11 @@ export default function RuleScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+        contentContainerStyle={{
+          padding: spacing.md,
+          paddingBottom: spacing.md + bottomInset,
+          gap: spacing.lg,
+        }}
       >
         {body}
         {removeButton}

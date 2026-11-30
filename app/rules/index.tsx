@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { keywordGroupSummary, ruleTitle } from '@/features/exclusion/format';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { createNameContainsRule, normalizeText, type ExclusionRule } from '@/lib/exclusion';
-import { spacing, useColors } from '@/theme';
+import { spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function EmptyRow({ text }: { text: string }) {
   return (
@@ -22,6 +22,7 @@ function EmptyRow({ text }: { text: string }) {
 }
 
 export default function RulesScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const colors = useColors();
   const { rules, setEnabled, addRule, saveFailed } = useExclusionRules();
@@ -57,7 +58,11 @@ export default function RulesScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.md,
+        paddingBottom: spacing.md + bottomInset,
+        gap: spacing.lg,
+      }}
     >
       {saveFailed ? (
         <ThemedText selectable style={{ color: colors.error }} accessibilityLiveRegion="polite">

@@ -8,7 +8,7 @@ import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { HeaderButton } from '@/components/header-button';
+import { NavigationRow, Section } from '@/components/grouped-list';
 import { CreditFooter } from '@/components/hotpepper-credit';
 import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
@@ -25,7 +25,14 @@ import {
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
 import { createShopIdRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
-import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
+import {
+  minTouchSize,
+  radius,
+  spacing,
+  stackBelowWidth,
+  useColors,
+  useScrollBottomInset,
+} from '@/theme';
 
 const THUMBNAIL = 64;
 // 文字の幅で見た画面幅が stackBelowWidth より狭いと、写真を文字の上に置く(文字サイズを大きくしたとき)
@@ -129,39 +136,8 @@ function ShopRow({
   );
 }
 
-/** 「〇件を除外しました」。押すと内訳を開く */
-function ExclusionSummary({ total, onPress }: { total: number; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${total}件を除外しました`}
-      accessibilityHint="除外の内訳を開きます"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: minTouchSize,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm,
-        borderRadius: radius.md,
-        borderCurve: 'continuous',
-        backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
-      })}
-    >
-      <ThemedText
-        style={{ flex: 1, fontVariant: ['tabular-nums'] }}
-      >{`${total}件を除外しました`}</ThemedText>
-      <ThemedText variant="subhead" style={{ color: colors.tint }}>
-        内訳
-      </ThemedText>
-      <Icon name="chevron" />
-    </Pressable>
-  );
-}
-
 export default function ResultsScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const params = useLocalSearchParams<SearchRouteParams>();
   const colors = useColors();
@@ -213,16 +189,8 @@ export default function ResultsScreen() {
 
   const header = (
     <Stack.Screen
-      options={{
-        title: params.label ?? '検索結果',
-        headerRight: () => (
-          <HeaderButton
-            title="除外ルール"
-            accessibilityHint="除外ルールの管理画面を開きます"
-            onPress={() => router.push('/rules')}
-          />
-        ),
-      }}
+      // 除外ルールへの入口は一覧の上に置く。ヘッダーに置くと、文字が大きいときに題名が切れる
+      options={{ title: params.label ?? '検索結果' }}
     />
   );
 
@@ -297,7 +265,7 @@ export default function ResultsScreen() {
       {header}
       <Animated.FlatList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: undo ? 120 : 0 }}
+        contentContainerStyle={{ paddingBottom: (undo ? 120 : 0) + bottomInset }}
         data={kept}
         keyExtractor={(shop) => shop.id}
         itemLayoutAnimation={reflow}
@@ -329,12 +297,21 @@ export default function ResultsScreen() {
                 {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
               </ThemedText>
             ) : null}
-            {breakdown.total > 0 ? (
-              <ExclusionSummary
-                total={breakdown.total}
-                onPress={() => router.push({ pathname: '/exclusions', params: routeParams })}
+            <Section>
+              {breakdown.total > 0 ? (
+                <NavigationRow
+                  label={`${breakdown.total}件を除外しました`}
+                  value="内訳"
+                  accessibilityHint="除外の内訳を開きます"
+                  onPress={() => router.push({ pathname: '/exclusions', params: routeParams })}
+                />
+              ) : null}
+              <NavigationRow
+                label="除外ルール"
+                accessibilityHint="除外ルールの管理画面を開きます"
+                onPress={() => router.push('/rules')}
               />
-            ) : null}
+            </Section>
             <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             <CreditFooter withPhotoCredit={hasPhoto} />
           </View>

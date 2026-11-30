@@ -18,7 +18,7 @@ import { isBudgetUnknown } from '@/lib/budget';
 import { createShopIdRule } from '@/lib/exclusion';
 import { buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
-import { radius, spacing, useColors } from '@/theme';
+import { radius, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function InfoItem({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -39,6 +39,7 @@ function budgetText(shop: Shop): string {
 }
 
 export default function ShopScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const shop = findCachedShop(useQueryClient(), id);
@@ -90,7 +91,11 @@ export default function ShopScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.md,
+        paddingBottom: spacing.md + bottomInset,
+        gap: spacing.lg,
+      }}
     >
       {photo ? (
         <View style={{ gap: spacing.xs }}>

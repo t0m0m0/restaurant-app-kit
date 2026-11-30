@@ -15,11 +15,12 @@ import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use-filtered-search';
 import type { ExclusionRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
-import { minTouchSize, radius, spacing, useColors } from '@/theme';
+import { minTouchSize, radius, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 type SectionData = { rule: ExclusionRule; count: number; data: Shop[] };
 
 export default function ExclusionsScreen() {
+  const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const colors = useColors();
   const params = useLocalSearchParams<SearchRouteParams>();
@@ -61,7 +62,7 @@ export default function ExclusionsScreen() {
   return (
     <SectionList
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.md }}
+      contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.md + bottomInset }}
       sections={sections}
       keyExtractor={(shop, index) => `${shop.id}-${index}`}
       stickySectionHeadersEnabled={false}

@@ -99,12 +99,13 @@ export function NavigationRow({
   // 文字が大きいときは、ラベルを1行に置き、値をその下に左寄せで出す。
   // 横に並べたままだと値の欄が細くなり、「1km」が「1」と「km」に割れる
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < stackBelowWidth;
+  // 値がない行は、縦に積んでもシェブロンだけの2行目ができるので積まない
+  const stacked = width / fontScale < stackBelowWidth && shown !== '';
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}、${shown}`}
+      accessibilityLabel={shown === '' ? label : `${label}、${shown}`}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
