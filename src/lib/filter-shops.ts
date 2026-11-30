@@ -22,5 +22,7 @@ export type FilteredShops = {
 };
 
 export function filterShops(shops: Shop[], options: FilterOptions): FilteredShops {
-  throw new Error('not implemented');
+  const budget = filterByBudget(shops, options.budgetLimit);
+  const { kept, excluded } = applyExclusions(budget.kept, options.rules, options.ctx);
+  return { kept, budgetRemoved: budget.removed, excluded };
 }

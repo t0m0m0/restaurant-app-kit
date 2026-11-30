@@ -22,5 +22,19 @@ export function summarizeExclusions(
   excluded: ExcludedShop[],
   rules: ExclusionRule[],
 ): ExclusionBreakdown {
-  throw new Error('not implemented');
+  const shopsByRule = new Map<string, Shop[]>();
+  for (const { shop, ruleIds } of excluded) {
+    for (const id of ruleIds) {
+      const list = shopsByRule.get(id);
+      if (list) list.push(shop);
+      else shopsByRule.set(id, [shop]);
+    }
+  }
+
+  const byRule: RuleBreakdown[] = [];
+  for (const rule of rules) {
+    const shops = shopsByRule.get(rule.id);
+    if (shops) byRule.push({ rule, count: shops.length, shops });
+  }
+  return { total: excluded.length, byRule };
 }

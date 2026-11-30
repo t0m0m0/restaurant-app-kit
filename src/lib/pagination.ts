@@ -31,5 +31,23 @@ export type LoadBatchOptions = {
 
 /** 1回の読み込みをする。表示できる店の件数は、この読み込みで取った店だけで数える */
 export async function loadBatch(fetchPage: PageFetcher, options: LoadBatchOptions): Promise<SearchBatch> {
-  throw new Error('not implemented');
+  const shops: Shop[] = [];
+  const starts: number[] = [];
+  let start: number | null = options.start;
+  let resultsAvailable = 0;
+
+  while (start !== null && starts.length < MAX_PAGES_PER_LOAD) {
+    const page: SearchResponse = await fetchPage(start);
+    starts.push(start);
+    shops.push(...page.shops);
+    resultsAvailable = page.resultsAvailable;
+
+    const next: number = page.resultsStart + page.resultsReturned;
+    // 空のページが返ったら、総件数の前でもそこで終える(取り続けないため)
+    start = page.resultsReturned === 0 || next > resultsAvailable ? null : next;
+
+    if (options.countKept(shops) >= MIN_KEPT_PER_LOAD) break;
+  }
+
+  return { shops, starts, resultsAvailable, nextStart: start };
 }
