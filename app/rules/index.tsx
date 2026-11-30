@@ -12,7 +12,7 @@ import { chainRuleSummary, keywordGroupSummary, ruleTitle } from '@/features/exc
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
 import { createNameContainsRule, normalizeText, type ExclusionRule } from '@/lib/exclusion';
-import { spacing, useColors, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function EmptyRow({ text }: { text: string }) {
   return (
@@ -70,6 +70,7 @@ export default function RulesScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
+        ...readableContent,
         padding: spacing.md,
         paddingBottom: spacing.md + bottomInset,
         gap: spacing.lg,

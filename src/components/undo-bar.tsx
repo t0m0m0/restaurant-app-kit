@@ -5,7 +5,14 @@ import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-n
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
+import {
+  minTouchSize,
+  radius,
+  readableWidth,
+  spacing,
+  stackBelowWidth,
+  useColors,
+} from '@/theme';
 
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
@@ -25,6 +32,8 @@ export function UndoBar({
   // 横に並べたままだと文言の欄が細くなり、1文字ずつ折り返してバーが画面の上まで伸びる
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < stackBelowWidth;
+  // 広い画面では、一覧と同じ幅(readableWidth)の中に置く
+  const sideInset = Math.max(spacing.md, (width - readableWidth) / 2 + spacing.md);
 
   // iOS は accessibilityLiveRegion が効かないので、出たことを読み上げる
   useEffect(() => {
@@ -38,8 +47,8 @@ export function UndoBar({
       accessibilityLiveRegion="polite"
       style={{
         position: 'absolute',
-        left: spacing.md,
-        right: spacing.md,
+        left: sideInset,
+        right: sideInset,
         bottom: insets.bottom + spacing.md,
         flexDirection: stacked ? 'column' : 'row',
         alignItems: stacked ? 'stretch' : 'center',

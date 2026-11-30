@@ -12,7 +12,7 @@ import { ruleTitle } from '@/features/exclusion/format';
 import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
-import { spacing, useColors, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const TITLES: Record<ExclusionRule['type'], string> = {
   name_contains: '店名のルール',
@@ -143,6 +143,7 @@ export default function RuleScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
+          ...readableContent,
           padding: spacing.md,
           paddingBottom: spacing.md + bottomInset,
           gap: spacing.lg,

@@ -5,7 +5,7 @@ import { HotpepperCredit } from '@/components/hotpepper-credit';
 import { NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { LICENSE_NOTICES } from '@/features/licenses/notices';
-import { spacing, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 export default function LicensesScreen() {
   const bottomInset = useScrollBottomInset();
@@ -13,6 +13,7 @@ export default function LicensesScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
+        ...readableContent,
         padding: spacing.md,
         paddingBottom: spacing.md + bottomInset,
         gap: spacing.lg,

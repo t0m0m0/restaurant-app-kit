@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import { FlatList, View } from 'react-native';
 
-import { radius, spacing, useColors } from '@/theme';
+import { radius, readableContent, spacing, useColors } from '@/theme';
 
 import { ChoiceRow } from './grouped-list';
 
@@ -26,7 +26,7 @@ export function ChoiceList<T>({
   return (
     <FlatList
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.md }}
+      contentContainerStyle={{ ...readableContent, padding: spacing.md }}
       data={choices}
       keyExtractor={(c) => c.key}
       accessibilityRole="radiogroup"

@@ -17,7 +17,7 @@ import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
-import { spacing, useColors } from '@/theme';
+import { readableContent, spacing, useColors } from '@/theme';
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -96,7 +96,7 @@ export default function SearchScreen() {
       <ScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing.md, gap: spacing.lg }}
+        contentContainerStyle={{ ...readableContent, padding: spacing.md, gap: spacing.lg }}
       >
         <Section title="場所" radioGroup>
           <ChoiceRow

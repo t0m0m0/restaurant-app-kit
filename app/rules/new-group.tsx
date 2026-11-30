@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { createKeywordGroupRule } from '@/lib/exclusion';
-import { spacing, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 export default function NewGroupScreen() {
   const bottomInset = useScrollBottomInset();
@@ -34,6 +34,7 @@ export default function NewGroupScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
+        ...readableContent,
         padding: spacing.md,
         paddingBottom: spacing.md + bottomInset,
         gap: spacing.lg,
