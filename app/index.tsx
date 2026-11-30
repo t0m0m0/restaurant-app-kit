@@ -16,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
+import { newSearchId } from '@/features/search/use-filtered-search';
 import { spacing, useColors } from '@/theme';
 
 const LOCATION_ERRORS = {
@@ -45,6 +46,7 @@ export default function SearchScreen() {
           ...(smallArea ? { small_area: smallArea.code } : {}),
           label: smallArea?.name ?? middleArea.name,
           ...budgetParam,
+          search_id: newSearchId(),
         },
       });
       return;
@@ -67,6 +69,7 @@ export default function SearchScreen() {
         range: String(range),
         label: `現在地から${formatRange(range)}`,
         ...budgetParam,
+        search_id: newSearchId(),
       },
     });
   }

@@ -1,4 +1,5 @@
 // 除外ルールの表示用の文字列。ルールはユーザーが入力したものなので、そのまま見せる
+import type { ChainJudgement } from '@/lib/chain';
 import type { ExclusionRule, KeywordField } from '@/lib/exclusion';
 
 export const FIELD_LABELS: Record<KeywordField, string> = {
@@ -42,4 +43,21 @@ export function keywordGroupSummary(
 ): string {
   const words = rule.words.length > 0 ? rule.words.join('、') : '単語なし';
   return words;
+}
+
+/** チェーン除外のルールの中身の要約 */
+export function chainRuleSummary(rule: Extract<ExclusionRule, { type: 'chain' }>): string {
+  return `辞書のブランドと、全国に${rule.threshold}店以上あるブランド`;
+}
+
+/** チェーンの判定の理由。除外の内訳で、店ごとに出す */
+export function chainReason(judgement: ChainJudgement): string | undefined {
+  switch (judgement.reason) {
+    case 'dictionary':
+      return 'ブランド辞書にあります';
+    case 'count':
+      return `全国に${judgement.count.toLocaleString('ja-JP')}店あります`;
+    default:
+      return undefined;
+  }
 }
