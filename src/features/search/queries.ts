@@ -2,16 +2,17 @@
 import {
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import type { AreaLevel, AreasResponse, SearchResponse } from '@/lib/api-types';
+import type { AreaLevel, AreasResponse, SearchResponse, ShopResponse } from '@/lib/api-types';
 import { loadBatch, type SearchBatch } from '@/lib/pagination';
 import type { Shop } from '@/lib/shop';
 
-import { getJson } from './api';
+import { ApiRequestError, getJson } from './api';
 
 /** 検索プロキシに渡す場所の指定 */
 export type SearchPlace =
@@ -95,6 +96,33 @@ export function findCachedShop(client: QueryClient, id: string): Shop | undefine
     if (shop) return shop;
   }
   return undefined;
+}
+
+/**
+ * 店舗詳細に出す店。検索結果のキャッシュにあればそれを使い、なければ店舗IDで1件取る。
+ * Web で店舗詳細のURLを直接開いたときや、ページを読み込み直したときに取りにいく。
+ * 取った店はメモリにだけ持ち、端末には保存しない
+ */
+export function useShop(id: string | undefined) {
+  const client = useQueryClient();
+  const cached = id ? findCachedShop(client, id) : undefined;
+  const query = useQuery({
+    queryKey: ['shop', id],
+    queryFn: async ({ signal }) => {
+      const body = await getJson<ShopResponse>('/api/shop', new URLSearchParams({ id: id! }), signal);
+      return body.shop;
+    },
+    enabled: id !== undefined && cached === undefined,
+    // 店がないときは取り直しても変わらない
+    retry: (count, error) =>
+      !(error instanceof ApiRequestError && error.code === 'not_found') && count < 1,
+  });
+  return {
+    shop: cached ?? query.data,
+    isLoading: cached === undefined && query.isLoading,
+    error: cached === undefined ? query.error : null,
+    refetch: query.refetch,
+  };
 }
 
 export function useAreas(level: AreaLevel, parentCode?: string) {

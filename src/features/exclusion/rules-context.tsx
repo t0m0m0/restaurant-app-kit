@@ -1,6 +1,5 @@
-// 除外ルールを端末(expo-sqlite)から読み込み、画面に配る。変更はその場で保存する。
+// 除外ルールを端末(iOS と Android は expo-sqlite、Web は localStorage)から読み込み、画面に配る。変更はその場で保存する。
 // ルールは端末から出さない(検索プロキシにも送らない)
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import {
   createContext,
   use,
@@ -12,10 +11,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { openRuleBackend, type RuleBackend } from '@/features/storage/backends';
 import type { ExclusionRule } from '@/lib/exclusion';
-import { initRuleStore, loadRules, saveRules } from '@/lib/storage/rules-store';
-
-const DB_NAME = 'exclusion-rules.db';
 
 type Value = {
   rules: ExclusionRule[];
@@ -43,7 +40,7 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
   const [rules, setRules] = useState<ExclusionRule[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const db = useRef<Promise<SQLiteDatabase | null> | null>(null);
+  const db = useRef<Promise<RuleBackend | null> | null>(null);
   // 保存は順に行う。前の保存が終わる前に次の変更が来ても、最後の内容が残るようにする
   const queue = useRef<Promise<void>>(Promise.resolve());
   // 端末からの読み込みが終わる前の変更。読み込んだルールの上にあとから当てる。
@@ -56,7 +53,7 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
       const opened = await db.current;
       if (!opened) return;
       try {
-        await saveRules(opened, next);
+        await opened.save(next);
         setSaveFailed(false);
       } catch (e) {
         console.warn('除外ルールを保存できませんでした', e);
@@ -69,11 +66,10 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     db.current = (async () => {
       let saved: ExclusionRule[] = [];
-      let opened: SQLiteDatabase | null = null;
+      let opened: RuleBackend | null = null;
       try {
-        opened = await openDatabaseAsync(DB_NAME);
-        await initRuleStore(opened);
-        saved = await loadRules(opened);
+        opened = await openRuleBackend();
+        saved = await opened.load();
       } catch (e) {
         console.warn('除外ルールを読み込めませんでした', e);
         opened = null;

@@ -58,9 +58,20 @@ export type BrandCountResponse = {
   counts: { brand: string; count: number }[];
 };
 
+/**
+ * GET /api/shop のクエリ
+ * - id: 店舗ID(例: J000000001)。1つだけ
+ * 店舗詳細のURLを直接開いたときなど、検索結果のキャッシュに店がないときに使う
+ */
+export type ShopResponse = {
+  shop: Shop;
+};
+
 export type ApiErrorCode =
   /** クライアントからのクエリが不正 */
   | 'bad_request'
+  /** 指定した店舗IDの店がない */
+  | 'not_found'
   /** サーバーの設定不備(APIキーがないなど) */
   | 'server_misconfigured'
   /** ホットペッパーがエラーを返した、または応答がなかった */

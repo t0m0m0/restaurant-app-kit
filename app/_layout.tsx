@@ -1,15 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
+import { ThemeProvider } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { WebHeaderTitle } from '@/components/web-document-title';
 import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
-import { WebColorStyle, useColors } from '@/theme';
+import { WebColorStyle, navigationTheme, useColors } from '@/theme';
 
 // 店舗データはメモリにだけ持ち、端末に保存しない。ガイドラインの「24時間以内に破棄」より短くしている
 function createQueryClient() {
@@ -34,7 +35,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={navigationTheme(scheme)}>
         <WebColorStyle />
         <QueryClientProvider client={queryClient}>
           <ExclusionRulesProvider>
@@ -44,6 +45,11 @@ export default function RootLayout() {
                   screenOptions={{
                     headerBackButtonDisplayMode: 'minimal',
                     contentStyle: { backgroundColor: colors.background },
+                    // Web ではヘッダーのタイトルをページの title にも使う
+                    headerTitle:
+                      process.env.EXPO_OS === 'web'
+                        ? (props) => <WebHeaderTitle {...props} />
+                        : undefined,
                   }}
                 >
                   <Stack.Screen

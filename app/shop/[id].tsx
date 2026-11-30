@@ -1,5 +1,4 @@
-// 店舗詳細。店舗データは検索結果のキャッシュから取り、端末には保存しない
-import { useQueryClient } from '@tanstack/react-query';
+// 店舗詳細。店舗データは検索結果のキャッシュから取る。なければ店舗IDで1件取る。端末には保存しない
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -8,10 +7,11 @@ import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
-import { MessageState } from '@/components/state-view';
+import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
-import { findCachedShop } from '@/features/search/queries';
+import { ApiRequestError, errorMessage } from '@/features/search/api';
+import { useShop } from '@/features/search/queries';
 import { useAppConfig } from '@/features/shop/config';
 import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
@@ -69,7 +69,7 @@ export default function ShopScreen() {
   const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const shop = findCachedShop(useQueryClient(), id);
+  const { shop, isLoading, error, refetch } = useShop(id);
   const colors = useColors();
   const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
   const appConfig = useAppConfig();
@@ -77,10 +77,31 @@ export default function ShopScreen() {
   const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
 
   if (!shop) {
+    if (isLoading) return <LoadingState label="店舗情報を読み込んでいます" />;
+    if (error instanceof ApiRequestError && error.code === 'not_found') {
+      return (
+        <MessageState
+          title="お店が見つかりません"
+          message="閉店したか、掲載が終わった可能性があります。"
+          actionTitle="検索画面に戻る"
+          onAction={() => router.dismissTo('/')}
+        />
+      );
+    }
+    if (error) {
+      return (
+        <MessageState
+          title="店舗情報を読み込めませんでした"
+          message={errorMessage(error)}
+          actionTitle="もう一度読み込む"
+          onAction={() => void refetch()}
+        />
+      );
+    }
     return (
       <MessageState
         title="店舗情報がありません"
-        message="店舗情報は検索したときだけ読み込みます。もう一度検索してください。"
+        message="もう一度検索してください。"
         actionTitle="検索画面に戻る"
         onAction={() => router.dismissTo('/')}
       />

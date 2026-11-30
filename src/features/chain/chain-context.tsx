@@ -1,6 +1,5 @@
-// ブランドのチェーン判定結果(件数とユーザーの訂正)を端末(expo-sqlite)から読み込み、画面に配る。
+// ブランドのチェーン判定結果(件数とユーザーの訂正)を端末(iOS と Android は expo-sqlite、Web は localStorage)から読み込み、画面に配る。
 // 変更はその場で保存する。保存するのはブランド名と件数と訂正だけで、店舗データは保存しない
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import {
   createContext,
   use,
@@ -13,18 +12,10 @@ import {
 } from 'react';
 
 import { brandKey, type ChainKnowledge } from '@/lib/chain';
-import {
-  initChainStore,
-  loadBrandRecords,
-  saveBrandCount,
-  setNotChain as saveNotChain,
-  toChainKnowledge,
-  type BrandRecord,
-} from '@/lib/storage/chain-store';
+import { openChainBackend, type ChainBackend } from '@/features/storage/backends';
+import { toChainKnowledge, type BrandRecord } from '@/lib/storage/chain-store';
 
 import { BRAND_DICTIONARY } from './dictionary';
-
-const DB_NAME = 'chain-verdicts.db';
 
 type Value = {
   /** 判定に使う情報(辞書、件数、訂正) */
@@ -71,11 +62,11 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState<BrandRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const db = useRef<Promise<SQLiteDatabase | null> | null>(null);
+  const db = useRef<Promise<ChainBackend | null> | null>(null);
   // 保存は順に行う。読み込みが終わる前の変更も、読み込みのあとに保存される
   const queue = useRef<Promise<void>>(Promise.resolve());
 
-  const persist = useCallback((save: (opened: SQLiteDatabase) => Promise<void>) => {
+  const persist = useCallback((save: (opened: ChainBackend) => Promise<void>) => {
     queue.current = queue.current.then(async () => {
       const opened = await db.current;
       if (!opened) return;
@@ -101,11 +92,10 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     db.current = (async () => {
       let saved: BrandRecord[] = [];
-      let opened: SQLiteDatabase | null = null;
+      let opened: ChainBackend | null = null;
       try {
-        opened = await openDatabaseAsync(DB_NAME);
-        await initChainStore(opened);
-        saved = await loadBrandRecords(opened);
+        opened = await openChainBackend();
+        saved = await opened.load();
       } catch (e) {
         console.warn('チェーン判定の結果を読み込めませんでした', e);
         opened = null;
@@ -136,7 +126,7 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
         ),
       );
       persist(async (opened) => {
-        for (const { brand, count } of counts) await saveBrandCount(opened, brand, count, checkedAt);
+        for (const { brand, count } of counts) await opened.saveBrandCount(brand, count, checkedAt);
       });
     },
     [change, persist],
@@ -145,7 +135,7 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
   const setNotChain = useCallback(
     (brand: string, notChain: boolean) => {
       change((current) => upsert(current, brand, (r) => ({ ...r, brand, notChain })));
-      persist((opened) => saveNotChain(opened, brand, notChain));
+      persist((opened) => opened.setNotChain(brand, notChain));
     },
     [change, persist],
   );

@@ -30,7 +30,7 @@ const isString = (v: unknown): v is string => typeof v === 'string';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 /** 保存した JSON を、形を確かめてからルールに戻す。形が違えば undefined */
-function toRule(value: unknown): ExclusionRule | undefined {
+export function toRule(value: unknown): ExclusionRule | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const r = value as Record<string, unknown>;
   if (!isString(r.id) || !isBoolean(r.enabled)) return undefined;
