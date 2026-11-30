@@ -1,10 +1,14 @@
 // 店舗ページへのリンクを作る。リンクはこの関数だけが作る。
+// 並び順と除外判定にはアフィリエイトの有無を使わない(このファイルはリンクの見た目だけを決める)
 import type { Shop } from './shop';
 
-/** config+api.ts が返すアフィリエイトの設定(フェーズ4で中身を決める) */
+/** config+api.ts が返すアフィリエイトの設定 */
 export type AffiliateConfig = {
   enabled: boolean;
-  /** ASPのリンク形式。ASPが決まるまでは未使用 */
+  /**
+   * ASPのリンク形式。{url} に店舗URL、{affiliateId} に ID を埋める(どちらもエンコードする)。
+   * 例: https://asp.example.com/click?id={affiliateId}&url={url}
+   */
   linkFormat?: string;
   /** ASPのID */
   affiliateId?: string;
@@ -16,9 +20,52 @@ export type AppConfig = {
   affiliate: AffiliateConfig;
 };
 
-/** 店舗ページのURLを返す。アフィリエイトがオフなら店舗URLをそのまま返す */
+/** config に文言がないときの、広告であることの表記 */
+export const DEFAULT_DISCLOSURE_TEXT =
+  'このボタンは広告(アフィリエイトリンク)です。予約が成立すると、アプリの運営者が紹介料を受け取ることがあります。お店の並び順や除外には影響しません。';
+
+/**
+ * ASPのリンクへの変換。店舗URLと設定から、ASPのURLを作る。作れなければ undefined。
+ * ASPが決まったら、そのASPの形式に合わせた実装に差し替える
+ */
+export type AffiliateLinkConverter = (shopUrl: string, affiliate: AffiliateConfig) => string | undefined;
+
+/**
+ * ASPが決まるまでのダミー実装。linkFormat の {url} と {affiliateId} を埋めるだけ。
+ * 店舗ページに着かない形式({url} がない)と、https でないURLは作らない
+ */
+export const templateLinkConverter: AffiliateLinkConverter = (shopUrl, affiliate) => {
+  const { linkFormat, affiliateId } = affiliate;
+  if (!linkFormat || !linkFormat.includes('{url}')) return undefined;
+  if (linkFormat.includes('{affiliateId}') && !affiliateId) return undefined;
+
+  const link = linkFormat
+    .replaceAll('{affiliateId}', encodeURIComponent(affiliateId ?? ''))
+    .replaceAll('{url}', encodeURIComponent(shopUrl));
+  return isHttpsUrl(link) ? link : undefined;
+};
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function affiliateLink(shop: Shop, config: AppConfig): string | undefined {
+  if (!config.affiliate.enabled || !shop.url) return undefined;
+  return templateLinkConverter(shop.url, config.affiliate);
+}
+
+/** 店舗ページのURLを返す。アフィリエイトがオフか、変換できなければ店舗URLをそのまま返す */
 export function buildShopLink(shop: Shop, config: AppConfig): string | undefined {
-  if (!config.affiliate.enabled) return shop.url;
-  // ASPが決まるまでのダミー実装。フェーズ4で config.affiliate.linkFormat に沿った変換に置き換える
-  return shop.url;
+  return affiliateLink(shop, config) ?? shop.url;
+}
+
+/** 予約ボタンの近くに出す、広告であることの表記。アフィリエイトのリンクでなければ undefined */
+export function affiliateDisclosure(shop: Shop, config: AppConfig): string | undefined {
+  if (affiliateLink(shop, config) === undefined) return undefined;
+  const text = config.affiliate.disclosureText?.trim();
+  return text ? text : DEFAULT_DISCLOSURE_TEXT;
 }

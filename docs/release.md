@@ -1,0 +1,121 @@
+# 公開の手順(フェーズ4)
+
+2026-11-30 時点。ストアへの提出は自分で行う(`eas submit` と `eas deploy --prod` は `.claude/settings.json` で Claude Code から使えないようにしている)。
+
+## 決まっていること、まだのこと
+
+| 項目 | 状態 | 置き場所 |
+|---|---|---|
+| bundleIdentifier / package | `com.t0m0m0.excludegourmet` | `app.json` |
+| アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
+| アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
+| プライバシーポリシーとサポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 両ストアで必須 |
+| アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
+| 本番のサーバーのURL | **未定**(EAS Hosting にデプロイすると決まる) | `app.json` の `expo-router` の `origin` |
+
+## 1. EAS にログインしてプロジェクトをつなぐ
+
+```bash
+npx eas-cli@latest login
+```
+
+```bash
+npx eas-cli@latest init
+```
+
+`eas init` は `app.json` に `extra.eas.projectId` を書き足す。書き足された `app.json` はコミットする。
+
+## 2. サーバー(API Routes)を EAS Hosting に置く
+
+環境変数を登録する。値は自分で入力する(`docs/notes/eas-and-env.md` の「移行するとき」)。
+
+```bash
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production --visibility secret
+```
+
+アフィリエイトはオフのままにする(`AFFILIATE_ENABLED` を登録しない)。
+
+デプロイする。
+
+```bash
+npx expo export -p web
+```
+
+```bash
+npx eas-cli@latest deploy --environment production
+```
+
+表示された URL(例: `https://<名前>.expo.app`)を、`app.json` の `expo-router` に `origin` として書く。アプリはこの URL の `/api/...` を呼ぶ。書かないと、ビルドしたアプリから検索できない。
+
+```json
+["expo-router", { "origin": "https://<名前>.expo.app" }]
+```
+
+本番のURLに切り替える(`deploy --prod`)のは自分で行う。
+
+## 3. 内部テスト用にビルドして配る
+
+`eas.json` の `preview` は内部配布(`distribution: internal`)。Android は APK を作る。
+
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
+
+```bash
+npx eas-cli@latest build --profile preview --platform ios
+```
+
+iOS の内部配布は、テストに使う iPhone を先に登録する(`eas device:create`)。Apple Developer Program の登録が要る。TestFlight で配るなら `production` でビルドして、提出は自分で行う。
+
+## 4. アフィリエイトをオンにするとき
+
+リクルートの書面承諾が取れて、ASPが決まってから行う。アプリを出し直さずに切り替えられる。
+
+1. ASPのリンク形式が `{url}`(店舗URL)と `{affiliateId}` の置き換えで表せるか確かめる。表せなければ `src/lib/links.ts` の `templateLinkConverter` を、そのASPの変換に差し替える(テストを先に書く)
+2. サーバーの環境変数を登録して、デプロイし直す
+
+| 変数 | 値 |
+|---|---|
+| `AFFILIATE_ENABLED` | `true`(これ以外の値はオフ) |
+| `AFFILIATE_LINK_FORMAT` | 例: `https://asp.example.com/click?id={affiliateId}&url={url}`(https のみ) |
+| `AFFILIATE_ID` | ASPのID |
+| `AFFILIATE_DISCLOSURE_TEXT` | 予約ボタンの下に出す表記。省略すると決まった文言(`src/lib/links.ts` の `DEFAULT_DISCLOSURE_TEXT`) |
+
+3. アプリは起動したときに設定を取る。5分たつと、次に店舗詳細や「収益について」を開いたときに取り直す。取れないあいだと取れなかったときはオフとして扱う
+
+## 5. 計測
+
+予約ボタンのタップだけを `POST /api/events` で数える。サーバーはイベント名だけを1行の JSON でログに出す。
+
+```
+{"type":"app_event","event":"reserve_tap"}
+```
+
+件数は EAS Hosting のログで数える。店舗データと位置情報は送らない(`src/lib/analytics.ts` と、そのテスト)。
+
+## 6. ストアの申告(参考)
+
+最終的な判断は自分で行う。
+
+### App Store のプライバシー(App Privacy)
+
+| データ | 申告の案 | 理由 |
+|---|---|---|
+| 位置情報 | 収集しない | 検索のときにだけサーバーを通してホットペッパーに送り、保存しない(Apple の定義では、リクエストの処理にだけ使い保持しないものは「収集」に当たらない) |
+| 使用状況データ(製品の操作) | 収集する。ユーザーに紐付けない。トラッキングに使わない | 予約ボタンのタップ数 |
+| ほか | 収集しない | 除外ルールは端末の中だけ。アカウントはない |
+
+位置情報の使用目的の文言は `app.json` の `expo-location` にある。
+
+### 年齢制限
+
+居酒屋やバーが検索結果に出るので、`store.config.json` ではアルコールへの言及を「まれ/軽度」にしている。
+
+### Google Play のストアの掲載情報
+
+- **アプリ名(30文字):** アプリ名(未定)
+- **簡単な説明(80文字):** 行きたくないお店を、自分で決めた条件で外して探せる飲食店検索アプリ
+- **詳しい説明:** `store.config.json` の `description` と同じ文面
+- **カテゴリ:** フード&ドリンク
+- **データセーフティ:** 上の App Store と同じ考え方。位置情報は「共有も収集もしない」の扱いにできるかを、Google の定義(一時的な処理)と照らして確かめる
+- **広告:** アプリ内広告はない。アフィリエイトリンクをオンにしたあとの扱いは、その時点で確かめる
