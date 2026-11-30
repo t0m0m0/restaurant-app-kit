@@ -42,6 +42,22 @@ export type AreasResponse = {
   areas: Area[];
 };
 
+/** 件数確認で1回のリクエストに入れられるブランドの数 */
+export const MAX_BRANDS_PER_REQUEST = 10;
+
+/**
+ * GET /api/brand-count のクエリ
+ * - brand: ブランド名。1〜10個。brand=A&brand=B のように繰り返す
+ * エリアや現在地は受け取っても使わない(全国の件数で判定する)
+ */
+export type BrandCountResponse = {
+  /**
+   * ブランドごとの総件数(results_available)。リクエストの順。
+   * ホットペッパーから件数を取れなかったブランドは入らない
+   */
+  counts: { brand: string; count: number }[];
+};
+
 export type ApiErrorCode =
   /** クライアントからのクエリが不正 */
   | 'bad_request'

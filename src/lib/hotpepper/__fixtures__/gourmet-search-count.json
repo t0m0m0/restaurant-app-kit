@@ -1,0 +1,16 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 37,
+    "results_returned": "1",
+    "results_start": 1,
+    "shop": [
+      {
+        "id": "J000000101",
+        "name": "テスト酒場 新宿東口店",
+        "genre": { "code": "G001", "name": "居酒屋", "catch": "" },
+        "urls": { "pc": "https://www.hotpepper.jp/strJ000000101/" }
+      }
+    ]
+  }
+}
