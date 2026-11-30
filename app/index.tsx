@@ -19,8 +19,12 @@ import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
 import { spacing, useColors } from '@/theme';
 
+// Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
-  denied: '位置情報の利用が許可されていません。設定で許可するか、エリアを選んで探してください。',
+  denied:
+    process.env.EXPO_OS === 'web'
+      ? '位置情報の利用が許可されていません。ブラウザのアドレスバーの横にあるサイトの設定で位置情報を許可するか、エリアを選んで探してください。'
+      : '位置情報の利用が許可されていません。設定で許可するか、エリアを選んで探してください。',
   unavailable: '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
 } as const;
 
@@ -182,7 +186,7 @@ export default function SearchScreen() {
               <ThemedText selectable style={{ color: colors.error }}>
                 {LOCATION_ERRORS[locationError]}
               </ThemedText>
-              {locationError === 'denied' ? (
+              {locationError === 'denied' && process.env.EXPO_OS !== 'web' ? (
                 <Button
                   title="設定を開く"
                   variant="secondary"

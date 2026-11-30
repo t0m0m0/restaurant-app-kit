@@ -1,4 +1,4 @@
-// Web(動作確認用)の色の CSS 変数。ライトとダークを prefers-color-scheme で切り替える。
+// Web の色の CSS 変数。ライトとダークを prefers-color-scheme で切り替える。
 // React 19 の <style precedence> で head に入れる
 import { palette } from './colors';
 
