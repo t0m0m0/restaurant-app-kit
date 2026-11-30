@@ -16,7 +16,7 @@
 ## 技術スタック
 - Expo(最新SDK)、Expo Router、TypeScript strict
 - データ取得: TanStack Query
-- 端末内保存: expo-sqlite
+- 端末内保存: expo-sqlite。Web 版は localStorage(フェーズ5を参照)
 - テスト: Jest、@testing-library/react-native
 - サーバー: Expo Router の API Routes(`app/api/**/+api.ts`)を EAS Hosting にデプロイし、ホットペッパーAPIへのプロキシにする
 
@@ -213,11 +213,11 @@ Green のセッション
 
 ### フェーズ5 Web版
 利用されるかを確かめるため、ストアに出す前に Web 版を EAS Hosting で公開できる状態にする。ネイティブ版の動きは変えない。
-- expo-sqlite を Web で動かす(Metro で `.wasm` を読み込めるようにし、cross-origin isolation のヘッダーを付ける)
+- Web 版の端末内保存は localStorage にする。expo-sqlite の Web 版は SharedArrayBuffer を使うので cross-origin isolation が要るが、Safari は COEP の `credentialless` に対応しておらず、`require-corp` にするとホットペッパーの写真(CORP ヘッダーなし)が読めなくなるため。保存する内容と、壊れたデータを読み飛ばす扱いは expo-sqlite 版と同じにする
 - ダークモードで、サーバーが作ったHTMLとブラウザでの描画の色がずれないようにする
 - 店舗詳細のURL(`/shop/<店舗ID>`)を直接開いても表示できるようにする。検索結果のキャッシュになければ、`GET /api/shop` で店舗IDから1件取る。取得した店舗データはメモリにだけ持ち、端末には保存しない
 - 位置情報を断ったときの「設定を開く」ボタンは Web では出さず、ブラウザの設定で許可する案内にする
-- 本番では、EAS Hosting のレスポンスにも cross-origin isolation のヘッダーが付くようにする。デプロイは私が行う
+- EAS Hosting へのデプロイは私が行う
 - テストで固める振る舞い
   - `GET /api/shop` が、店舗IDを `id` に入れ、format=json と APIキーを付けてグルメサーチAPIを呼ぶ。ほかの検索条件は付けない
   - 店舗IDの形が正しくない、または指定がないときは、ホットペッパーを呼ばずに `bad_request` を返す
@@ -225,6 +225,9 @@ Green のセッション
   - 店があれば、アプリの `Shop` 型に変換して返す
   - ホットペッパーがエラーを返したときは `upstream_error` を返す
   - APIキーがレスポンスに含まれない
+  - Web 版の保存: ルールを保存して読み込むと、内容と順番が変わらない。保存し直すと、前のルールのうち一覧にないものは消える
+  - Web 版の保存: 何も保存していない、JSON として読めない、形の違う項目がある、のどれでも落ちずに、読めるルールだけを返す
+  - Web 版の保存: ブランドの件数を保存してもユーザーの訂正は変わらず、訂正しても件数は変わらない。表記の違うブランド名は同じブランドとして扱う。読み込むとブランド名の順に並ぶ
 - 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。ブラウザでエリア検索、除外ルールの追加と再読み込み後の保持、店舗詳細のURLの直接表示ができる。ライトとダークの両方でヘッダーと本文の色が合っている。Web 版の画面がアクセシビリティレビューを通っている(スクリーンショットはブラウザのモバイル表示で撮る)
 
 ## エンドツーエンドの確認
