@@ -1,0 +1,18 @@
+// Web 版で、ヘッダーのタイトルをページの title にも使う(ブラウザのタブや履歴で画面を見分けられるように)。
+// 画面がタイトルを変えても(エリアの階層、検索した場所など)、ヘッダーと同じ文言になる。
+// iOS と Android では使わない
+import { useIsFocused } from 'expo-router';
+import { HeaderTitle } from 'expo-router/react-navigation';
+import { useEffect, type ComponentProps } from 'react';
+
+import { SITE_NAME } from '@/components/site-name';
+
+
+export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
+  const focused = useIsFocused();
+  const title = typeof props.children === 'string' ? props.children : undefined;
+  useEffect(() => {
+    if (focused && title) document.title = `${title} | ${SITE_NAME}`;
+  }, [focused, title]);
+  return <HeaderTitle {...props} />;
+}

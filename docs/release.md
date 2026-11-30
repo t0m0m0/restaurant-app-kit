@@ -53,6 +53,13 @@ npx eas-cli@latest deploy --environment production
 
 本番のURLに切り替える(`deploy --prod`)のは自分で行う。
 
+### Web 版(フェーズ5)
+
+`npx expo export -p web` の出力には、API Routes と一緒に Web 版の画面も入る。上のデプロイで、表示された URL をブラウザで開けば Web 版が使える。ストアに出す前に、利用されるかをこの URL で確かめられる。
+
+- Web 版の除外ルールとチェーン判定の結果は、ブラウザの localStorage に保存する(expo-sqlite は使わない)。cross-origin isolation のヘッダーは要らない
+- 店舗詳細の URL(`/shop/<店舗ID>`)は共有や読み込み直しで直接開ける
+
 ## 3. 内部テスト用にビルドして配る
 
 `eas.json` の `preview` は内部配布(`distribution: internal`)。Android は APK を作る。

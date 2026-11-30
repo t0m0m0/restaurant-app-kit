@@ -137,6 +137,13 @@ function mockResponse(url) {
     for (let i = 0; i < TOTAL; i++) if (shopName(i).includes(name)) available++;
     return results({ results_available: available, results_returned: '0', results_start: 1 });
   }
+  if (url.pathname.includes('/gourmet/') && p.has('id')) {
+    // 店舗IDで1件(/api/shop。フェーズ5)。架空の店の ID は J9 + 通し番号。ほかの ID は該当なし
+    const match = /^J9(\d{8})$/.exec(p.get('id'));
+    const i = match ? Number(match[1]) - 1 : -1;
+    const shops = i >= 0 && i < TOTAL ? [shopJson(i)] : [];
+    return results({ results_available: shops.length, results_returned: String(shops.length), results_start: 1, shop: shops });
+  }
   if (url.pathname.includes('/gourmet/')) {
     // start と count に合わせてページを返す(フェーズ2の追加取得と続きの読み込みを確かめるため)
     const start = Number(p.get('start') || 1);
