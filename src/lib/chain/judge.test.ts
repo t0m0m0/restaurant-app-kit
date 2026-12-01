@@ -246,3 +246,80 @@ describe('brandsToCount: 1回の検索で10ブランドまで', () => {
     expect(brandsToCount(shops, knowledge())).toEqual(['テスト酒場', 'ビストロ 青山', 'まちの食堂']);
   });
 });
+
+describe('judgeBrand: 辞書との空白区切りの前方一致', () => {
+  test('ブランド名の先頭の語が辞書に一致すればチェーン', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'] });
+
+    expect(judgeBrand('テストカフェ イルバール TESTCAFE IL BAR', 5, k)).toEqual({
+      isChain: true,
+      reason: 'dictionary',
+    });
+  });
+
+  test('先頭から複数の語をつないだものが辞書に一致すればチェーン', () => {
+    const k = knowledge({ dictionary: ['テスト カフェ'] });
+
+    expect(judgeBrand('テスト カフェ ラウンジ', 5, k).isChain).toBe(true);
+  });
+
+  test('表記が揺れていても前方一致する', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'] });
+
+    expect(judgeBrand('ﾃｽﾄｶﾌｪ　イルバール', 5, k).isChain).toBe(true);
+  });
+
+  test('語の途中では一致しない', () => {
+    const k = knowledge({ dictionary: ['ガスト'] });
+
+    expect(judgeBrand('ガストロノミア 銀座', 5, k)).toEqual({ isChain: false, reason: 'unchecked' });
+  });
+
+  test('先頭でない語が辞書に一致しても、前方一致とは見なさない', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'] });
+
+    expect(judgeBrand('ビストロ テストカフェ', 5, k).isChain).toBe(false);
+  });
+
+  test('訂正は前方一致より優先される', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'], notChain: ['テストカフェ イルバール'] });
+
+    expect(judgeBrand('テストカフェ イルバール', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
+  test('店名から取り出したブランド名で前方一致を見る', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'] });
+
+    expect(judgeShop({ name: 'テストカフェ イルバール TESTCAFE IL BAR 新宿南口店' }, 5, k)).toEqual({
+      isChain: true,
+      reason: 'dictionary',
+    });
+  });
+});
+
+describe('brandsToCount: 辞書に前方一致すれば件数確認をしない', () => {
+  test('先頭の語が辞書に一致するブランドは件数確認の対象にしない', () => {
+    const k = knowledge({ dictionary: ['テストカフェ'] });
+    const shops = [shop('a', 'テストカフェ イルバール TESTCAFE IL BAR 新宿店'), shop('b', 'ガストロノミア 銀座店')];
+
+    expect(brandsToCount(shops, k)).toEqual(['ガストロノミア']);
+  });
+});
+
+describe('件数確認のブランド名: 支店名の前の駅や出口を表す語を除く', () => {
+  test('支店名が2語に分かれる店名でも、ブランド名で件数確認する', () => {
+    const shops = [shop('a', '四代目とりマル 新宿東口 ゴリラロード店'), shop('b', '四代目とりマル 渋谷駅前店')];
+
+    expect(brandsToCount(shops, knowledge())).toEqual(['四代目とりマル']);
+  });
+
+  test('件数がわかっていれば、支店名が2語に分かれる店名もチェーンと判定する', () => {
+    const k = knowledge({ counts: { 四代目とりマル: 120 } });
+
+    expect(judgeShop({ name: '四代目とりマル 新宿東口 ゴリラロード店' }, 5, k)).toEqual({
+      isChain: true,
+      reason: 'count',
+      count: 120,
+    });
+  });
+});
