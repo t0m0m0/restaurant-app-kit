@@ -42,11 +42,23 @@ export function createBrandDictionary(names: readonly string[]): ReadonlySet<str
   return new Set(names.map(brandKey).filter((key) => key !== ''));
 }
 
-/** ブランドがチェーンかどうか。ユーザーの訂正、辞書、件数の順に見る */
+/**
+ * ブランド名が辞書に一致するか。空白で区切った先頭の1語、2語…とつないだもののどれかが辞書にあれば一致する。
+ * 「プロント イルバール」は「プロント」に一致する。語の途中では切らないので、「ガストロノミア」は「ガスト」に一致しない
+ */
+function inDictionary(brand: string, dictionary: ReadonlySet<string>): boolean {
+  const words = brand.trim().split(/\s+/);
+  for (let n = 1; n <= words.length; n++) {
+    if (dictionary.has(brandKey(words.slice(0, n).join(' ')))) return true;
+  }
+  return false;
+}
+
+/** ブランドがチェーンかどうか。ユーザーの訂正、辞書(空白区切りの前方一致)、件数の順に見る */
 export function judgeBrand(brand: string, threshold: number, knowledge: ChainKnowledge): ChainJudgement {
   const key = brandKey(brand);
   if (knowledge.notChain.has(key)) return { isChain: false, reason: 'corrected' };
-  if (knowledge.dictionary.has(key)) return { isChain: true, reason: 'dictionary' };
+  if (inDictionary(brand, knowledge.dictionary)) return { isChain: true, reason: 'dictionary' };
   const count = knowledge.counts.get(key);
   if (count !== undefined) return { isChain: count >= threshold, reason: 'count', count };
   return { isChain: false, reason: 'unchecked' };
@@ -71,7 +83,7 @@ export type BrandsToCountOptions = {
 
 /**
  * 件数確認が要るブランド名を返す。
- * 辞書に一致する、件数がわかっている、ユーザーが訂正した、この検索で頼んだ、のどれかなら除く。
+ * 辞書に一致する(空白区切りの前方一致)、件数がわかっている、ユーザーが訂正した、この検索で頼んだ、のどれかなら除く。
  * 多くの店に出てくるブランドを先に、同じ数なら先に出てきたブランドを先にする。
  * 返すのは、最初に出てきた店から取り出したブランド名(表示と問い合わせに使う)
  */
@@ -96,7 +108,7 @@ export function brandsToCount(
     } else if (
       !alreadyRequested.has(key) &&
       !knowledge.notChain.has(key) &&
-      !knowledge.dictionary.has(key) &&
+      !inDictionary(brand, knowledge.dictionary) &&
       !knowledge.counts.has(key)
     ) {
       candidates.set(key, { brand, shops: 1 });
