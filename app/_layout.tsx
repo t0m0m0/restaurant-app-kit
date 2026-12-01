@@ -72,6 +72,7 @@ export default function RootLayout() {
                   <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
                   <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
                   <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
+                  <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
                 </Stack>
               </SearchConditionsProvider>
             </ChainVerdictsProvider>

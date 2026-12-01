@@ -9,7 +9,9 @@
 | bundleIdentifier / package | `com.t0m0m0.excludegourmet` | `app.json` |
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
 | アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
-| プライバシーポリシーとサポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 両ストアで必須 |
+| プライバシーポリシーのURL | 画面はある(`app/privacy.tsx`)。Web 版の `/privacy` で開ける。`store.config.json` は、本番のサーバーのURLが決まるまで `example.com` の仮の値 | デプロイしたら `https://<名前>.expo.app/privacy` に書き換える。両ストアで必須 |
+| 問い合わせフォームのURL | **未定**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、プライバシーポリシーに問い合わせ先の欄を出さない | フォームを作ったら URL を入れる |
+| サポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 問い合わせフォームのURLでもよい。両ストアで必須 |
 | アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
 | 本番のサーバーのURL | **未定**(EAS Hosting にデプロイすると決まる) | `app.json` の `expo-router` の `origin` |
 
