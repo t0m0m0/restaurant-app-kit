@@ -1,8 +1,9 @@
 // ルールの編集。変更はその場で保存する。ルールの種類ごとに入力欄を変える
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { confirmDestructive } from '@/components/confirm-destructive';
 import { Section, ToggleRow } from '@/components/grouped-list';
 import { MessageState } from '@/components/state-view';
 import { TextField } from '@/components/text-field';
@@ -49,21 +50,15 @@ export default function RuleScreen() {
 
   function confirmRemove(target: ExclusionRule) {
     const name = ruleTitle(target);
-    Alert.alert(
-      `「${name}」を削除しますか?`,
-      '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
-      [
-        { text: 'キャンセル', style: 'cancel' },
-        {
-          text: '削除',
-          style: 'destructive',
-          onPress: () => {
-            removeRule(target.id);
-            router.back();
-          },
-        },
-      ],
-    );
+    confirmDestructive({
+      title: `「${name}」を削除しますか?`,
+      message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
+      confirmLabel: '削除',
+      onConfirm: () => {
+        removeRule(target.id);
+        router.back();
+      },
+    });
   }
 
   const removeButton = (

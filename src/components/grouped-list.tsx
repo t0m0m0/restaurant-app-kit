@@ -1,11 +1,12 @@
 // 設定画面のような、グループ化した行のリスト。検索条件の入力に使う
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, Switch, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
 
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
+import { ToggleSwitch } from './toggle-switch';
 
 export function Section({
   title,
@@ -201,16 +202,7 @@ export function ToggleRow({
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < stackBelowWidth;
   // スイッチは見た目だけに使い、操作と読み上げは囲んだ Pressable が受け持つ
-  const toggle = (
-    <Switch
-      value={value}
-      onValueChange={onValueChange}
-      trackColor={{ true: colors.tint }}
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      pointerEvents="none"
-    />
-  );
+  const toggle = <ToggleSwitch value={value} />;
   const text = (
     <View style={{ flex: 1, gap: spacing.xs }}>
       <ThemedText>{label}</ThemedText>
