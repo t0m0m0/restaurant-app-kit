@@ -27,6 +27,8 @@ export const palette = {
     'on-tint': '#ffffff',
     link: '#0062cc',
     error: '#c4141d',
+    /** Web のスイッチのつまみ(toggle-switch.web.tsx)。iOS と同じくライトとダークの両方で白 */
+    'switch-thumb': '#ffffff',
   },
   dark: {
     label: '#ffffff',
@@ -39,6 +41,7 @@ export const palette = {
     'on-tint': '#000000',
     link: '#409cff',
     error: '#ff6961',
+    'switch-thumb': '#ffffff',
   },
 } as const;
 
