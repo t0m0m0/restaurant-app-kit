@@ -179,6 +179,10 @@ export default function RulesScreen() {
           label="このアプリの収益について"
           onPress={() => router.push('/about-revenue')}
         />
+        <NavigationRow
+          label="プライバシーポリシー"
+          onPress={() => router.push('/privacy')}
+        />
         <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
       </Section>
     </ScrollView>

@@ -1,23 +1,11 @@
 // 「このアプリの収益について」。設定画面(除外ルール)から開く。
 // 店舗データは出さないのでクレジットは出さない
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { Section } from '@/components/grouped-list';
-import { ThemedText } from '@/components/themed-text';
+import { Paragraphs } from '@/components/paragraphs';
 import { useAppConfig } from '@/features/shop/config';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
-
-function Paragraphs({ items }: { items: string[] }) {
-  return (
-    <View style={{ gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
-      {items.map((text) => (
-        <ThemedText key={text} selectable>
-          {text}
-        </ThemedText>
-      ))}
-    </View>
-  );
-}
 
 export default function AboutRevenueScreen() {
   const bottomInset = useScrollBottomInset();
