@@ -82,10 +82,7 @@ export default function RulesScreen() {
         </ThemedText>
       ) : null}
 
-      <Section
-        title="店名で除外"
-        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を検索結果に表示しないようにします。"
-      >
+      <Section title="店名で除外">
         {nameRules.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {nameRules.map((rule) => (
           <ToggleRow
