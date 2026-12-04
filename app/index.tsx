@@ -204,6 +204,15 @@ export default function SearchScreen() {
             </View>
           ) : null}
         </View>
+
+        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。検索の操作の邪魔をしないよう末尾に置く */}
+        <Section>
+          <NavigationRow
+            label="このアプリについて"
+            accessibilityHint="収益、プライバシーポリシー、問い合わせ、ライセンスの案内を開きます"
+            onPress={() => router.push('/about')}
+          />
+        </Section>
       </ScrollView>
     </>
   );
