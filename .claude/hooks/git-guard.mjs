@@ -260,17 +260,19 @@ const MERGE_VALUE_FLAGS = new Set(['--body', '-b', '--body-file', '-F', '--subje
 function checkGhPr(sub, args, cwd, repoFlag, branch) {
   const repo = repoFlag ?? defaultRepo(cwd);
   if (sub === 'merge') {
-    // 自動マージの解除はマージではないので通す
-    if (args.includes('--disable-auto')) return;
-    // 値を取るオプション(--body 123 など)の値を除いて、PR の指定を探す
+    // 値を取るオプション(--body 123 など)の値を除いて、オプションと PR の指定を分ける
     const pos = [];
+    const flags = [];
     for (let i = 0; i < args.length; i++) {
       if (MERGE_VALUE_FLAGS.has(args[i])) {
         i++;
         continue;
       }
-      if (!args[i].startsWith('-')) pos.push(args[i]);
+      if (args[i].startsWith('-')) flags.push(args[i]);
+      else pos.push(args[i]);
     }
+    // 自動マージの解除はマージではないので通す(--body --disable-auto のように値として渡したものは数えない)
+    if (flags.includes('--disable-auto')) return;
     // 知らないオプションが値を取ると、PR の候補が2つ以上に見える。どれがマージされるか読めないので止める
     if (pos.length !== 1) deny('gh pr merge には PR の番号か URL を1つだけ付けてください');
     let number = /^\d+$/.test(pos[0]) ? pos[0] : undefined;
@@ -296,7 +298,18 @@ function checkGhPr(sub, args, cwd, repoFlag, branch) {
 // ---- git ----
 const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
-function checkGitPush(args, current) {
+const PUSH_CONFIG_KEY = /^(remote\..+\.push|push\.default|branch\..+\.(merge|remote|pushremote)|remote\.pushdefault)$/i;
+const gitConfig = (dir, args) => {
+  try {
+    return execFileSync('git', ['config', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+function checkGitPush(args, current, dir, globalConfig = []) {
+  // git -c remote.origin.push=... push のように、push 先を変える設定をその場で渡すのは確かめられない
+  if (globalConfig.some((kv) => PUSH_CONFIG_KEY.test(kv.split('=')[0]))) deny('push 先を変える設定(-c remote.*.push、push.default など)を付けた push はしません');
   // --branches は --all の別名
   if (args.some((a) => ['--all', '--mirror', '--branches'].includes(a))) deny('--all、--branches、--mirror での push はしません。作業ブランチだけを push してください');
   const positionals = [];
@@ -312,14 +325,41 @@ function checkGitPush(args, current) {
   if (current === UNKNOWN) deny('同じコマンドの中で切り替えた先のブランチがわかりません。切り替えと push を分けて実行してください');
   if (refspecs.length === 0) {
     if (PROTECTED.has(current)) deny(`${current} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+    // refspec を書かない push は、設定(remote.<名前>.push、push.default、上流のブランチ)で行き先が決まる
+    if (dir != null && typeof current === 'string') {
+      const remote = positionals[0] ?? gitConfig(dir, ['--get', `branch.${current}.remote`])[0] ?? 'origin';
+      for (const spec of gitConfig(dir, ['--get-all', `remote.${remote}.push`])) checkRefspec(spec, current);
+      const mode = gitConfig(dir, ['--get', 'push.default'])[0];
+      if (mode === 'matching') deny('push.default が matching なので、main や develop も push されます。refspec を書いて push してください');
+      if (mode === 'upstream' || mode === 'tracking') {
+        const up = branchName(gitConfig(dir, ['--get', `branch.${current}.merge`])[0]);
+        if (PROTECTED.has(up)) deny(`上流が ${up} なので、${up} に push されます。refspec を書いて push してください`);
+      }
+    }
     return;
   }
-  for (let spec of refspecs) {
-    spec = spec.replace(/^\+/, '');
-    const dest = spec.includes(':') ? spec.slice(spec.indexOf(':') + 1) : spec === 'HEAD' ? current : spec;
-    const name = branchName(dest);
-    if (PROTECTED.has(name)) deny(`${name} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+  for (const spec of refspecs) checkRefspec(spec, current);
+}
+
+function checkRefspec(raw, current) {
+  const spec = String(raw).replace(/^\+/, '');
+  // refs/heads/*:refs/heads/* や : は、どのブランチが push されるか一つずつ確かめられない
+  if (spec.includes('*') || spec === ':' || spec === '') deny(`ワイルドカードや : の refspec(${raw})での push はしません。作業ブランチを名前で push してください`);
+  const dest = spec.includes(':') ? spec.slice(spec.indexOf(':') + 1) : spec === 'HEAD' || spec === '@' ? current : spec;
+  const name = dest === 'HEAD' || dest === '@' ? current : branchName(dest);
+  if (PROTECTED.has(name)) deny(`${name} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+}
+
+/** git -c key=value の値の一覧 */
+function gitConfigArgs(tokens) {
+  const t = stripPrefix(tokens);
+  const out = [];
+  for (let i = 1; i < t.length && t[i].startsWith('-'); i++) {
+    if (t[i] === '-c') out.push(t[++i] ?? '');
+    else if (t[i].startsWith('-c') && t[i].length > 2) out.push(t[i].slice(2));
+    else if (['-C', '--git-dir', '--work-tree', '--namespace'].includes(t[i])) i++;
   }
+  return out;
 }
 
 const UNKNOWN = Symbol('unknown-branch');
@@ -386,7 +426,12 @@ function check(command, startCwd) {
         continue;
       }
       const dir = g.dir ? path.resolve(cwd ?? '/', g.dir) : cwd;
-      if (g.sub === 'push') checkGitPush(g.args, branchOf(dir));
+      if (g.sub === 'push') checkGitPush(g.args, branchOf(dir), dir, gitConfigArgs(seg.tokens));
+      // push 先を変える設定を書き換えるのは人が行う
+      if (g.sub === 'config') {
+        const reading = g.args.some((a) => ['--get', '--get-all', '--get-regexp', '--list', '-l', 'get', 'list', '--show-origin', '--unset', '--unset-all', 'unset'].includes(a));
+        if (!reading && g.args.some((a) => PUSH_CONFIG_KEY.test(a))) deny('push 先を変える設定(remote.*.push、push.default、branch.*.merge など)は人が変えます');
+      }
       if (g.sub === 'checkout' || g.sub === 'switch') {
         const target = switchTarget(g.sub, g.args, dir);
         if (target !== undefined) {

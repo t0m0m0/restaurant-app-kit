@@ -345,13 +345,13 @@ export function shellCommandString(args) {
 // positional はコマンドの前に来る位置引数の数
 const WRAPPERS = Object.fromEntries(
   [
-    ['env', ['-u', '--unset', '-C', '--chdir']],
+    ['env', ['-u', '--unset', '-C', '--chdir'], 0, ['-C', '--chdir']],
     ['command', []],
     ['builtin', []],
     ['exec', ['-a']],
     ['nohup', []],
     ['time', ['-f', '--format', '-o', '--output']],
-    ['sudo', ['-u', '--user', '-g', '--group', '-h', '--host', '-p', '--prompt', '-C', '--close-from', '-D', '--chdir', '-r', '--role', '-t', '--type', '-U', '--other-user', '-T', '--command-timeout']],
+    ['sudo', ['-u', '--user', '-g', '--group', '-h', '--host', '-p', '--prompt', '-C', '--close-from', '-D', '--chdir', '-r', '--role', '-t', '--type', '-U', '--other-user', '-T', '--command-timeout'], 0, ['-D', '--chdir']],
     ['doas', ['-u', '-C']],
     ['nice', ['-n', '--adjustment']],
     ['ionice', ['-c', '--class', '-n', '--classdata', '-p', '--pid']],
@@ -362,7 +362,7 @@ const WRAPPERS = Object.fromEntries(
     ['unbuffer', []],
     ['chronic', []],
     ['flock', ['-w', '--timeout', '-E', '--conflict-exit-code'], 1],
-  ].map(([name, values, positional = 0]) => [name, { name, values, positional }]),
+  ].map(([name, values, positional = 0, chdir = []]) => [name, { name, values, positional, chdir }]),
 );
 
 // コマンドの前に来る制御の語。外して後ろのコマンドを読む
@@ -382,12 +382,14 @@ export function stripPrefix(tokens) {
 export function stripPrefixInfo(tokens) {
   let t = [...tokens];
   const wrappers = [];
+  // env -C dir や sudo -D dir で移る先。本体のコマンドはそこで動く
+  let chdir = null;
   for (;;) {
     if (t.length && LEADING_KEYWORDS.has(t[0])) {
       t = t.slice(1);
       continue;
     }
-    if (t.length && NON_COMMAND.has(t[0])) return { tokens: [], wrappers };
+    if (t.length && NON_COMMAND.has(t[0])) return { tokens: [], wrappers, chdir };
     if (t.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0])) {
       t = t.slice(1);
       continue;
@@ -406,13 +408,21 @@ export function stripPrefixInfo(tokens) {
           t = [...String(t[0] ?? '').split(/\s+/).filter(Boolean), ...t.slice(1)];
           break;
         }
+        const eq = opt.indexOf('=');
+        if (eq !== -1 && w.chdir.includes(opt.slice(0, eq))) {
+          chdir = opt.slice(eq + 1);
+        } else if (w.chdir.includes(opt)) {
+          chdir = t[0] ?? null;
+        } else if (w.chdir.some((c) => !c.startsWith('--') && opt.startsWith(c) && opt.length > c.length)) {
+          chdir = opt.slice(2);
+        }
         if (w.values.includes(opt)) t = t.slice(1);
       }
       // timeout 10 cmd のような、コマンドの前の位置引数
       for (let k = 0; k < w.positional && t.length; k++) t = t.slice(1);
       continue;
     }
-    return { tokens: t, wrappers };
+    return { tokens: t, wrappers, chdir };
   }
 }
 
@@ -517,7 +527,14 @@ export function walkCommand(command, cwd) {
       for (const b of blocks) b.changed = true;
       continue;
     }
-    result.push({ seg, cwd: dir, chain });
+    // env -C dir などは、本体のコマンドだけがそこで動く(シェルの作業ディレクトリは変わらない)
+    let segDir = dir;
+    const { chdir } = stripPrefixInfo(seg.tokens);
+    if (chdir != null) {
+      const target = expandVars(chdir);
+      segDir = target == null || (dir == null && !path.isAbsolute(target)) ? null : path.resolve(dir ?? '/', target);
+    }
+    result.push({ seg, cwd: segDir, chain });
   }
   return result;
 }
