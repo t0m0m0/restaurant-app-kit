@@ -180,6 +180,9 @@ export function ChoiceRow({
     <Pressable
       accessibilityRole={role}
       accessibilityState={role === 'button' ? { selected } : { checked: selected }}
+      // Web では accessibilityState が aria 属性にならないので、直接渡す
+      aria-checked={role === 'button' ? undefined : selected}
+      aria-selected={role === 'button' ? selected : undefined}
       onPress={onPress}
       style={({ pressed }) => [rowStyle, pressed ? { backgroundColor: colors.placeholder } : null]}
     >
@@ -196,15 +199,15 @@ export function ChoiceRow({
 
 /**
  * オンオフの行。行全体がスイッチとして押せる(タップ領域を行の高さにするため)。
- * onOpen を渡すと、左側(ラベル)を押したときに別の画面を開き、スイッチは右側だけになる
+ * onDelete を渡すと、スイッチの右に削除のボタンを置く。ボタンはスイッチとは別に押せる
  */
 export function ToggleRow({
   label,
   detail,
   value,
   onValueChange,
-  onOpen,
-  openHint,
+  onDelete,
+  deleteLabel,
   accessibilityLabel,
 }: {
   label: string;
@@ -213,76 +216,53 @@ export function ToggleRow({
   accessibilityLabel?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
-  onOpen?: () => void;
-  openHint?: string;
+  onDelete?: () => void;
+  /** 削除のボタンの読み上げの名前。省略すると「<label>を削除」 */
+  deleteLabel?: string;
 }) {
   const colors = useColors();
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < stackBelowWidth;
   // スイッチは見た目だけに使い、操作と読み上げは囲んだ Pressable が受け持つ
-  const toggle = <ToggleSwitch value={value} />;
-  const text = (
-    <View style={{ flex: 1, gap: spacing.xs }}>
-      <ThemedText>{label}</ThemedText>
-      {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
-    </View>
+  const toggleRow = (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
+      accessibilityState={{ checked: value }}
+      // Web では accessibilityState が aria 属性にならないので、直接渡す
+      aria-checked={value}
+      onPress={() => onValueChange(!value)}
+      style={({ pressed }) => [
+        rowStyle,
+        onDelete ? { flex: 1, paddingRight: spacing.sm } : null,
+        pressed ? { backgroundColor: colors.placeholder } : null,
+      ]}
+    >
+      <View style={{ flex: 1, gap: spacing.xs }}>
+        <ThemedText>{label}</ThemedText>
+        {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
+      </View>
+      <ToggleSwitch value={value} />
+    </Pressable>
   );
 
-  if (!onOpen) {
-    return (
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
-        accessibilityState={{ checked: value }}
-        onPress={() => onValueChange(!value)}
-        style={({ pressed }) => [
-          rowStyle,
-          pressed ? { backgroundColor: colors.placeholder } : null,
-        ]}
-      >
-        {text}
-        {toggle}
-      </Pressable>
-    );
-  }
+  if (!onDelete) return toggleRow;
 
   return (
-    <View
-      style={{
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'stretch' : 'center',
-      }}
-    >
+    <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+      {toggleRow}
+      <View style={{ width: 1, marginVertical: spacing.sm, backgroundColor: colors.separator }} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={detail ? `${label}、${detail}` : label}
-        accessibilityHint={openHint}
-        onPress={onOpen}
-        style={({ pressed }) => [
-          rowStyle,
-          { flex: stacked ? undefined : 1, paddingRight: spacing.sm },
-          pressed ? { backgroundColor: colors.placeholder } : null,
-        ]}
+        accessibilityLabel={deleteLabel ?? `${label}を削除`}
+        onPress={onDelete}
+        style={({ pressed }) => ({
+          minWidth: minTouchSize + spacing.sm,
+          minHeight: minTouchSize,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: pressed ? colors.placeholder : undefined,
+        })}
       >
-        {text}
-        <Icon name="chevron" />
-      </Pressable>
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel={`${label}を使う`}
-        accessibilityState={{ checked: value }}
-        onPress={() => onValueChange(!value)}
-        style={({ pressed }) => [
-          rowStyle,
-          {
-            justifyContent: stacked ? 'space-between' : 'center',
-            paddingLeft: stacked ? spacing.md : spacing.sm,
-          },
-          pressed ? { backgroundColor: colors.placeholder } : null,
-        ]}
-      >
-        {stacked ? <ThemedText variant="subhead">使う</ThemedText> : null}
-        {toggle}
+        <Icon name="trash" size={20} color={colors.error} />
       </Pressable>
     </View>
   );
