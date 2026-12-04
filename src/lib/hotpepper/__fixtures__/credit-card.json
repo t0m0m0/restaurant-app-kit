@@ -1,0 +1,12 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 2,
+    "results_returned": "2",
+    "results_start": 1,
+    "credit_card": [
+      { "code": "c01", "name": "VISA" },
+      { "code": "c02", "name": "MasterCard" }
+    ]
+  }
+}
