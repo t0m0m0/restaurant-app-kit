@@ -139,7 +139,7 @@ export function parseCommand(command) {
     segments.push(...pre);
     pre = [];
     if (tokens.length || redirects.length) {
-      segments.push({ tokens, redirects, sep, ...(typeof hereString === 'string' ? { stdin: hereString } : {}), ...(inputs.length ? { inputs } : {}) });
+      segments.push({ tokens, redirects, sep, ...(typeof hereString === 'string' ? { stdin: hereString } : hereString === false ? { stdinUnknown: true } : {}), ...(inputs.length ? { inputs } : {}) });
     }
     tokens = [];
     redirects = [];
@@ -294,8 +294,11 @@ export function parseCommand(command) {
 
   // bash -c '...' などの中身も読む
   const out = [];
+  let prev = null;
   for (const seg of segments) {
     out.push(seg);
+    const before = prev;
+    prev = seg;
     if (seg.marker) continue;
     const { tokens: t, chdir } = stripPrefixInfo(seg.tokens);
     // env -C dir bash -c '...' の子のシェルは dir で始まる。印に移る先を持たせる
@@ -304,6 +307,12 @@ export function parseCommand(command) {
       const inner = shellCommandString(t.slice(1));
       // 子のシェルの cd は親に残らないので、サブシェルと同じ印で囲む
       if (inner != null) out.push(open, ...parseCommand(inner), CLOSE);
+      // bash <<'EOF' ... EOF のように標準入力でコマンドを渡す形。ヒアドキュメントやヒアストリングの中身を読む。
+      // パイプや < file、展開を含むヒアドキュメントで渡すものは中身がわからないので、使う側が止める
+      else if (shellReadsStdin(t.slice(1))) {
+        if (typeof seg.stdin === 'string') out.push(open, ...parseCommand(seg.stdin), CLOSE);
+        else if (seg.stdinUnknown || seg.inputs || before?.sep === '|' || before?.marker === ')') seg.opaqueShell = true;
+      }
     }
     if (t[0] === 'eval' && t.length > 1) out.push(...parseCommand(t.slice(1).join(' ')));
     // find ... -exec cmd {} ; も、cmd を入れ子のコマンドとして読む
@@ -326,6 +335,29 @@ const base = (p) => String(p).split('/').pop();
  * sh、bash などの引数から -c のコマンド文字列を取り出す。-lc や -ec のようにまとめた短いオプションも読む。
  * -c がなければ null(スクリプトのファイルを実行する形)
  */
+/**
+ * シェルが標準入力からコマンドを読むか(bash、bash -s、bash -e <<EOF など)。
+ * -c やスクリプトのファイルを渡す形(bash script.sh)は読まない
+ */
+export function shellReadsStdin(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-o' || a === '+o' || a === '-O' || a === '+O' || a === '--rcfile' || a === '--init-file') {
+      i++;
+      continue;
+    }
+    if (/^[-+][A-Za-z]+$/.test(a)) {
+      if (a.startsWith('-') && a.includes('c')) return false;
+      if (a.startsWith('-') && a.includes('s')) return true;
+      continue;
+    }
+    if (a === '--') return i + 1 >= args.length;
+    if (a.startsWith('--')) continue;
+    return false;
+  }
+  return true;
+}
+
 export function shellCommandString(args) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];

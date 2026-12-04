@@ -344,6 +344,7 @@ function mappedContainsProtected(srcDir, destRoot, depth = 0) {
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
 function checkSegment(seg, cwd) {
+  if (seg.opaqueShell) deny('パイプや < file でシェルに渡すコマンドの中身を確かめられない。bash -c か、引用符で囲んだヒアドキュメントで渡す');
   for (const r of seg.redirects) if (matchesProtected(r, cwd)) deny(`リダイレクトで ${r} に書く`);
 
   const g = gitArgs(seg.tokens);
@@ -394,7 +395,12 @@ function checkSegment(seg, cwd) {
         paths.push(...pfPaths);
       }
     }
-    if (['rm', 'mv'].includes(g.sub) && paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
+    if (['rm', 'mv'].includes(g.sub)) {
+      if (paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
+      // :(top)src や :/src などの pathspec は、git に当たるファイルを出させて確かめる
+      const specs = paths.filter((p) => p.startsWith(':') || /[*?[]/.test(p));
+      if (specs.length && listsProtected(cwd, ['ls-files', '--full-name', '--', ...specs])) deny(`git ${g.sub} の pathspec(${specs.join(' ')})がテストファイルに当たる`);
+    }
     // restore --staged だけ(--worktree なし)はインデックスを戻すだけで、作業ツリーのテストは変わらない
     const indexOnly = g.sub === 'restore' && args.some((a) => a === '--staged' || a === '-S') && !args.some((a) => a === '--worktree' || a === '-W');
     if (['checkout', 'restore'].includes(g.sub) && !indexOnly) {

@@ -445,12 +445,34 @@ function gitConfigArgs(tokens) {
 }
 
 const UNKNOWN = Symbol('unknown-branch');
-const NEW_BRANCH_FLAGS = new Set(['-b', '-B', '-c', '-C', '--orphan']);
+const NEW_BRANCH_FLAGS = new Set(['-b', '-B', '-c', '-C', '--orphan', '--create', '--force-create']);
+
+/**
+ * 新しいブランチを作るオプションの値。-b x、-bx、-fBx(まとめた短いオプション)、--create=x も読む。
+ * なければ undefined、値が読めなければ UNKNOWN
+ */
+function newBranchValue(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') break;
+    if (NEW_BRANCH_FLAGS.has(a)) return args[i + 1] == null || UNEXPANDED.test(args[i + 1]) ? UNKNOWN : args[i + 1];
+    const long = a.match(/^--(orphan|create|force-create)=(.*)$/);
+    if (long) return UNEXPANDED.test(long[2]) ? UNKNOWN : long[2];
+    if (/^-[A-Za-z]/.test(a) && !a.startsWith('--')) {
+      const k = a.slice(1).search(/[bBcC]/);
+      if (k === -1) continue;
+      const rest = a.slice(k + 2);
+      const v = rest || args[i + 1];
+      return v == null || UNEXPANDED.test(v) ? UNKNOWN : v;
+    }
+  }
+  return undefined;
+}
 
 /** git checkout / switch の行き先。ブランチを変えないなら undefined、読めなければ UNKNOWN */
 export function switchTarget(sub, args, dir) {
-  const i = args.findIndex((a) => NEW_BRANCH_FLAGS.has(a));
-  if (i !== -1) return args[i + 1] == null || UNEXPANDED.test(args[i + 1]) ? UNKNOWN : args[i + 1];
+  const created = newBranchValue(args);
+  if (created !== undefined) return created;
   if (args.includes('--')) return undefined; // git checkout [<ref>] -- <path> はファイルの取り出し
   if (args.includes('--detach') || (sub === 'switch' && args.includes('-d'))) return 'HEAD';
   const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
@@ -507,6 +529,7 @@ function check(command, startCwd) {
   const exportsSelector = /(^|[\s;&|(])(export\s+)?GIT_(DIR|WORK_TREE|COMMON_DIR)=/.test(String(command));
   for (const { seg, cwd, chain } of walkCommand(command, startCwd)) {
     chainNow = chain;
+    if (seg.opaqueShell) deny('パイプや < file でシェルにコマンドを渡すと、中身を確かめられません。bash -c \'...\' か、引用符で囲んだヒアドキュメント(<<\'EOF\')で渡してください');
     const g = gitArgs(seg.tokens);
     // xargs は標準入力から引数を足すので、push 先やブランチを確かめられない
     if (hasXargs(seg.tokens)) {
