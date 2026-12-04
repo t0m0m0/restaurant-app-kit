@@ -277,7 +277,34 @@ function checkSegment(seg, cwd) {
     }
     const args = g.args;
     const dd = args.indexOf('--');
-    const paths = dd === -1 ? positionals(args) : args.slice(dd + 1);
+    const paths = dd === -1 ? positionals(args.filter((a, k) => args[k - 1] !== '--pathspec-from-file')) : args.slice(dd + 1);
+    // --pathspec-from-file のパスも読む(- は標準入力)。読めなければ守るファイルを含むとみなす
+    const pfIdx = args.findIndex((a) => a === '--pathspec-from-file' || a.startsWith('--pathspec-from-file='));
+    if (pfIdx !== -1) {
+      const pf = args[pfIdx].includes('=') ? args[pfIdx].slice(args[pfIdx].indexOf('=') + 1) : args[pfIdx + 1];
+      let text = null;
+      if (pf === '-') {
+        text = seg.stdin ?? null;
+        if (text == null && seg.inputs?.length) {
+          try {
+            text = readFileSync(path.resolve(cwd, seg.inputs[seg.inputs.length - 1]), 'utf8');
+          } catch {
+            text = null;
+          }
+        }
+      } else if (pf) {
+        try {
+          text = readFileSync(path.resolve(cwd, pf), 'utf8');
+        } catch {
+          text = null;
+        }
+      }
+      if (text == null) {
+        if (['rm', 'mv', 'checkout', 'restore'].includes(g.sub)) deny(`git ${g.sub} --pathspec-from-file のパスを読めない`);
+      } else {
+        paths.push(...text.split(args.includes('--pathspec-file-nul') ? '\0' : /\r?\n/).filter(Boolean));
+      }
+    }
     if (['rm', 'mv'].includes(g.sub) && paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
     if (['checkout', 'restore'].includes(g.sub)) {
       if (paths.some(isProtected)) deny(`git ${g.sub} でテストファイルを差し替える`);

@@ -56,7 +56,21 @@ const GH_API_VALUE_FLAGS = new Set(['-X', '--method', '-f', '--raw-field', '-F',
 
 const UNREADABLE = '\u0000(読めない値)';
 
-function parseGhApi(args, cwd, stdin) {
+// gh api の -F の値の {owner}、{repo}、{branch} は、今のディレクトリのリポジトリの値に置き換わる
+function expandPlaceholders(value, cwd, branch) {
+  if (!/\{(owner|repo|branch)\}/.test(value)) return value;
+  const repo = cwd != null ? defaultRepo(cwd) : null;
+  const [owner, name] = repo ? repo.split('/') : [];
+  let ok = true;
+  const out = value.replace(/\{(owner|repo|branch)\}/g, (_, k) => {
+    const v = k === 'owner' ? owner : k === 'repo' ? name : typeof branch === 'string' ? branch : undefined;
+    if (v == null) ok = false;
+    return v ?? '';
+  });
+  return ok ? out : UNREADABLE;
+}
+
+function parseGhApi(args, cwd, stdin, branch) {
   let method = null;
   let endpoint = null;
   const fields = {};
@@ -87,6 +101,7 @@ function parseGhApi(args, cwd, stdin) {
             value = UNREADABLE;
           }
         }
+        if ((a === '-F' || a === '--field') && value !== UNREADABLE) value = expandPlaceholders(value, cwd, branch);
         fields[String(v).slice(0, k).replace(/\[\]$/, '')] = value;
       }
     } else if (a === '--input') input = v;
@@ -140,8 +155,8 @@ function checkGraphql(fields, input, cwd) {
 // 書き込みの中身を確かめるエンドポイント。本文を読めないときは止める
 const GUARDED_REST = /^(|pulls|pulls\/\d+|pulls\/\d+\/merge|pulls\/\d+\/(ccr\/)?auto_merge|merges|git\/refs(\/.*)?|contents\/.*|branches\/[^/]+\/protection(\/.*)?|rulesets(\/.*)?)$/;
 
-function checkGhApi(args, cwd, stdin) {
-  const { method, endpoint, fields, input, unreadable } = parseGhApi(args, cwd, stdin);
+function checkGhApi(args, cwd, stdin, branch) {
+  const { method, endpoint, fields, input, unreadable } = parseGhApi(args, cwd, stdin, branch);
   if (!endpoint) return;
   const ep = endpoint.replace(/^https:\/\/api\.github\.com\//, '').replace(/^\//, '').replace(/\?.*$/, '');
   if (ep === 'graphql') return checkGraphql(input === '-' && stdin == null ? { ...fields, query: UNREADABLE } : fields, input, cwd);
@@ -394,7 +409,7 @@ function check(command, startCwd) {
           stdin = null;
         }
       }
-      checkGhApi(gh.afterGroup, cwd, stdin);
+      checkGhApi(gh.afterGroup, cwd, stdin, branchOf(cwd));
     }
     if (gh.group === 'pr') {
       const b = branchOf(cwd);
