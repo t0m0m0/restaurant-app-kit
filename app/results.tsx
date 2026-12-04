@@ -1,5 +1,6 @@
 // 検索結果の一覧。予算の上限で絞り、除外ルールを当てた店を出す。
 // 店を左にスワイプすると除外する(スワイプできない人は詳細画面のボタンか、読み上げのアクションで同じ操作ができる)
+// Web は行の右の「除外」ボタンで除外する
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -80,6 +81,94 @@ function ShopRow({
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < stackBelowWidth;
   const colors = useColors();
+  const row = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="店舗の詳細を開きます"
+      accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'exclude') onExclude();
+      }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        // Web は右の「除外」ボタンと横に並べるので、残りの幅を取る
+        flex: process.env.EXPO_OS === 'web' ? 1 : undefined,
+        minHeight: minTouchSize,
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: stacked ? 'flex-start' : 'center',
+        gap: stacked ? spacing.sm : spacing.md,
+        paddingVertical: spacing.sm + spacing.xs,
+        paddingHorizontal: spacing.md,
+        backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
+      })}
+    >
+      <View
+        style={{
+          width: THUMBNAIL,
+          height: THUMBNAIL,
+          borderRadius: radius.sm,
+          borderCurve: 'continuous',
+          overflow: 'hidden',
+          backgroundColor: colors.placeholder,
+        }}
+      >
+        {photo ? (
+          <Image
+            source={{ uri: photo }}
+            style={{ width: THUMBNAIL, height: THUMBNAIL }}
+            contentFit="cover"
+            // 店の写真を端末に保存しない(メモリにだけ持つ)
+            cachePolicy="memory"
+            accessible={false}
+          />
+        ) : null}
+      </View>
+      <View style={{ flex: stacked ? undefined : 1, alignSelf: 'stretch', gap: spacing.xs }}>
+        <ThemedText variant="headline">{shop.name}</ThemedText>
+        {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
+        <ThemedText variant="subhead">{budget}</ThemedText>
+      </View>
+      {stacked ? null : <Icon name="chevron" />}
+    </Pressable>
+  );
+
+  // Web はマウスで左にスワイプしにくいので、行の右に「除外」ボタンを置く(デザイン案の Web の一覧)。
+  // 詳細を開くボタンの中にボタンを入れると、入れ子のボタンになって読み上げで操作できないので横に並べる
+  if (process.env.EXPO_OS === 'web') {
+    return (
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: colors.groupedRow,
+        }}
+      >
+        {row}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${shop.name}を除外`}
+          accessibilityHint="この店を検索結果に出さないようにします"
+          onPress={onExclude}
+          style={({ pressed }) => ({
+            minWidth: minTouchSize,
+            minHeight: minTouchSize,
+            alignSelf: 'stretch',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.xs,
+            paddingHorizontal: spacing.sm,
+            backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
+          })}
+        >
+          <Icon name="hide" color={colors.tint} />
+          <ThemedText variant="footnote" style={{ color: colors.tint }}>
+            除外
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <Swipeable
       renderRightActions={() => <ExcludeAction />}
@@ -88,52 +177,7 @@ function ShopRow({
       friction={1.5}
       onSwipeableOpen={onExclude}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="店舗の詳細を開きます"
-        accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'exclude') onExclude();
-        }}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          minHeight: minTouchSize,
-          flexDirection: stacked ? 'column' : 'row',
-          alignItems: stacked ? 'flex-start' : 'center',
-          gap: stacked ? spacing.sm : spacing.md,
-          paddingVertical: spacing.sm + spacing.xs,
-          paddingHorizontal: spacing.md,
-          backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
-        })}
-      >
-        <View
-          style={{
-            width: THUMBNAIL,
-            height: THUMBNAIL,
-            borderRadius: radius.sm,
-            borderCurve: 'continuous',
-            overflow: 'hidden',
-            backgroundColor: colors.placeholder,
-          }}
-        >
-          {photo ? (
-            <Image
-              source={{ uri: photo }}
-              style={{ width: THUMBNAIL, height: THUMBNAIL }}
-              contentFit="cover"
-              // 店の写真を端末に保存しない(メモリにだけ持つ)
-              cachePolicy="memory"
-              accessible={false}
-            />
-          ) : null}
-        </View>
-        <View style={{ flex: stacked ? undefined : 1, alignSelf: 'stretch', gap: spacing.xs }}>
-          <ThemedText variant="headline">{shop.name}</ThemedText>
-          {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
-          <ThemedText variant="subhead">{budget}</ThemedText>
-        </View>
-        {stacked ? null : <Icon name="chevron" />}
-      </Pressable>
+      {row}
     </Swipeable>
   );
 }
@@ -185,6 +229,11 @@ export default function ResultsScreen() {
     const rule = createShopIdRule(newRuleId(), shop);
     addRule(rule);
     setUndo({ ruleId: rule.id, name: shop.name, created: true });
+  }
+
+  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でオフにできる */
+  function openBreakdown() {
+    router.push({ pathname: '/exclusions', params: routeParams });
   }
 
   function loadMore() {
@@ -307,7 +356,7 @@ export default function ResultsScreen() {
                   label={`${breakdown.total}件を除外しました`}
                   value="内訳"
                   accessibilityHint="除外の内訳を開きます"
-                  onPress={() => router.push({ pathname: '/exclusions', params: routeParams })}
+                  onPress={openBreakdown}
                 />
               ) : null}
               <NavigationRow
@@ -321,7 +370,11 @@ export default function ResultsScreen() {
                 チェーン店かどうかを確かめています。わかった店から外します。
               </ThemedText>
             ) : null}
-            <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
+            <ThemedText variant="footnote">
+              {process.env.EXPO_OS === 'web'
+                ? '店の右の「除外」で、その店を検索結果から外せます。'
+                : '店を左にスワイプすると除外できます。'}
+            </ThemedText>
             <CreditFooter withPhotoCredit={hasPhoto} />
           </View>
         }
@@ -338,8 +391,20 @@ export default function ResultsScreen() {
                     ? '予算の上限を上げると見つかるかもしれません。'
                     : '範囲を広げるか、別のエリアで探してください。'
             }
-            actionTitle={hasNextPage ? '続きを読み込む' : '条件を変える'}
-            onAction={hasNextPage ? () => fetchNextPage() : () => router.back()}
+            actionTitle={
+              hasNextPage
+                ? '続きを読み込む'
+                : breakdown.total > 0
+                  ? '除外の内訳を見る'
+                  : '条件を変える'
+            }
+            onAction={
+              hasNextPage
+                ? () => fetchNextPage()
+                : breakdown.total > 0
+                  ? openBreakdown
+                  : () => router.back()
+            }
           />
         }
         onEndReached={loadMore}
