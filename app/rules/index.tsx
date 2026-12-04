@@ -1,16 +1,23 @@
 // 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
 // ルールごとの詳細の画面は作らず、オンオフと削除はこの一覧の各行でする。
+// キーワードは入力欄の下に新しい順で数件だけ出し、全件は「すべてのキーワード」の画面で見る。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { confirmDestructive } from '@/components/confirm-destructive';
-import { Section, ToggleRow } from '@/components/grouped-list';
+import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ChainRuleSections } from '@/features/chain/chain-rule-form';
 import { ruleTitle } from '@/features/exclusion/format';
+import {
+  KEYWORD_PREVIEW_COUNT,
+  KeywordRuleRow,
+  useKeywordRules,
+} from '@/features/exclusion/keyword-rows';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
 import {
@@ -30,21 +37,21 @@ function EmptyRow({ text }: { text: string }) {
 }
 
 export default function RulesScreen() {
+  const router = useRouter();
   const bottomInset = useScrollBottomInset();
   const colors = useColors();
   const { rules, setEnabled, addRule, removeRule, saveFailed } = useExclusionRules();
   const [keyword, setKeyword] = useState('');
   const [keywordError, setKeywordError] = useState<string | null>(null);
 
-  // 新しく追加したキーワードを上に出す。ルールは追加した順に並んでいる
-  const keywords = rules.filter((r) => r.type === 'keyword').reverse();
+  const keywords = useKeywordRules();
   const shops = rules.filter((r) => r.type === 'shop_id');
   const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
 
   function confirmRemove(rule: ExclusionRule) {
     const name = ruleTitle(rule);
     confirmDestructive({
-      title: rule.type === 'shop_id' ? `「${name}」を除外した店から削除しますか?` : `「${name}」を削除しますか?`,
+      title: `「${name}」を除外した店から削除しますか?`,
       message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
       confirmLabel: '削除',
       onConfirm: () => {
@@ -98,23 +105,6 @@ export default function RulesScreen() {
         </ThemedText>
       ) : null}
 
-      <Section
-        title="キーワードで除外"
-        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
-      >
-        {keywords.length === 0 ? <EmptyRow text="まだありません" /> : null}
-        {keywords.map((rule) => (
-          <ToggleRow
-            key={rule.id}
-            label={ruleTitle(rule)}
-            value={rule.enabled}
-            onValueChange={(v) => setEnabled(rule.id, v)}
-            accessibilityLabel={`${ruleTitle(rule)}店を除外する`}
-            onDelete={() => confirmRemove(rule)}
-            deleteLabel={`キーワード「${rule.value}」を削除`}
-          />
-        ))}
-      </Section>
       <View style={{ gap: spacing.sm }}>
         <TextField
           label="除外するキーワード"
@@ -136,6 +126,22 @@ export default function RulesScreen() {
         ) : null}
         <Button title="キーワードを追加" variant="secondary" onPress={addKeyword} />
       </View>
+      <Section
+        title="キーワードで除外"
+        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
+      >
+        {keywords.length === 0 ? <EmptyRow text="まだありません" /> : null}
+        {keywords.slice(0, KEYWORD_PREVIEW_COUNT).map((rule) => (
+          <KeywordRuleRow key={rule.id} rule={rule} />
+        ))}
+        {keywords.length > KEYWORD_PREVIEW_COUNT ? (
+          <NavigationRow
+            label="すべてのキーワード"
+            value={`${keywords.length}件`}
+            onPress={() => router.push('/rules/keywords')}
+          />
+        ) : null}
+      </Section>
 
       <Section title="除外した店">
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
