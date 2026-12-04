@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
+import { gitArgs, stripPrefix, walkCommand } from './lib/shell.mjs';
 import { checkMergeable, defaultRepo } from '../../scripts/merge-gate.mjs';
 
 const PROTECTED = new Set(['main', 'develop']);
@@ -280,18 +280,37 @@ export function switchTarget(sub, args, dir) {
   return pos[0];
 }
 
-function check(command, cwd) {
-  // 同じコマンドの中の git checkout / switch を追い、そのあとの commit と push は切り替えた先のブランチで判断する
+function repoTop(dir) {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return dir;
+  }
+}
+
+const UNKNOWN_DIR_MESSAGE = '同じコマンドの中の cd の行き先がわかりません。cd と git や gh の操作を分けて実行してください';
+
+function check(command, startCwd) {
+  // 同じコマンドの中の cd と git checkout / switch を追い、そのあとの commit、push、PR の操作は、
+  // そのときのディレクトリと切り替えた先のブランチで判断する
   const effective = new Map();
-  const branchOf = (dir) => (effective.has(dir) ? effective.get(dir) : currentBranch(dir));
-  for (const seg of parseCommand(command)) {
+  const branchOf = (dir) => {
+    if (dir == null) return UNKNOWN;
+    const key = repoTop(dir);
+    return effective.has(key) ? effective.get(key) : currentBranch(dir);
+  };
+  for (const { seg, cwd } of walkCommand(command, startCwd)) {
     const g = gitArgs(seg.tokens);
     if (g) {
-      const dir = g.dir ? path.resolve(cwd, g.dir) : cwd;
+      if (cwd == null && !(g.dir && path.isAbsolute(g.dir))) {
+        if (['push', 'commit', 'checkout', 'switch', 'merge', 'rebase', 'reset'].includes(g.sub)) deny(UNKNOWN_DIR_MESSAGE);
+        continue;
+      }
+      const dir = g.dir ? path.resolve(cwd ?? '/', g.dir) : cwd;
       if (g.sub === 'push') checkGitPush(g.args, branchOf(dir));
       if (g.sub === 'checkout' || g.sub === 'switch') {
         const target = switchTarget(g.sub, g.args, dir);
-        if (target !== undefined) effective.set(dir, target);
+        if (target !== undefined) effective.set(repoTop(dir), target);
       }
       if (g.sub === 'commit') {
         const b = branchOf(dir);
@@ -305,6 +324,7 @@ function check(command, cwd) {
     if (t[0] !== 'gh') continue;
     const gh = parseGh(t.slice(1), envRepo);
     if (!gh) continue;
+    if (cwd == null && !gh.repo && ['api', 'pr'].includes(gh.group)) deny(UNKNOWN_DIR_MESSAGE);
     if (gh.group === 'api') checkGhApi(gh.afterGroup, cwd);
     if (gh.group === 'pr') {
       const b = branchOf(cwd);

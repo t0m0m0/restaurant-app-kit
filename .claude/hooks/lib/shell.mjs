@@ -2,6 +2,8 @@
 // 完全なシェルではない。引用符、バックスラッシュ、コマンドの区切り(; && || | & 改行)、リダイレクトを扱い、
 // `bash -c '...'` や `sh -c` の中身は入れ子のコマンドとして読む。読み違えたときは、止めすぎる側に倒れる使い方をする。
 
+import path from 'node:path';
+
 const SEPARATORS = new Set([';', '&&', '||', '|', '&', '\n']);
 
 /** コマンド文字列を、区切りごとの { tokens, redirects } の列にする */
@@ -32,8 +34,22 @@ export function parseCommand(command) {
   };
 
   const s = String(command ?? '');
+  let depth = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
+    // サブシェル ( ... ) の始まりと終わり。cd の効く範囲を追うために印を残す。$( ) は文字として扱う
+    if (c === '(' && !has) {
+      endSegment();
+      segments.push({ tokens: [], redirects: [], marker: '(' });
+      depth++;
+      continue;
+    }
+    if (c === ')' && depth > 0) {
+      endSegment();
+      segments.push({ tokens: [], redirects: [], marker: ')' });
+      depth--;
+      continue;
+    }
     if (c === "'") {
       const end = s.indexOf("'", i + 1);
       cur += end === -1 ? s.slice(i + 1) : s.slice(i + 1, end);
@@ -120,6 +136,7 @@ export function parseCommand(command) {
   const out = [];
   for (const seg of segments) {
     out.push(seg);
+    if (seg.marker) continue;
     const t = stripPrefix(seg.tokens);
     if (t.length >= 3 && /^(ba|z|da)?sh$/.test(base(t[0]))) {
       const ci = t.indexOf('-c');
@@ -171,4 +188,57 @@ export function gitArgs(tokens) {
     }
   }
   return { sub: t[i], args: t.slice(i + 1), dir };
+}
+
+/** $HOME や ${CLAUDE_PROJECT_DIR} を環境変数で展開する。展開できない変数があれば null */
+function expandVars(word) {
+  let ok = true;
+  const out = String(word).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_, name) => {
+    const v = process.env[name];
+    if (v == null) ok = false;
+    return v ?? '';
+  });
+  if (!ok || out.includes('$') || out.includes('`')) return null;
+  return out.replace(/^~(?=\/|$)/, process.env.HOME ?? '~');
+}
+
+/**
+ * コマンドの各部分を、その時点の作業ディレクトリと一緒に返す。cd、pushd、popd とサブシェル ( ) を追う。
+ * 行き先がわからない cd(cd -、展開できない変数など)のあとは、作業ディレクトリを null にする
+ */
+export function walkCommand(command, cwd) {
+  const result = [];
+  let dir = cwd;
+  const stack = [];
+  const dirStack = [];
+  for (const seg of parseCommand(command)) {
+    if (seg.marker === '(') {
+      stack.push(dir);
+      continue;
+    }
+    if (seg.marker === ')') {
+      dir = stack.length ? stack.pop() : dir;
+      continue;
+    }
+    const t = stripPrefix(seg.tokens);
+    if (t[0] === 'cd' || t[0] === 'pushd') {
+      const args = t.slice(1).filter((a) => !/^-[LPe@]+$/.test(a));
+      if (t[0] === 'pushd') dirStack.push(dir);
+      if (args.length === 0) {
+        dir = process.env.HOME ?? null;
+      } else if (args[0] === '-') {
+        dir = null;
+      } else {
+        const target = expandVars(args[0]);
+        dir = target == null || dir == null && !path.isAbsolute(target) ? null : path.resolve(dir ?? '/', target);
+      }
+      continue;
+    }
+    if (t[0] === 'popd') {
+      dir = dirStack.length ? dirStack.pop() : null;
+      continue;
+    }
+    result.push({ seg, cwd: dir });
+  }
+  return result;
 }

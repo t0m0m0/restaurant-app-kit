@@ -4,7 +4,7 @@
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
+import { gitArgs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
 const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)__snapshots__\/|\.snap$|(^|\/)tests\/setup\/|(^|\/)jest\.config\.js$)/;
 // インラインのスクリプトの中に現れる守る対象のパス
@@ -15,7 +15,12 @@ const WRITE_IN_SCRIPT = /writeFile|appendFile|createWriteStream|rmSync|unlink|re
 let PROJECT = process.cwd();
 let CWD = process.cwd();
 const isProtected = (p) => {
-  const rel = path.relative(PROJECT, path.resolve(CWD, String(p))).split(path.sep).join('/');
+  // 同じコマンドの中の cd の行き先がわからないときは、相対パスを守る対象とみなす(止める側に倒す)
+  if (CWD == null) return !path.isAbsolute(String(p)) || isProtectedAbs(String(p));
+  return isProtectedAbs(path.resolve(CWD, String(p)));
+};
+const isProtectedAbs = (abs) => {
+  const rel = path.relative(PROJECT, abs).split(path.sep).join('/');
   if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
   return PROTECTED.test(rel);
 };
@@ -175,6 +180,9 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
   const cwd = j.cwd || project;
   PROJECT = project;
   CWD = cwd;
-  for (const seg of parseCommand(j.tool_input?.command)) checkSegment(seg, cwd);
+  for (const { seg, cwd: segCwd } of walkCommand(j.tool_input?.command, cwd)) {
+    CWD = segCwd;
+    checkSegment(seg, segCwd ?? project);
+  }
   process.exit(0);
 });
