@@ -32,8 +32,10 @@ npx eas-cli@latest init
 環境変数を登録する。値は自分で入力する(`docs/notes/eas-and-env.md` の「移行するとき」)。
 
 ```bash
-npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production --visibility secret
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production --visibility sensitive
 ```
+
+EAS Hosting に渡せるのは plain text と sensitive の変数だけ。`eas deploy` は変数の値を CLI で取り出してデプロイに詰めるので、Expo のサーバーの外で読めない secret の変数は入らない(eas-cli の `createManifestAsync` が値の読めない変数を飛ばす)。secret で登録したときは、sensitive で登録し直してからデプロイし直す。
 
 アフィリエイトはオフのままにする(`AFFILIATE_ENABLED` を登録しない)。
 
@@ -86,14 +88,14 @@ npx eas-cli@latest deploy --environment production
 - ワークフローは、置いたデプロイが認証なしで 401 を返すことを確かめてから、別名 `develop` を付け替える。401 が返らなければ(変数の登録漏れなど)そのデプロイを消して失敗にする
 - JS のバンドルや画像は CDN から直接返るので認証はかからない。秘密は入っていない(`HOTPEPPER_API_KEY` はサーバーだけで読む)
 
-はじめに一度だけ、`preview` 環境に変数を登録する。値は自分で入力する。
+はじめに一度だけ、`preview` 環境に変数を登録する。値は自分で入力する。secret ではデプロイに渡らないので sensitive にする(上の「2. サーバー(API Routes)を EAS Hosting に置く」)。
 
 ```bash
-npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment preview --visibility secret
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment preview --visibility sensitive
 ```
 
 ```bash
-npx eas-cli@latest env:create --name PREVIEW_BASIC_AUTH --environment preview --visibility secret
+npx eas-cli@latest env:create --name PREVIEW_BASIC_AUTH --environment preview --visibility sensitive
 ```
 
 `PREVIEW_BASIC_AUTH` の値は `ユーザー名:パスワード`(例: `tomo:長くてランダムな文字列`)。パスワードを変えるときは変数を更新し、Actions の「Deploy develop」で Run workflow を押す(`develop` を選ぶ)。環境変数はデプロイのときにサーバーに渡るので、置き直すまで古いパスワードのまま。
