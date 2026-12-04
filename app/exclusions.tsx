@@ -100,7 +100,7 @@ export default function ExclusionsScreen() {
               fontVariant: ['tabular-nums'],
             }}
           >
-            {`読み込んだ${fetchedCount.toLocaleString('ja-JP')}件のうち、${breakdown.total}件を除外しています。1つの店が複数のルールに当たると、それぞれのルールで数えます。`}
+            {`読み込んだ${fetchedCount.toLocaleString('ja-JP')}件のうち、${breakdown.total}件を除外しています。`}
           </ThemedText>
         }
         renderSectionHeader={({ section }) => (
