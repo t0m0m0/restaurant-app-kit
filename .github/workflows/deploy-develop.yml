@@ -1,0 +1,91 @@
+name: Deploy develop
+
+# develop に push されたら、Web 版と API Routes を EAS Hosting の preview 環境に置き、
+# 別名 develop(https://jimoto-meshi--develop.expo.app)を付け替える。本番の URL は変わらない。
+# サーバーの環境変数 PREVIEW_BASIC_AUTH で Basic 認証をかける(app/+middleware.ts)。
+# 認証なしで 401 が返ることを確かめてから別名を付け替え、返らなければそのデプロイを消して止める。
+# 手でやり直すときは Actions の画面から Run workflow で動かせる(develop を選ぶ)。
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 新しい push が来たら、古い develop のデプロイは待たずに止めてよい
+concurrency:
+  group: deploy-develop
+  cancel-in-progress: true
+
+jobs:
+  # CI と同じチェック(scripts/check.sh)。通らなければデプロイしない
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # EXPO_TOKEN は本番のデプロイと同じ secret(docs/release.md)
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Export web
+        run: npx expo export -p web
+
+      # --prod を付けないので本番には出ない。preview 環境の変数(HOTPEPPER_API_KEY、PREVIEW_BASIC_AUTH)がサーバーに渡る
+      - name: Deploy to preview
+        id: deploy
+        run: |
+          eas deploy --environment preview --non-interactive --json > deploy.json
+          echo "id=$(jq -r '.identifier' deploy.json)" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r '.url' deploy.json)" >> "$GITHUB_OUTPUT"
+
+      # 認証なしで開けたら(PREVIEW_BASIC_AUTH の登録漏れなど)、別名を付けずに止める
+      - name: Check that the deployment requires a password
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          for path in / /api/config; do
+            code=""
+            # 置いた直後は行き渡るまで少しかかることがあるので、401 以外は何度か待って確かめる
+            for attempt in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$DEPLOY_URL$path")
+              [ "$code" = "401" ] && break
+              sleep 5
+            done
+            if [ "$code" != "401" ]; then
+              echo "::error::認証なしの $path が $code でした(401 のはず)。EAS の preview 環境に PREVIEW_BASIC_AUTH(ユーザー名:パスワード)が登録されているか確かめてください(docs/release.md)"
+              exit 1
+            fi
+            echo "$path: 401"
+          done
+
+      - name: Delete the unprotected deployment
+        if: failure() && steps.deploy.outputs.id != ''
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
+
+      - name: Point the develop alias to this deployment
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: |
+          eas deploy:alias --alias develop --id "$DEPLOY_ID" --non-interactive --json > alias.json
+          url=$(jq -r '.aliases[0].url // empty' alias.json)
+          echo "develop の Web 版: ${url:-https://jimoto-meshi--develop.expo.app}" >> "$GITHUB_STEP_SUMMARY"

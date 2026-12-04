@@ -76,6 +76,30 @@ npx eas-cli@latest deploy --environment production
 - Web 版の除外ルールとチェーン判定の結果は、ブラウザの localStorage に保存する(expo-sqlite は使わない)。cross-origin isolation のヘッダーは要らない
 - 店舗詳細の URL(`/shop/<店舗ID>`)は共有や読み込み直しで直接開ける
 
+### develop の Web 版(自分だけが見る確認用)
+
+`develop` に push すると、`.github/workflows/deploy-develop.yml` が、`main` に入る前の Web 版を `https://jimoto-meshi--develop.expo.app` に置く。本番(`https://jimoto-meshi.expo.app`)は変わらない。
+
+- EAS の `preview` 環境の変数でデプロイする(`--prod` は付けない)
+- サーバーのミドルウェア(`app/+middleware.ts`)が、環境変数 `PREVIEW_BASIC_AUTH` があるときだけ Basic 認証をかける。画面と `/api/...` は、ユーザー名とパスワードを入れないと開けない。本番とローカルにはこの変数を登録しないので、何も変わらない
+- `PREVIEW_BASIC_AUTH` の形がおかしい(コロンがない、どちらかが空)と、開けたままにせず 503 を返す
+- ワークフローは、置いたデプロイが認証なしで 401 を返すことを確かめてから、別名 `develop` を付け替える。401 が返らなければ(変数の登録漏れなど)そのデプロイを消して失敗にする
+- JS のバンドルや画像は CDN から直接返るので認証はかからない。秘密は入っていない(`HOTPEPPER_API_KEY` はサーバーだけで読む)
+
+はじめに一度だけ、`preview` 環境に変数を登録する。値は自分で入力する。
+
+```bash
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment preview --visibility secret
+```
+
+```bash
+npx eas-cli@latest env:create --name PREVIEW_BASIC_AUTH --environment preview --visibility secret
+```
+
+`PREVIEW_BASIC_AUTH` の値は `ユーザー名:パスワード`(例: `tomo:長くてランダムな文字列`)。パスワードを変えるときは変数を更新し、Actions の「Deploy develop」で Run workflow を押す(`develop` を選ぶ)。環境変数はデプロイのときにサーバーに渡るので、置き直すまで古いパスワードのまま。
+
+ブラウザで開くとユーザー名とパスワードを聞かれる。デプロイのたびにできる `https://jimoto-meshi--<ID>.expo.app` も、同じ認証で守られる。
+
 ## 3. 内部テスト用にビルドして配る
 
 `eas.json` の `preview` は内部配布(`distribution: internal`)。Android は APK を作る。
