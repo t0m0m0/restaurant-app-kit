@@ -1,17 +1,24 @@
-// 除外ルールの管理。キーワードの追加、除外した店の一覧、チェーン店の除外。
+// 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
+// ルールごとの詳細の画面は作らず、オンオフと削除はこの一覧の各行でする。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
+import { confirmDestructive } from '@/components/confirm-destructive';
+import { Section, ToggleRow } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { chainRuleSummary, ruleTitle } from '@/features/exclusion/format';
+import { ChainRuleSections } from '@/features/chain/chain-rule-form';
+import { ruleTitle } from '@/features/exclusion/format';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
-import { createKeywordRule, normalizeText, type ExclusionRule } from '@/lib/exclusion';
+import {
+  createKeywordRule,
+  normalizeText,
+  type ChainRule,
+  type ExclusionRule,
+} from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function EmptyRow({ text }: { text: string }) {
@@ -24,18 +31,27 @@ function EmptyRow({ text }: { text: string }) {
 
 export default function RulesScreen() {
   const bottomInset = useScrollBottomInset();
-  const router = useRouter();
   const colors = useColors();
-  const { rules, setEnabled, addRule, saveFailed } = useExclusionRules();
+  const { rules, setEnabled, addRule, removeRule, saveFailed } = useExclusionRules();
   const [keyword, setKeyword] = useState('');
   const [keywordError, setKeywordError] = useState<string | null>(null);
 
   const keywords = rules.filter((r) => r.type === 'keyword');
   const shops = rules.filter((r) => r.type === 'shop_id');
-  const chainRule = rules.find((r) => r.type === 'chain');
+  const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
 
-  const open = (rule: ExclusionRule) =>
-    router.push({ pathname: '/rules/[id]', params: { id: rule.id } });
+  function confirmRemove(rule: ExclusionRule) {
+    const name = ruleTitle(rule);
+    confirmDestructive({
+      title: rule.type === 'shop_id' ? `「${name}」を除外した店から削除しますか?` : `「${name}」を削除しますか?`,
+      message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
+      confirmLabel: '削除',
+      onConfirm: () => {
+        removeRule(rule.id);
+        AccessibilityInfo.announceForAccessibility(`「${name}」を削除しました`);
+      },
+    });
+  }
 
   function addKeyword() {
     const value = keyword.trim();
@@ -92,8 +108,9 @@ export default function RulesScreen() {
             label={ruleTitle(rule)}
             value={rule.enabled}
             onValueChange={(v) => setEnabled(rule.id, v)}
-            onOpen={() => open(rule)}
-            openHint="キーワードの編集画面を開きます"
+            accessibilityLabel={`${ruleTitle(rule)}店を除外する`}
+            onDelete={() => confirmRemove(rule)}
+            deleteLabel={`キーワード「${rule.value}」を削除`}
           />
         ))}
       </Section>
@@ -121,7 +138,7 @@ export default function RulesScreen() {
 
       <Section
         title="除外した店"
-        footer="検索結果で左にスワイプするか、店舗詳細の「この店を除外」で追加します。"
+        footer="検索結果で左にスワイプするか、店舗詳細の「この店を除外」で追加します。ごみ箱のボタンで一覧から削除します。"
       >
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {shops.map((rule) => (
@@ -130,25 +147,14 @@ export default function RulesScreen() {
             label={ruleTitle(rule)}
             value={rule.enabled}
             onValueChange={(v) => setEnabled(rule.id, v)}
-            onOpen={() => open(rule)}
-            openHint="ラベルの変更と削除の画面を開きます"
+            accessibilityLabel={`${ruleTitle(rule)}を除外する`}
+            onDelete={() => confirmRemove(rule)}
+            deleteLabel={`${ruleTitle(rule)}を除外した店から削除`}
           />
         ))}
       </Section>
 
-      <Section
-        title="チェーン店"
-        footer="ブランド辞書にある店と、全国で同じ名前の店が多い店を外します。チェーンではない店は、ルールの画面か除外の内訳で訂正できます。"
-      >
-        <ToggleRow
-          label="チェーン店の除外"
-          detail={chainRule ? chainRuleSummary(chainRule) : undefined}
-          value={chainRule?.enabled ?? false}
-          onValueChange={setChainEnabled}
-          onOpen={chainRule ? () => open(chainRule) : undefined}
-          openHint="しきい値と訂正したブランドの画面を開きます"
-        />
-      </Section>
+      <ChainRuleSections rule={chainRule} onEnabledChange={setChainEnabled} />
     </ScrollView>
   );
 }
