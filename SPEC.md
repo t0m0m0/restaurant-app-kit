@@ -144,7 +144,7 @@ function applyExclusions(shops: Shop[], rules: ExclusionRule[], ctx: ExclusionCo
 2. スクリーンショットを `docs/screenshots/phase<N>/` に保存する
 3. `design:accessibility-review` に渡してレビューする。基準は WCAG 2.1 AA に加えて、モバイルの基準で見る。タップ領域は iOS で 44pt、Android で 48dp 以上。端末の文字サイズ設定に追従すること。スクリーンリーダー用のラベルがあること
 4. 指摘のうち、AA の基準を満たさないものは直す。直したら撮り直して再レビューする
-5. レビュー結果を `docs/a11y/phase<N>.md` に残す。直したもの、直さなかったものとその理由を書く
+5. レビュー結果を `docs/a11y/phase<N>.md` に残す。直したもの、直さなかったものとその理由を書く。結論を `AA を満たさないまま残したもの: 0件` の形の行で書く(`scripts/check.sh` がこの行を読む)
 
 ## 開発の進め方(TDD)
 ロジックはテスト駆動で作る。対象は `src/lib/` 以下と `app/api/**/+api.ts` のすべて。画面はテスト駆動の対象にせず、シミュレーターのスクリーンショットで確かめる。

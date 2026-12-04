@@ -37,3 +37,21 @@ jobs:
       # テストは fetch をモックするので HOTPEPPER_API_KEY は渡さない
       - name: Run checks
         run: scripts/check.sh
+
+  # main への PR は develop からのリリースの PR だけにする(CLAUDE.md の「ブランチとプルリクエスト」)。
+  # 作業ブランチは develop に PR を出す。develop への PR ではこのジョブは skipped になる
+  branch-policy:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: main への PR の head が develop か
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::main への PR は develop からだけ出せます(head: $HEAD_REPO:$HEAD_REF)。作業の PR は develop に出してください"
+            exit 1
+          fi
