@@ -82,8 +82,6 @@ export default function RootLayout() {
                     }}
                   />
                   <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
-                  <Stack.Screen name="range" options={{ title: '範囲' }} />
-                  <Stack.Screen name="budget" options={{ title: '予算の上限' }} />
                   <Stack.Screen name="results" options={{ title: '検索結果' }} />
                   <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
                   <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
