@@ -37,7 +37,21 @@ npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production 
 
 アフィリエイトはオフのままにする(`AFFILIATE_ENABLED` を登録しない)。
 
-デプロイする。
+### ふだんのデプロイ(自動)
+
+`develop` から `main` への PR をマージすると、`.github/workflows/deploy.yml` が動く。`scripts/check.sh` が通ったら、`npx expo export -p web` と `eas deploy --prod --environment production` を実行して本番を置き換える。チェックが落ちたらデプロイしない。
+
+はじめに一度だけ、次のことを自分で行う。
+- Expo のアクセストークンを作る(expo.dev の Account settings > Access tokens)
+- そのトークンをリポジトリの secret `EXPO_TOKEN` に登録する。`gh secret set EXPO_TOKEN` を実行すると値を聞かれる
+- GitHub のデフォルトブランチを `develop` にする
+- `main` のブランチ保護で、直接の push を禁止し、CI の成功を必須にする
+
+デプロイが失敗すると、GitHub がマージした人にメールで知らせる。結果は GitHub の Actions の「Deploy」と、Expo のダッシュボード(Hosting > Deployments)で確かめる。やり直すときは、Actions の「Deploy」で Run workflow を押し、`main` を選ぶ。
+
+### 手でデプロイするとき
+
+プレビュー(本番の URL は変わらない)に置いて確かめるときや、パイプラインが使えないときに使う。
 
 ```bash
 npx expo export -p web
@@ -51,7 +65,7 @@ npx eas-cli@latest deploy --environment production
 
 `app.json` の `expo-router` の `origin` は `https://jimoto-meshi.expo.app` にしてある。ビルドしたアプリはこの URL の `/api/...` を呼ぶので、`deploy --prod` する前のビルドからは検索できない。
 
-本番のURLに切り替える(`deploy --prod`)のは自分で行う。
+手で本番の URL に切り替える(`deploy --prod`)のは自分で行う。Claude Code からは `.claude/settings.json` で使えないようにしてある。
 
 `env:create` を実行すると、非推奨なので `env:set` を使うよう表示される(2026-12-04)。登録はこのコマンドでもできた。
 
