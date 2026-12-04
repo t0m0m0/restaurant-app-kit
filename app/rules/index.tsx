@@ -183,6 +183,7 @@ export default function RulesScreen() {
           label="プライバシーポリシー"
           onPress={() => router.push('/privacy')}
         />
+        <NavigationRow label="問い合わせ" onPress={() => router.push('/support')} />
         <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
       </Section>
     </ScrollView>

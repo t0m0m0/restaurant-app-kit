@@ -19,14 +19,27 @@
 - コンパクション時は、変更したファイルの一覧と実行したテストコマンドを残す
 - git 操作(コミット・push を含む)と GitHub へのコメントは、確認を求めずに行ってよい
 
-# プルリクエスト
+# ブランチとプルリクエスト
+- 作業ブランチは `develop` から切り、PR は `develop` に出す
 - PR はドラフトにせず、通常の PR として作る
-- 次の条件がすべてそろったら、確認を求めずにマージしてよい(squash merge)
+- `develop` への PR は、次の条件がすべてそろったら、確認を求めずにマージしてよい(squash merge)
   - 最新の head で CI(`.github/workflows/ci.yml`)が成功している
   - Codex のコードレビューが最新の head で完了し、未解決の指摘がない
   - 人のレビューで変更を求められていない
-  - `main` と競合していない
+  - `develop` と競合していない
+  - 画面のファイルを変えた PR は、`docs/a11y/` のレビューの記録も変えている
+- マージの前に `node scripts/merge-gate.mjs <PR番号>` で条件を確かめる。マージは、出力された head に固定して `gh pr merge <PR番号> --squash --match-head-commit <head>` で行う(自動マージは使わない)。マージの呼び出しはフック(`.claude/hooks/git-guard.mjs`)も同じ条件で止める
 - 指摘や CI の失敗が残っているときはマージせず、直すか、直せない理由を伝える
+- リリースは `develop` から `main` への PR で行う。`main` にマージされると Web 版が本番にデプロイされる(`.github/workflows/deploy.yml`)ので、この PR は作ってよいがマージはしない。マージは私が行う
+
+# フックで強制していること
+次はプロンプトの指示に加えて、フックとチェックで止める。止められたら、回避せずに理由を読んで従う
+- `main` と `develop` への直接の commit と push、`develop` 以外への作業の PR、`main` へのマージ、ブランチの保護やルールセットの変更(`git-guard.mjs`。CI の `branch-policy` ジョブも `develop` 以外から `main` への PR を落とす)
+- Green の段階でのテスト、フィクスチャ、スナップショット、Jest の設定の書き換え(Edit などは `scripts/guard-tests.sh`、Bash は `tdd-guard-bash.mjs`)
+- スキルを読まずにホットペッパーAPIまわりや Expo のコードを書くこと(`skill-guard.mjs`。コンパクションのあとは読み直す)
+- モックしていない `fetch` をテストで呼ぶこと(`tests/setup/no-real-fetch.ts`)
+- `src/lib/exclusion/` の外部 import、端末保存の API を保存のモジュールの外で使うこと、AA の指摘が残ったアクセシビリティの記録(`scripts/check.sh`)
+- 依存の導入、プラグインの確認、コンパクション後の作業の記録は SessionStart フック(`session-start.sh`)が行う
 
 # 落とし穴
 - `src/lib/exclusion/` は純粋関数に保つ。React やネットワークを import しない

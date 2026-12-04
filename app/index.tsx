@@ -13,6 +13,7 @@ import { Button } from '@/components/button';
 import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
+import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
@@ -32,6 +33,16 @@ export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
   const colors = useColors();
+  const { rules, loaded: rulesLoaded } = useExclusionRules();
+  const enabledRules = rules.filter((r) => r.enabled).length;
+  // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
+  const rulesSummary = !rulesLoaded
+    ? undefined
+    : rules.length === 0
+      ? 'まだありません'
+      : enabledRules === 0
+        ? 'すべてオフ'
+        : `${enabledRules}件がオン`;
   const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
@@ -165,6 +176,15 @@ export default function SearchScreen() {
             label="上限"
             value={formatBudgetLimit(budgetLimit)}
             onPress={() => router.push('/budget')}
+          />
+        </Section>
+
+        <Section title="除外" footer="オンのルールに当たる店を、検索結果から外します。">
+          <NavigationRow
+            label="除外ルール"
+            value={rulesSummary}
+            accessibilityHint="除外ルールの管理画面を開きます"
+            onPress={() => router.push('/rules')}
           />
         </Section>
 

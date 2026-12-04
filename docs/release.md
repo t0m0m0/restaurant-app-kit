@@ -8,12 +8,21 @@
 |---|---|---|
 | bundleIdentifier / package | `com.t0m0m0.excludegourmet` | `app.json` |
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
-| アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
+| アプリ名 | **ジモトメシ**(2026-12-04 に決めた。Web 版の URL `jimoto-meshi` に合わせた)。ストアのサブタイトルは「地元のいいお店が見つかる」 | `app.json` の `name`、`store.config.json` の `title` と `subtitle`、下の Google Play の文面、Web 版のタブのタイトル(`src/components/site-name.ts` の `SITE_NAME`) |
 | プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
-| 問い合わせフォームのURL | **未定**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、プライバシーポリシーに問い合わせ先の欄を出さない | フォームを作ったら URL を入れる |
-| サポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 問い合わせフォームのURLでもよい。両ストアで必須 |
+| 問い合わせフォームのURL | Google フォーム(`https://docs.google.com/forms/d/e/1FAIpQLSf69bBpPazP11WWw1Gvqhqly9QoVGn_6juMb38My1I338xlpw/viewform`)。`src/components/contact.ts` の `CONTACT_FORM_URL` が空だと、サポートの画面とプライバシーポリシーに問い合わせ先の欄を出さない。フォームの作り方は下の「問い合わせフォーム」 | `src/components/contact.ts` |
+| サポートのURL | `https://jimoto-meshi.expo.app/support`(画面は `app/support.tsx`)。フォームを替えてもこの URL は変えずに済む。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
 | 本番のサーバーのURL | `https://jimoto-meshi.expo.app`(EAS のプロジェクトは `@t0m0m0/restaurant-app-kit`)。2026-12-04 にプレビューへ初めてデプロイした | `app.json` の `expo-router` の `origin` |
+
+## 問い合わせフォーム
+
+Google フォームで受け付ける。プライバシーポリシー(`app/privacy.tsx` の「問い合わせ」)には「問い合わせの内容と、任意の返信用メールアドレスだけを受け取る」と書いたので、フォームはこれに合わせて作る。
+
+- 質問は「問い合わせの内容」(段落、必須)と「返信用のメールアドレス」(記述式、任意)の2つ。端末の種類などを足すときは、ポリシーも直す
+- 設定の「メールアドレスを収集する」はオフにする(オンにすると、全員からメールアドレスを集めることになる)
+- 「ログインが必要」の項目(回答を1回に制限する、など)はオフにする。サポートの画面に「ログインは要りません」と書いている
+- 送信の「リンクをコピー」で取った URL(`https://forms.gle/...` か `https://docs.google.com/forms/d/e/.../viewform`)を `CONTACT_FORM_URL` に入れる
 
 ## 1. EAS にログインしてプロジェクトをつなぐ
 
@@ -32,12 +41,28 @@ npx eas-cli@latest init
 環境変数を登録する。値は自分で入力する(`docs/notes/eas-and-env.md` の「移行するとき」)。
 
 ```bash
-npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production --visibility secret
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production --visibility sensitive
 ```
+
+EAS Hosting に渡せるのは plain text と sensitive の変数だけ。`eas deploy` は変数の値を CLI で取り出してデプロイに詰めるので、Expo のサーバーの外で読めない secret の変数は入らない(eas-cli の `createManifestAsync` が値の読めない変数を飛ばす)。secret で登録したときは、sensitive で登録し直してからデプロイし直す。
 
 アフィリエイトはオフのままにする(`AFFILIATE_ENABLED` を登録しない)。
 
-デプロイする。
+### ふだんのデプロイ(自動)
+
+`develop` から `main` への PR をマージすると、`.github/workflows/deploy.yml` が動く。`scripts/check.sh` が通ったら、`npx expo export -p web` と `eas deploy --prod --environment production` を実行して本番を置き換える。チェックが落ちたらデプロイしない。
+
+はじめに一度だけ、次のことを自分で行う。
+- Expo のアクセストークンを作る(expo.dev の Account settings > Access tokens)
+- そのトークンをリポジトリの secret `EXPO_TOKEN` に登録する。`gh secret set EXPO_TOKEN` を実行すると値を聞かれる
+- GitHub のデフォルトブランチを `develop` にする
+- `main` のブランチ保護で、直接の push を禁止し、CI の成功を必須にする
+
+デプロイが失敗すると、GitHub がマージした人にメールで知らせる。結果は GitHub の Actions の「Deploy」と、Expo のダッシュボード(Hosting > Deployments)で確かめる。やり直すときは、Actions の「Deploy」で Run workflow を押し、`main` を選ぶ。
+
+### 手でデプロイするとき
+
+プレビュー(本番の URL は変わらない)に置いて確かめるときや、パイプラインが使えないときに使う。
 
 ```bash
 npx expo export -p web
@@ -51,7 +76,7 @@ npx eas-cli@latest deploy --environment production
 
 `app.json` の `expo-router` の `origin` は `https://jimoto-meshi.expo.app` にしてある。ビルドしたアプリはこの URL の `/api/...` を呼ぶので、`deploy --prod` する前のビルドからは検索できない。
 
-本番のURLに切り替える(`deploy --prod`)のは自分で行う。
+手で本番の URL に切り替える(`deploy --prod`)のは自分で行う。Claude Code からは `.claude/settings.json` で使えないようにしてある。
 
 `env:create` を実行すると、非推奨なので `env:set` を使うよう表示される(2026-12-04)。登録はこのコマンドでもできた。
 
@@ -61,6 +86,30 @@ npx eas-cli@latest deploy --environment production
 
 - Web 版の除外ルールとチェーン判定の結果は、ブラウザの localStorage に保存する(expo-sqlite は使わない)。cross-origin isolation のヘッダーは要らない
 - 店舗詳細の URL(`/shop/<店舗ID>`)は共有や読み込み直しで直接開ける
+
+### develop の Web 版(自分だけが見る確認用)
+
+`develop` に push すると、`.github/workflows/deploy-develop.yml` が、`main` に入る前の Web 版を `https://jimoto-meshi--develop.expo.app` に置く。本番(`https://jimoto-meshi.expo.app`)は変わらない。
+
+- EAS の `preview` 環境の変数でデプロイする(`--prod` は付けない)
+- サーバーのミドルウェア(`app/+middleware.ts`)が、環境変数 `PREVIEW_BASIC_AUTH` があるときだけ Basic 認証をかける。画面と `/api/...` は、ユーザー名とパスワードを入れないと開けない。本番とローカルにはこの変数を登録しないので、何も変わらない
+- `PREVIEW_BASIC_AUTH` の形がおかしい(コロンがない、どちらかが空)と、開けたままにせず 503 を返す
+- ワークフローは、置いたデプロイが認証なしで 401 を返すことを確かめてから、別名 `develop` を付け替える。401 が返らなければ(変数の登録漏れなど)そのデプロイを消して失敗にする
+- JS のバンドルや画像は CDN から直接返るので認証はかからない。秘密は入っていない(`HOTPEPPER_API_KEY` はサーバーだけで読む)
+
+はじめに一度だけ、`preview` 環境に変数を登録する。値は自分で入力する。secret ではデプロイに渡らないので sensitive にする(上の「2. サーバー(API Routes)を EAS Hosting に置く」)。
+
+```bash
+npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment preview --visibility sensitive
+```
+
+```bash
+npx eas-cli@latest env:create --name PREVIEW_BASIC_AUTH --environment preview --visibility sensitive
+```
+
+`PREVIEW_BASIC_AUTH` の値は `ユーザー名:パスワード`(例: `tomo:長くてランダムな文字列`)。パスワードを変えるときは変数を更新し、Actions の「Deploy develop」で Run workflow を押す(`develop` を選ぶ)。環境変数はデプロイのときにサーバーに渡るので、置き直すまで古いパスワードのまま。
+
+ブラウザで開くとユーザー名とパスワードを聞かれる。デプロイのたびにできる `https://jimoto-meshi--<ID>.expo.app` も、同じ認証で守られる。
 
 ## 3. 内部テスト用にビルドして配る
 
@@ -122,8 +171,8 @@ iOS の内部配布は、テストに使う iPhone を先に登録する(`eas de
 
 ### Google Play のストアの掲載情報
 
-- **アプリ名(30文字):** アプリ名(未定)
-- **簡単な説明(80文字):** 行きたくないお店を、自分で決めた条件で外して探せる飲食店検索アプリ
+- **アプリ名(30文字):** ジモトメシ
+- **簡単な説明(80文字):** 地元のいいお店が見つかる飲食店検索アプリ。好みに合わないお店は、自分で決めた条件で検索結果から外せます
 - **詳しい説明:** `store.config.json` の `description` と同じ文面
 - **カテゴリ:** フード&ドリンク
 - **データセーフティ:** 上の App Store と同じ考え方。位置情報は「共有も収集もしない」の扱いにできるかを、Google の定義(一時的な処理)と照らして確かめる

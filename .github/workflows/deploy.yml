@@ -1,0 +1,50 @@
+name: Deploy
+
+# main にマージされたら、Web 版と API Routes を EAS Hosting の本番に置く。
+# 手でやり直すときは Actions の画面から Run workflow で動かせる(main を選ぶ)。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 続けてマージしても、途中のデプロイを止めずに順に流す
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  # CI と同じチェック(scripts/check.sh)。通らなければデプロイしない
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # EXPO_TOKEN は Expo のアクセストークン。リポジトリの secret に登録する(docs/release.md)
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # HOTPEPPER_API_KEY は書き出しに要らない。サーバーは EAS の production の環境変数から読む
+      - name: Export web
+        run: npx expo export -p web
+
+      - name: Deploy to production
+        run: eas deploy --prod --environment production --non-interactive

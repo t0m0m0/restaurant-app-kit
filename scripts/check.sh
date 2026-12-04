@@ -33,8 +33,15 @@ npx tsc --noEmit >&2 || fail "型チェックに失敗しました"
 has_tests=$(find . -path ./node_modules -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print -quit)
 if [ -f .claude/tdd-red ]; then
   [ -n "$has_tests" ] || fail "Red の段階ですがテストファイルがありません"
-  if npx jest --ci >&2; then
+  if red_output=$(npx jest --ci 2>&1); then
+    printf '%s\n' "$red_output" >&2
     fail "Red の段階なのにテストがすべて通っています。実装より先に、失敗するテストを書いてください"
+  fi
+  printf '%s\n' "$red_output" >&2
+  # SPEC.md: テストはアサーションで落ちる状態にする。import できない、構文エラーなどでスイートごと落ちるのは Red ではない
+  # パイプにすると grep -q が先に終わったときに SIGPIPE で pipefail が失敗を返すので、ヒアストリングで渡す
+  if grep -qE 'Test suite failed to run|Cannot find module' <<< "$red_output"; then
+    fail "Red の段階で、テストスイートが読み込みで落ちています(Test suite failed to run / Cannot find module)。スタブを作り、アサーションで落ちる状態にしてください"
   fi
   echo "check.sh: Red を確認しました(テストが失敗しています)。テストをコミットしたら .claude/tdd-red を消して Green に進んでください" >&2
 elif [ -n "$has_tests" ]; then
@@ -66,6 +73,43 @@ if [ -n "$client_imports" ]; then
   echo "$client_imports" >&2
   fail "src/lib/hotpepper はサーバー側(+api.ts)からだけ import してください"
 fi
+
+# src/lib/exclusion/ は純粋関数に保つ。React、Expo、ネットワーク、ほかのパッケージを import しない。
+# 許すのは exclusion の中の相対 import と、型だけの ../shop
+if [ -d src/lib/exclusion ]; then
+  bad_imports=$(grep -rnoE "(from|import|require\()[[:space:]]*\(?['\"][^'\"]+['\"]" src/lib/exclusion \
+    | grep -vE "['\"]\./[A-Za-z0-9_-]+['\"]\$" | grep -vE "['\"]\.\./shop['\"]\$" || true)
+  if [ -n "$bad_imports" ]; then
+    echo "$bad_imports" >&2
+    fail "src/lib/exclusion/ は純粋関数に保ちます。exclusion の中の相対 import と ../shop 以外を import しないでください"
+  fi
+  net_calls=$(grep -rnE "\b(fetch|XMLHttpRequest|WebSocket)\b[[:space:]]*\(|new[[:space:]]+(XMLHttpRequest|WebSocket)" src/lib/exclusion --include='*.ts' --include='*.tsx' \
+    | grep -vE '\.test\.tsx?:' || true)
+  if [ -n "$net_calls" ]; then
+    echo "$net_calls" >&2
+    fail "src/lib/exclusion/ でネットワークを使っています。純粋関数に保ってください"
+  fi
+fi
+
+# 端末に保存する API は、除外ルールとチェーン判定を保存するモジュールからだけ使う。
+# 店舗データを保存しない(hotpepper-api スキルの規約)ため、保存の入口を限る
+storage_uses=$(grep -rnE "from ['\"](expo-sqlite|expo-file-system|expo-secure-store|@react-native-async-storage/async-storage)(/[^'\"]*)?['\"]|\b(localStorage|sessionStorage)\.(getItem|setItem|removeItem|clear)\b|window\.(localStorage|sessionStorage|indexedDB)\b|\bindexedDB\.open\b" \
+  --include='*.ts' --include='*.tsx' app src 2>/dev/null \
+  | grep -vE '^src/(features|lib)/storage/' | grep -vE '\.test\.tsx?:' || true)
+if [ -n "$storage_uses" ]; then
+  echo "$storage_uses" >&2
+  fail "端末に保存する API は src/features/storage/ と src/lib/storage/ からだけ使ってください(店舗データは保存しない)"
+fi
+
+# アクセシビリティレビューの記録に、AA を満たさない指摘が残っていないか(SPEC.md の全フェーズ共通の完了条件)
+for f in docs/a11y/phase*.md; do
+  [ -f "$f" ] || continue
+  if grep -qE 'AA を満たさないまま残したもの: *[1-9][0-9]* *件' "$f"; then
+    fail "$f に AA を満たさないまま残した指摘があります。直して再レビューしてください"
+  fi
+  grep -qE 'AA を満たさない指摘は残っていない|AA を満たさないまま残したもの: *0 *件' "$f" \
+    || fail "$f に結論の行がありません。『AA を満たさないまま残したもの: 0件』の形で書いてください"
+done
 
 # 検索画面ができたらクレジットがあるか
 if [ -d app ] && grep -rqi "hotpepper\|search" app --include='*.tsx' 2>/dev/null; then
