@@ -117,10 +117,22 @@ export function NavigationRow({
         pressed ? { backgroundColor: colors.placeholder } : null,
       ]}
     >
-      <ThemedText style={stacked ? { flexBasis: '100%' } : { flexShrink: 0 }}>{label}</ThemedText>
+      <ThemedText
+        style={
+          stacked
+            ? { flexBasis: '100%' }
+            : // 値がない行は、ラベルを折り返して幅に収める。縮めないと、拡大したときや文字が大きいときに
+              // ラベルの終わりが行の外に出て切れる
+              shown === ''
+              ? { flex: 1 }
+              : { flexShrink: 0 }
+        }
+      >
+        {label}
+      </ThemedText>
       <View
         style={{
-          flexGrow: 1,
+          flexGrow: shown === '' ? 0 : 1,
           flexShrink: 1,
           flexDirection: 'row',
           alignItems: 'center',

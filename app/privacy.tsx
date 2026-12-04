@@ -1,19 +1,19 @@
 // プライバシーポリシー。設定画面(除外ルール)から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
 // 書いてあることは、アプリの実際の動きに合わせる(送るもの: src/features/search、src/lib/analytics.ts、
-// 端末に保存するもの: src/lib/storage)。動きを変えたら、ここも直す。
+// 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム)。
+// 動きを変えたら、ここも直す。
 // 店舗データは出さないのでクレジットは出さない
-import * as WebBrowser from 'expo-web-browser';
 import { ScrollView, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { CONTACT_FORM_URL } from '@/components/contact';
+import { ContactFormButton } from '@/components/contact-form-button';
 import { Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
 import { ThemedText } from '@/components/themed-text';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
-const EFFECTIVE_DATE = '2026年12月1日';
+const EFFECTIVE_DATE = '2026年12月4日';
 
 export default function PrivacyScreen() {
   const bottomInset = useScrollBottomInset();
@@ -29,7 +29,7 @@ export default function PrivacyScreen() {
       }}
     >
       <ThemedText selectable>
-        このアプリ(Web 版を含みます)の運営者は、利用者の情報を次のとおり扱います。このアプリには会員登録やログインがなく、名前やメールアドレスなど、利用者を特定する情報を集めません。
+        このアプリ(Web 版を含みます)の運営者は、利用者の情報を次のとおり扱います。このアプリには会員登録やログインがなく、アプリを使うだけでは、名前やメールアドレスなど、利用者を特定する情報を集めません。{CONTACT_FORM_URL ? '問い合わせフォームに書いてもらったものだけは受け取ります(下の「問い合わせ」)。' : ''}
       </ThemedText>
 
       <Section title="端末の中にだけ保存するもの">
@@ -99,17 +99,17 @@ export default function PrivacyScreen() {
 
       {CONTACT_FORM_URL ? (
         <View style={{ gap: spacing.sm }}>
-          <Section title="問い合わせ先">
+          <Section title="問い合わせ">
             <Paragraphs
-              items={['このポリシーについての問い合わせは、次のフォームから送ってください。']}
+              items={[
+                '問い合わせは、次のフォーム(Google フォーム)で受け付けます。このポリシーについての問い合わせも、このフォームから送ってください。',
+                'フォームで受け取るのは、書いてもらった問い合わせの内容と、返信が要る人が書いた返信用のメールアドレスだけです。メールアドレスは書かなくても送れます。',
+                '受け取ったものは、返信と、不具合の調査やアプリの改善にだけ使います。メールアドレスは返信にだけ使い、ほかのサービスに渡したり、広告に使ったりしません。',
+                'フォームの内容は Google のサーバーに保存されます。Google での情報の扱いは、Google のプライバシーポリシーによります。',
+              ]}
             />
           </Section>
-          <Button
-            title="問い合わせフォームを開く"
-            variant="secondary"
-            accessibilityHint="ブラウザで問い合わせフォームを開きます"
-            onPress={() => void WebBrowser.openBrowserAsync(CONTACT_FORM_URL)}
-          />
+          <ContactFormButton />
         </View>
       ) : null}
     </ScrollView>
