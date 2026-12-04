@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { SITE_NAME } from '@/components/site-name';
 import { WebHeaderTitle } from '@/components/web-document-title';
 import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
@@ -74,7 +75,7 @@ export default function RootLayout() {
                   <Stack.Screen
                     name="index"
                     options={{
-                      title: 'お店を探す',
+                      title: SITE_NAME,
                       // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
                       headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
                     }}
