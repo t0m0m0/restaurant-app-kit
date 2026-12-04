@@ -7,6 +7,9 @@ export type KeywordField = 'name' | 'catch' | 'genre.catch' | 'genre.name';
 /** keyword_group で選べるフィールドの一覧。新しく作るグループの初期値は全部 */
 export const KEYWORD_FIELDS: readonly KeywordField[] = ['name', 'catch', 'genre.catch', 'genre.name'];
 
+/** 店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかにキーワードを含む店を除外する */
+export type KeywordRule = { id: string; type: 'keyword'; value: string; enabled: boolean };
+
 /** 店名に文字列を含む店を除外する */
 export type NameContainsRule = { id: string; type: 'name_contains'; value: string; enabled: boolean };
 
@@ -26,7 +29,7 @@ export type KeywordGroupRule = {
 /** チェーン店を除外する(判定はフェーズ3) */
 export type ChainRule = { id: string; type: 'chain'; threshold: number; enabled: boolean };
 
-export type ExclusionRule = NameContainsRule | ShopIdRule | KeywordGroupRule | ChainRule;
+export type ExclusionRule = KeywordRule | NameContainsRule | ShopIdRule | KeywordGroupRule | ChainRule;
 
 /**
  * ルールの判定に要る、店舗データの外の情報。

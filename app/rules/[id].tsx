@@ -16,6 +16,7 @@ import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const TITLES: Record<ExclusionRule['type'], string> = {
+  keyword: 'キーワード',
   name_contains: '店名のルール',
   shop_id: '除外した店',
   keyword_group: 'キーワードグループ',
@@ -23,6 +24,7 @@ const TITLES: Record<ExclusionRule['type'], string> = {
 };
 
 const REMOVE_TITLES: Record<ExclusionRule['type'], string> = {
+  keyword: 'このキーワードを削除',
   name_contains: 'このルールを削除',
   shop_id: '除外した店の一覧から削除',
   keyword_group: 'このグループを削除',

@@ -12,6 +12,8 @@ export const FIELD_LABELS: Record<KeywordField, string> = {
 /** ルールを1行で表す */
 export function ruleTitle(rule: ExclusionRule): string {
   switch (rule.type) {
+    case 'keyword':
+      return rule.value;
     case 'name_contains':
       return `店名に「${rule.value}」を含む`;
     case 'shop_id':
@@ -26,6 +28,8 @@ export function ruleTitle(rule: ExclusionRule): string {
 /** ルールの種類 */
 export function ruleKind(rule: ExclusionRule): string {
   switch (rule.type) {
+    case 'keyword':
+      return 'キーワード';
     case 'name_contains':
       return '店名';
     case 'shop_id':

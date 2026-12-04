@@ -25,16 +25,9 @@ function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & 
 }
 
 const rules: ExclusionRule[] = [
-  { id: 'r1', type: 'name_contains', value: '居酒屋', enabled: true },
+  { id: 'r1', type: 'keyword', value: '居酒屋', enabled: true },
   { id: 'r2', type: 'shop_id', value: 'J000000001', label: 'テスト店', enabled: false },
-  {
-    id: 'r3',
-    type: 'keyword_group',
-    name: '辛いもの',
-    words: ['激辛', '麻辣'],
-    fields: ['name', 'genre.catch'],
-    enabled: true,
-  },
+  { id: 'r3', type: 'keyword', value: '激辛', enabled: true },
   { id: 'r4', type: 'chain', threshold: 5, enabled: true },
 ];
 
@@ -78,7 +71,7 @@ describe('Web 版の保存: 除外ルール', () => {
           { id: 'x1', type: 'unknown', enabled: true },
           saved[0],
           'ただの文字列',
-          { id: 'x2', type: 'name_contains', enabled: true },
+          { id: 'x2', type: 'keyword', enabled: true },
           saved[3],
         ]
       : saved;
@@ -93,6 +86,36 @@ describe('Web 版の保存: 除外ルール', () => {
     for (const key of storage.items.keys()) storage.items.set(key, JSON.stringify({ id: 'r1' }));
 
     expect(loadRulesFrom(storage)).toEqual([]);
+  });
+});
+
+describe('Web 版の保存: 以前の形で保存したルール', () => {
+  test('店名のルールはキーワードに、キーワードグループは単語ごとのキーワードになる', () => {
+    const storage = memoryStorage();
+    saveRulesTo(storage, []);
+    const [key] = [...storage.items.keys()];
+    storage.items.set(
+      key,
+      JSON.stringify([
+        { id: 'n1', type: 'name_contains', value: '居酒屋', enabled: true },
+        {
+          id: 'g1',
+          type: 'keyword_group',
+          name: '辛いもの',
+          words: ['激辛', '', '麻辣'],
+          fields: ['name', 'genre.catch'],
+          enabled: false,
+        },
+        { id: 's1', type: 'shop_id', value: 'J000000001', label: 'テスト店', enabled: true },
+      ]),
+    );
+
+    expect(loadRulesFrom(storage)).toEqual([
+      { id: 'n1', type: 'keyword', value: '居酒屋', enabled: true },
+      { id: 'g1:0', type: 'keyword', value: '激辛', enabled: false },
+      { id: 'g1:2', type: 'keyword', value: '麻辣', enabled: false },
+      { id: 's1', type: 'shop_id', value: 'J000000001', label: 'テスト店', enabled: true },
+    ]);
   });
 });
 

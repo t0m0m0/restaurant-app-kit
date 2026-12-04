@@ -8,18 +8,11 @@ function shop(id: string, name: string, catchText?: string): Shop {
   return { id, name, catch: catchText, genre: {} };
 }
 
-const izakaya: ExclusionRule = { id: 'n1', type: 'name_contains', value: '居酒屋', enabled: true };
-const motsu: ExclusionRule = {
-  id: 'g1',
-  type: 'keyword_group',
-  name: '鍋',
-  words: ['もつ鍋'],
-  fields: ['name', 'catch'],
-  enabled: true,
-};
+const izakaya: ExclusionRule = { id: 'n1', type: 'keyword', value: '居酒屋', enabled: true };
+const motsu: ExclusionRule = { id: 'g1', type: 'keyword', value: 'もつ鍋', enabled: true };
 const hidden: ExclusionRule = { id: 's1', type: 'shop_id', value: 'J005', label: '行かない店', enabled: true };
-const unused: ExclusionRule = { id: 'n2', type: 'name_contains', value: 'ステーキ', enabled: true };
-const disabled: ExclusionRule = { id: 'n3', type: 'name_contains', value: 'ビストロ', enabled: false };
+const unused: ExclusionRule = { id: 'n2', type: 'keyword', value: 'ステーキ', enabled: true };
+const disabled: ExclusionRule = { id: 'n3', type: 'keyword', value: 'ビストロ', enabled: false };
 
 const shops = [
   shop('J001', '居酒屋 一番'),

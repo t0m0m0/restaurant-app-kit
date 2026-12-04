@@ -1,7 +1,12 @@
 // 除外ルールを作る。id は呼び出し側が決める(純粋関数に保つため)
 import type { Shop } from '../shop';
 
-import { KEYWORD_FIELDS, type KeywordGroupRule, type NameContainsRule, type ShopIdRule } from './types';
+import { KEYWORD_FIELDS, type KeywordGroupRule, type KeywordRule, type NameContainsRule, type ShopIdRule } from './types';
+
+/** キーワードで外すルール。有効な状態で作る */
+export function createKeywordRule(_id: string, _value: string): KeywordRule {
+  throw new Error('not implemented');
+}
 
 /** 店名に文字列を含む店を外すルール。有効な状態で作る */
 export function createNameContainsRule(id: string, value: string): NameContainsRule {

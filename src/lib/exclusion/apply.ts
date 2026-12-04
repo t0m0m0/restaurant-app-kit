@@ -30,6 +30,9 @@ const never: Matcher = () => false;
 /** ルールを、店に当たるかどうかを返す関数にする。文字列の正規化はここで1回だけ行う */
 function matcherOf(rule: ExclusionRule, ctx: ExclusionContext): Matcher {
   switch (rule.type) {
+    case 'keyword':
+      // not implemented
+      return never;
     case 'name_contains': {
       const value = normalizeText(rule.value);
       if (value === '') return never;
