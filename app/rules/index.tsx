@@ -36,7 +36,8 @@ export default function RulesScreen() {
   const [keyword, setKeyword] = useState('');
   const [keywordError, setKeywordError] = useState<string | null>(null);
 
-  const keywords = rules.filter((r) => r.type === 'keyword');
+  // 新しく追加したキーワードを上に出す。ルールは追加した順に並んでいる
+  const keywords = rules.filter((r) => r.type === 'keyword').reverse();
   const shops = rules.filter((r) => r.type === 'shop_id');
   const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
 
