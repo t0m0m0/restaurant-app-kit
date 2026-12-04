@@ -1,0 +1,117 @@
+// ブランド辞書の一覧。同梱の辞書のブランド名を並べ、入力した文字で絞り込める。
+// 辞書は見るだけで、足したり消したりはしない。店舗データは出さないのでクレジットも出さない
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, FlatList, View } from 'react-native';
+
+import { NavigationRow, Section } from '@/components/grouped-list';
+import { TextField } from '@/components/text-field';
+import { ThemedText } from '@/components/themed-text';
+import { BRAND_NAMES } from '@/features/chain/dictionary';
+import { searchBrands } from '@/lib/chain';
+import { minTouchSize, radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+export default function BrandDictionaryScreen() {
+  const router = useRouter();
+  const colors = useColors();
+  const bottomInset = useScrollBottomInset();
+  const [query, setQuery] = useState('');
+  const brands = useMemo(() => searchBrands(BRAND_NAMES, query), [query]);
+  const filtering = query.trim() !== '';
+
+  const countText = filtering
+    ? `${BRAND_NAMES.length}ブランドのうち${brands.length}件`
+    : `${BRAND_NAMES.length}ブランド`;
+
+  // 件数の行の accessibilityLiveRegion は Android と Web でしか読まれないので、iOS では読み上げを頼む。
+  // 1文字ごとに読まないよう、入力が止まってから読む。絞り込みを消して全件に戻ったときも読む。
+  // 開いたときと、最後に読んだ件数から変わっていないときは読まない
+  const announcedCount = useRef(countText);
+  useEffect(() => {
+    if (process.env.EXPO_OS !== 'ios' || countText === announcedCount.current) return;
+    const timer = setTimeout(() => {
+      announcedCount.current = countText;
+      AccessibilityInfo.announceForAccessibility(countText);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [countText]);
+
+  return (
+    <FlatList
+      data={brands}
+      keyExtractor={(name) => name}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentContainerStyle={{
+        ...readableContent,
+        padding: spacing.md,
+        paddingBottom: spacing.md + bottomInset,
+      }}
+      ListHeaderComponent={
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
+            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。「チェーンではない」と訂正したブランドは外しません。
+          </ThemedText>
+          <TextField
+            label="ブランド名で絞り込む"
+            placeholder="例: ラーメン、すき家"
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+          />
+          {/* 絞り込むたびに件数が変わるので、スクリーンリーダーに知らせる */}
+          <View accessibilityLiveRegion="polite" aria-live="polite">
+            <ThemedText
+              variant="footnote"
+              style={{ paddingHorizontal: spacing.md, fontVariant: ['tabular-nums'] }}
+            >
+              {countText}
+            </ThemedText>
+          </View>
+        </View>
+      }
+      renderItem={({ item, index }) => (
+        <View
+          style={{
+            minHeight: minTouchSize,
+            justifyContent: 'center',
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm + spacing.xs,
+            backgroundColor: colors.groupedRow,
+            borderCurve: 'continuous',
+            borderTopLeftRadius: index === 0 ? radius.md : 0,
+            borderTopRightRadius: index === 0 ? radius.md : 0,
+            borderBottomLeftRadius: index === brands.length - 1 ? radius.md : 0,
+            borderBottomRightRadius: index === brands.length - 1 ? radius.md : 0,
+          }}
+        >
+          <ThemedText selectable>{item}</ThemedText>
+        </View>
+      )}
+      ItemSeparatorComponent={() => (
+        <View style={{ backgroundColor: colors.groupedRow }}>
+          <View style={{ height: 1, marginLeft: spacing.md, backgroundColor: colors.separator }} />
+        </View>
+      )}
+      ListEmptyComponent={
+        <Section>
+          <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
+            <ThemedText variant="subhead" selectable>
+              「{query.trim()}」を含むブランドは辞書にありません。辞書にない店も、全国で同じ名前の店の数がしきい値以上ならチェーン店として外します。
+            </ThemedText>
+          </View>
+        </Section>
+      }
+      ListFooterComponent={
+        <View style={{ paddingTop: spacing.lg }}>
+          <Section footer="OpenStreetMap の name-suggestion-index から、日本の飲食店のブランド名を抜き出しています(BSD 3-Clause)。">
+            <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
+          </Section>
+        </View>
+      }
+    />
+  );
+}
