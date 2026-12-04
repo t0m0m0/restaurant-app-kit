@@ -1,6 +1,7 @@
 // ジャンル、クレジットカード、特集の選択画面。マスタから複数選べる
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, View } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, FlatList, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChoiceRow } from '@/components/grouped-list';
@@ -39,7 +40,20 @@ export default function MasterChoiceScreen() {
   const bottomInset = useScrollBottomInset();
   const selected = filters[field];
 
+  const atLimit = selected.length >= MAX_CODES;
+
+  // iOS は accessibilityLiveRegion が効かないので、上限に達したことを読み上げで伝える
+  useEffect(() => {
+    if (atLimit) {
+      AccessibilityInfo.announceForAccessibility(
+        `上限の${MAX_CODES}件に達しました。ほかを選ぶには選択を外してください`,
+      );
+    }
+  }, [atLimit]);
+
   function toggle(code: string) {
+    // 上限を超えて選べないようにする。タッチだけでなく、キーボードでも止める
+    if (!selected.includes(code) && selected.length >= MAX_CODES) return;
     const next = selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code];
     updateFilters({ [field]: next } as Partial<SearchFilters>);
   }
@@ -64,7 +78,6 @@ export default function MasterChoiceScreen() {
     );
   }
 
-  const atLimit = selected.length >= MAX_CODES;
   const last = data.items.length - 1;
 
   return (
@@ -115,12 +128,12 @@ export default function MasterChoiceScreen() {
                 // 上限に達したら、選んでいない行は押せないことを見た目でも示す
                 opacity: atLimit && !checked ? 0.4 : 1,
               }}
-              pointerEvents={atLimit && !checked ? 'none' : 'auto'}
             >
               <ChoiceRow
                 label={item.name}
                 role="checkbox"
                 selected={checked}
+                disabled={atLimit && !checked}
                 onPress={() => toggle(item.code)}
               />
             </View>
