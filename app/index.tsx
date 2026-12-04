@@ -127,7 +127,7 @@ export default function SearchScreen() {
         </Section>
 
         {mode === 'current' ? (
-          <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
+          <Section title="範囲">
             <NavigationRow
               label="現在地から"
               value={formatRange(range)}
@@ -171,7 +171,7 @@ export default function SearchScreen() {
           </Section>
         )}
 
-        <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
+        <Section title="予算">
           <NavigationRow
             label="上限"
             value={formatBudgetLimit(budgetLimit)}
@@ -179,7 +179,7 @@ export default function SearchScreen() {
           />
         </Section>
 
-        <Section title="除外" footer="オンのルールに当たる店を、検索結果から外します。">
+        <Section title="除外">
           <NavigationRow
             label="除外ルール"
             value={rulesSummary}
