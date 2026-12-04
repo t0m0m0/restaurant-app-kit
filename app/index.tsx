@@ -15,6 +15,7 @@ import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
+import { AreaDropdowns } from '@/features/search/area-dropdowns';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
@@ -57,7 +58,7 @@ export default function SearchScreen() {
       : enabledRules === 0
         ? 'すべてオフ'
         : `${enabledRules}件がオン`;
-  const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
+  const { mode, range, middleArea, smallArea, budgetLimit } = conditions;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
@@ -120,7 +121,9 @@ export default function SearchScreen() {
       />
       <ScrollView
         ref={scrollRef}
+        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ ...readableContent, padding: spacing.md, gap: spacing.lg }}
       >
         <Section title="場所" radioGroup>
@@ -151,40 +154,7 @@ export default function SearchScreen() {
             />
           </Section>
         ) : (
-          <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
-            <NavigationRow
-              label="大エリア"
-              value={largeArea?.name}
-              placeholder="選んでください"
-              onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
-            />
-            <NavigationRow
-              label="中エリア"
-              value={middleArea?.name}
-              placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
-              disabled={!largeArea}
-              onPress={() =>
-                largeArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'middle', parent: largeArea.code },
-                })
-              }
-            />
-            <NavigationRow
-              label="小エリア(任意)"
-              value={smallArea?.name}
-              placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
-              disabled={!middleArea}
-              onPress={() =>
-                middleArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'small', parent: middleArea.code },
-                })
-              }
-            />
-          </Section>
+          <AreaDropdowns />
         )}
 
         <Section title="予算">

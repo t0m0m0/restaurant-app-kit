@@ -6,6 +6,8 @@ import { useColors } from '@/theme';
 // SF Symbols(iOS)と Material Symbols(Android、Web)の対応
 const ICONS = {
   chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
+  chevronUp: { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   location: { ios: 'location.fill', android: 'my_location', web: 'my_location' },
   external: { ios: 'arrow.up.right.square', android: 'open_in_new', web: 'open_in_new' },

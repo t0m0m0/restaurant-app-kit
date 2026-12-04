@@ -1,5 +1,5 @@
 // 設定画面のような、グループ化した行のリスト。検索条件の入力に使う
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
@@ -80,12 +80,14 @@ const rowStyle = {
   rowGap: spacing.xs,
 } as const;
 
-/** 押すと別の画面を開く行。値は右側に出す */
+/** 値は右側に出す。expanded を指定すると、その場で開閉する行になる */
 export function NavigationRow({
   label,
   value,
   placeholder,
   disabled = false,
+  expanded,
+  ref,
   accessibilityHint,
   onPress,
 }: {
@@ -93,6 +95,8 @@ export function NavigationRow({
   value?: string;
   placeholder?: string;
   disabled?: boolean;
+  expanded?: boolean;
+  ref?: Ref<ComponentRef<typeof View>>;
   accessibilityHint?: string;
   onPress: () => void;
 }) {
@@ -105,10 +109,12 @@ export function NavigationRow({
   const colors = useColors();
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={shown === '' ? label : `${label}、${shown}`}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
+      aria-expanded={expanded}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -149,7 +155,7 @@ export function NavigationRow({
         >
           {shown}
         </ThemedText>
-        <Icon name="chevron" />
+        <Icon name={expanded === undefined ? 'chevron' : expanded ? 'chevronUp' : 'chevronDown'} />
       </View>
     </Pressable>
   );
