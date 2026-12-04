@@ -9,11 +9,11 @@
 | bundleIdentifier / package | `com.t0m0m0.excludegourmet` | `app.json` |
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
 | アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
-| プライバシーポリシーのURL | 画面はある(`app/privacy.tsx`)。Web 版の `/privacy` で開ける。`store.config.json` は、本番のサーバーのURLが決まるまで `example.com` の仮の値 | デプロイしたら `https://<名前>.expo.app/privacy` に書き換える。両ストアで必須 |
+| プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | 問い合わせフォームのURL | **未定**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、プライバシーポリシーに問い合わせ先の欄を出さない | フォームを作ったら URL を入れる |
 | サポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 問い合わせフォームのURLでもよい。両ストアで必須 |
 | アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
-| 本番のサーバーのURL | **未定**(EAS Hosting にデプロイすると決まる) | `app.json` の `expo-router` の `origin` |
+| 本番のサーバーのURL | `https://jimoto-meshi.expo.app`(EAS のプロジェクトは `@t0m0m0/restaurant-app-kit`)。2026-12-04 にプレビューへ初めてデプロイした | `app.json` の `expo-router` の `origin` |
 
 ## 1. EAS にログインしてプロジェクトをつなぐ
 
@@ -47,13 +47,13 @@ npx expo export -p web
 npx eas-cli@latest deploy --environment production
 ```
 
-表示された URL(例: `https://<名前>.expo.app`)を、`app.json` の `expo-router` に `origin` として書く。アプリはこの URL の `/api/...` を呼ぶ。書かないと、ビルドしたアプリから検索できない。
+初回のデプロイで URL の名前を聞かれ、`jimoto-meshi` にした。デプロイのたびに `https://jimoto-meshi--<ID>.expo.app` が作られ、`deploy --prod` したものが `https://jimoto-meshi.expo.app` で開ける。
 
-```json
-["expo-router", { "origin": "https://<名前>.expo.app" }]
-```
+`app.json` の `expo-router` の `origin` は `https://jimoto-meshi.expo.app` にしてある。ビルドしたアプリはこの URL の `/api/...` を呼ぶので、`deploy --prod` する前のビルドからは検索できない。
 
 本番のURLに切り替える(`deploy --prod`)のは自分で行う。
+
+`env:create` を実行すると、非推奨なので `env:set` を使うよう表示される(2026-12-04)。登録はこのコマンドでもできた。
 
 ### Web 版(フェーズ5)
 
