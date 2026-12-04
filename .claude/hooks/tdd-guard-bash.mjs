@@ -71,6 +71,26 @@ function dirContainsProtected(dir, depth = 0) {
   return false;
 }
 
+// find -exec で実行されたら書き込みとみなすコマンド
+const WRITING_COMMANDS = new Set(['rm', 'rmdir', 'unlink', 'mv', 'cp', 'tee', 'truncate', 'shred', 'dd', 'install', 'ln', 'rsync', 'touch', 'patch']);
+const IN_PLACE_COMMANDS = new Set(['sed', 'perl', 'ruby']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'xargs', 'env', 'node', 'python', 'python3']);
+
+/** find の引数が、消すか書き込むか。-exec などは実行するコマンドを見て判断する */
+function findWrites(args) {
+  if (args.includes('-delete')) return true;
+  for (let i = 0; i < args.length; i++) {
+    if (!['-exec', '-execdir', '-ok', '-okdir'].includes(args[i])) continue;
+    const sub = [];
+    for (let k = i + 1; k < args.length && args[k] !== ';' && args[k] !== '+'; k++) sub.push(args[k]);
+    const name = path.basename(sub[0] ?? '');
+    if (WRITING_COMMANDS.has(name) || SHELLS.has(name)) return true;
+    if (IN_PLACE_COMMANDS.has(name) && sub.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place'))) return true;
+    if (name === 'git' && ['rm', 'mv', 'checkout', 'restore', 'apply'].includes(sub[1])) return true;
+  }
+  return false;
+}
+
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
 function checkSegment(seg, cwd) {
@@ -113,7 +133,8 @@ function checkSegment(seg, cwd) {
   if (['tee', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(isProtected)) deny(cmd);
   if (['rm', 'unlink', 'rmdir', 'mv'].includes(cmd) && positionals(args).some((p) => touchesProtected(p, cwd))) deny(cmd);
   // find <dir> ... -delete や -exec rm で消す
-  if (cmd === 'find' && args.some((a) => a === '-delete' || a === '-exec' || a === '-execdir' || a === '-ok')) {
+  // find <dir> ... -delete や、書き込むコマンドを -exec で実行する。wc や grep などの読み取りは止めない
+  if (cmd === 'find' && findWrites(args)) {
     const roots = [];
     for (const a of args) {
       if (a.startsWith('-') || a === '!' || a === '(') break;

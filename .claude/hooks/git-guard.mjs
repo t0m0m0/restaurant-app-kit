@@ -191,6 +191,8 @@ export function parseGh(tokens, envRepo) {
 function checkGhPr(sub, args, cwd, repoFlag, branch) {
   const repo = repoFlag ?? defaultRepo(cwd);
   if (sub === 'merge') {
+    // 自動マージの解除はマージではないので通す
+    if (args.includes('--disable-auto')) return;
     let number = args.find((a) => /^\d+$/.test(a));
     let target = repo;
     const url = args.map((a) => a.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/)).find(Boolean);
