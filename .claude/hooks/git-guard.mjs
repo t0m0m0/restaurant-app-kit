@@ -54,6 +54,8 @@ function gate(repo, number, mergeMethod) {
 // ---- gh api ----
 const GH_API_VALUE_FLAGS = new Set(['-X', '--method', '-f', '--raw-field', '-F', '--field', '-H', '--header', '--input', '-q', '--jq', '-t', '--template', '--hostname', '-p', '--preview', '--cache']);
 
+const UNREADABLE = '\u0000(読めない値)';
+
 function parseGhApi(args, cwd) {
   let method = null;
   let endpoint = null;
@@ -75,7 +77,18 @@ function parseGhApi(args, cwd) {
     if (a === '-X' || a === '--method') method = String(v).toUpperCase();
     else if (['-f', '--raw-field', '-F', '--field'].includes(a)) {
       const k = String(v).indexOf('=');
-      if (k !== -1) fields[String(v).slice(0, k).replace(/\[\]$/, '')] = String(v).slice(k + 1);
+      if (k !== -1) {
+        let value = String(v).slice(k + 1);
+        // -F の値が @ で始まると、gh はファイル(@- は標準入力)から読む。中身を読んで確かめる
+        if ((a === '-F' || a === '--field') && value.startsWith('@')) {
+          try {
+            value = value === '@-' ? UNREADABLE : readFileSync(path.resolve(cwd, value.slice(1)), 'utf8').replace(/\r?\n$/, '');
+          } catch {
+            value = UNREADABLE;
+          }
+        }
+        fields[String(v).slice(0, k).replace(/\[\]$/, '')] = value;
+      }
     } else if (a === '--input') input = v;
     else if (v === undefined && !a.startsWith('-') && endpoint == null) endpoint = a;
   }
@@ -100,7 +113,7 @@ function resolveRepo(owner, repo, cwd) {
 const GUARDED_MUTATIONS = /\b(mergePullRequest|enablePullRequestAutoMerge|mergeBranch|updateRefs?|deleteRef|createRef|createCommitOnBranch|createPullRequest|updatePullRequest|updatePullRequestBranch|(create|update|delete)BranchProtectionRule|(create|update|delete)RepositoryRuleset|updateRepository)\b/;
 
 function checkGraphql(fields, input, cwd) {
-  let query = fields.query;
+  let query = fields.query === UNREADABLE ? undefined : fields.query;
   if (typeof query === 'string' && query.startsWith('@')) {
     try {
       query = readFileSync(path.resolve(cwd, query.slice(1)), 'utf8');
@@ -128,6 +141,7 @@ function checkGhApi(args, cwd) {
   const rest = m[3] ?? '';
   const write = method !== 'GET' && method !== 'HEAD';
   if (!write) return;
+  if (Object.values(fields).includes(UNREADABLE)) deny('-F の @ファイル の中身を読めないので、書き込みの内容を確かめられません。値を直接渡してください');
 
   let r;
   if ((r = rest.match(/^pulls\/(\d+)\/merge$/))) {
@@ -240,7 +254,8 @@ function checkGhPr(sub, args, cwd, repoFlag, branch) {
 const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
 function checkGitPush(args, current) {
-  if (args.includes('--all') || args.includes('--mirror')) deny('--all や --mirror での push はしません。作業ブランチだけを push してください');
+  // --branches は --all の別名
+  if (args.some((a) => ['--all', '--mirror', '--branches'].includes(a))) deny('--all、--branches、--mirror での push はしません。作業ブランチだけを push してください');
   const positionals = [];
   for (let i = 0; i < args.length; i++) {
     if (PUSH_VALUE_FLAGS.has(args[i])) {

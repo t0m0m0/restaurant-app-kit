@@ -96,6 +96,54 @@ function findWrites(args) {
   return false;
 }
 
+/**
+ * cp -R や rsync、mv で、コピー先(と、ディレクトリならその中の各ファイルの行き先)に守るファイルがあるか。
+ * 例: cp -R /tmp/backup/exclusion src/lib/ は src/lib/exclusion/apply.test.ts を上書きする
+ */
+function copyTouchesProtected(cmd, sources, dest, cwd, forceIntoDir) {
+  if (isProtected(dest)) return true;
+  if (CWD == null && !path.isAbsolute(dest)) return true;
+  const destAbs = path.resolve(cwd, dest);
+  let srcs = [];
+  for (const s of sources) {
+    if (/[*?[]/.test(s)) {
+      try {
+        srcs.push(...globSync(s, { cwd }).map((x) => ({ arg: x, abs: path.resolve(cwd, x) })));
+      } catch {
+        return true;
+      }
+    } else {
+      srcs.push({ arg: s, abs: path.resolve(cwd, s) });
+    }
+  }
+  const intoDir = forceIntoDir || dest.endsWith('/') || isDir(destAbs) || srcs.length > 1;
+  for (const { arg, abs } of srcs) {
+    // rsync の src/ は中身だけを写す
+    const contentsOnly = cmd === 'rsync' && arg.endsWith('/');
+    const root = intoDir && !contentsOnly ? path.join(destAbs, path.basename(abs)) : destAbs;
+    if (isProtectedAbs(root)) return true;
+    if (isDir(abs) && mappedContainsProtected(abs, root)) return true;
+  }
+  return false;
+}
+
+function mappedContainsProtected(srcDir, destRoot, depth = 0) {
+  if (depth > 12) return false;
+  let entries;
+  try {
+    entries = readdirSync(srcDir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const to = path.join(destRoot, e.name);
+    if (isProtectedAbs(to)) return true;
+    if (e.isDirectory() && mappedContainsProtected(path.join(srcDir, e.name), to, depth + 1)) return true;
+  }
+  return false;
+}
+
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
 function checkSegment(seg, cwd) {
@@ -147,11 +195,14 @@ function checkSegment(seg, cwd) {
     }
     if ((roots.length ? roots : ['.']).some((r) => touchesProtected(r, cwd))) deny('find で消す、書き換える');
   }
-  if (['cp', 'install', 'ln', 'rsync'].includes(cmd)) {
-    const p = positionals(args);
-    const target = args.find((a) => a.startsWith('--target-directory='))?.split('=')[1] ?? p[p.length - 1];
-    const intoDir = target && (target.endsWith('/') || isDir(path.resolve(cwd, target)));
-    if (target && (isProtected(target) || (intoDir && p.slice(0, -1).some((s) => isProtected(path.join(target, path.basename(s))))))) deny(cmd);
+  if (['cp', 'install', 'ln', 'rsync', 'mv'].includes(cmd)) {
+    const ti = args.findIndex((a) => a === '-t' || a === '--target-directory');
+    const tEq = args.find((a) => a.startsWith('--target-directory='))?.split('=')[1];
+    const target = tEq ?? (ti !== -1 ? args[ti + 1] : undefined);
+    const p = positionals(args.filter((_, i) => ti === -1 || (i !== ti && i !== ti + 1)));
+    const dest = target ?? p[p.length - 1];
+    const sources = target ? p : p.slice(0, -1);
+    if (dest && copyTouchesProtected(cmd, sources, dest, cwd, Boolean(target))) deny(cmd);
   }
   if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && isProtected(a.slice(3)))) deny('dd');
   if (cmd === 'patch' && args.some(isProtected)) deny('patch');
