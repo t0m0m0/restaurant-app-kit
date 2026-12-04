@@ -84,7 +84,6 @@ export default function RulesScreen() {
 
       <Section
         title="店名で除外"
-        footer="入力した文字を店名に含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
       >
         {nameRules.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {nameRules.map((rule) => (
