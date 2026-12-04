@@ -13,10 +13,10 @@ on:
 permissions:
   contents: read
 
-# 新しい push が来たら、古い develop のデプロイは待たずに止めてよい
+# 途中で止めると、確かめる前のデプロイが消されずに残りうる。続けて push しても順に流す
 concurrency:
   group: deploy-develop
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # CI と同じチェック(scripts/check.sh)。通らなければデプロイしない
@@ -58,6 +58,7 @@ jobs:
 
       # 認証なしで開けたら(PREVIEW_BASIC_AUTH の登録漏れなど)、別名を付けずに止める
       - name: Check that the deployment requires a password
+        id: verify
         env:
           DEPLOY_URL: ${{ steps.deploy.outputs.url }}
         run: |
@@ -76,8 +77,9 @@ jobs:
             echo "$path: 401"
           done
 
-      - name: Delete the unprotected deployment
-        if: failure() && steps.deploy.outputs.id != ''
+      # 確かめ終わっていないデプロイは、失敗でも手での取り消しでも消す(cancelled() は failure() に含まれない)
+      - name: Delete the unverified deployment
+        if: (failure() || cancelled()) && steps.deploy.outputs.id != '' && steps.verify.outcome != 'success'
         env:
           DEPLOY_ID: ${{ steps.deploy.outputs.id }}
         run: eas deploy:delete "$DEPLOY_ID" --non-interactive
