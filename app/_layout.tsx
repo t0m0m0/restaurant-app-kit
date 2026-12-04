@@ -86,7 +86,6 @@ export default function RootLayout() {
                   <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
                   <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
                   <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
-                  <Stack.Screen name="rules/new-group" options={{ title: 'グループを作る' }} />
                   <Stack.Screen name="rules/[id]" options={{ title: 'ルールの編集' }} />
                   <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
                   <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />

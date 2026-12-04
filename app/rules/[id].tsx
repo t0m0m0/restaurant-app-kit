@@ -10,24 +10,19 @@ import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ChainRuleForm } from '@/features/chain/chain-rule-form';
 import { ruleTitle } from '@/features/exclusion/format';
-import { KeywordGroupForm } from '@/features/exclusion/keyword-group-form';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const TITLES: Record<ExclusionRule['type'], string> = {
   keyword: 'キーワード',
-  name_contains: '店名のルール',
   shop_id: '除外した店',
-  keyword_group: 'キーワードグループ',
   chain: 'チェーン店',
 };
 
 const REMOVE_TITLES: Record<ExclusionRule['type'], string> = {
   keyword: 'このキーワードを削除',
-  name_contains: 'このルールを削除',
   shop_id: '除外した店の一覧から削除',
-  keyword_group: 'このグループを削除',
   chain: 'このルールを削除',
 };
 
@@ -73,26 +68,29 @@ export default function RuleScreen() {
 
   let body: React.ReactNode;
   switch (rule.type) {
-    case 'name_contains': {
+    case 'keyword': {
       const empty = normalizeText(rule.value) === '';
       body = (
         <>
           <View style={{ gap: spacing.sm }}>
             <TextField
-              label="店名に含まれる文字"
+              label="キーワード"
               value={rule.value}
               onChangeText={(value) => updateRule({ ...rule, value })}
               returnKeyType="done"
             />
             {empty ? (
               <ThemedText selectable style={{ color: colors.error, paddingHorizontal: spacing.md }}>
-                空のままだと、このルールでは何も外しません。
+                空のままだと、このキーワードでは何も外しません。
               </ThemedText>
             ) : null}
+            <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+              店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかにこの文字を含む店を外します。
+            </ThemedText>
           </View>
           <Section>
             <ToggleRow
-              label="このルールを使う"
+              label="このキーワードを使う"
               value={rule.enabled}
               onValueChange={(v) => setEnabled(rule.id, v)}
             />
@@ -124,9 +122,6 @@ export default function RuleScreen() {
           </Section>
         </>
       );
-      break;
-    case 'keyword_group':
-      body = <KeywordGroupForm value={rule} onChange={updateRule} />;
       break;
     case 'chain':
       body = <ChainRuleForm rule={rule} onEnabledChange={(v) => setEnabled(rule.id, v)} />;
