@@ -296,11 +296,13 @@ export function parseCommand(command) {
   for (const seg of segments) {
     out.push(seg);
     if (seg.marker) continue;
-    const t = stripPrefix(seg.tokens);
+    const { tokens: t, chdir } = stripPrefixInfo(seg.tokens);
+    // env -C dir bash -c '...' の子のシェルは dir で始まる。印に移る先を持たせる
+    const open = chdir != null ? { ...OPEN, chdir } : OPEN;
     if (/^(ba|z|da|k)?sh$/.test(base(t[0]))) {
       const inner = shellCommandString(t.slice(1));
       // 子のシェルの cd は親に残らないので、サブシェルと同じ印で囲む
-      if (inner != null) out.push(OPEN, ...parseCommand(inner), CLOSE);
+      if (inner != null) out.push(open, ...parseCommand(inner), CLOSE);
     }
     if (t[0] === 'eval' && t.length > 1) out.push(...parseCommand(t.slice(1).join(' ')));
     // find ... -exec cmd {} ; も、cmd を入れ子のコマンドとして読む
@@ -309,7 +311,7 @@ export function parseCommand(command) {
         if (!['-exec', '-execdir', '-ok', '-okdir'].includes(t[k])) continue;
         const end = t.findIndex((x, m) => m > k && (x === ';' || x === '+'));
         const inner = t.slice(k + 1, end === -1 ? t.length : end);
-        if (inner.length) out.push(OPEN, { tokens: inner, redirects: [], sep: null, viaFind: true }, CLOSE);
+        if (inner.length) out.push(open, { tokens: inner, redirects: [], sep: null, viaFind: true }, CLOSE);
         k = end === -1 ? t.length : end;
       }
     }
@@ -497,6 +499,11 @@ export function walkCommand(command, cwd) {
     }
     if (seg.marker === '(') {
       stack.push(dir);
+      // env -C dir bash -c '...' のように、子が別の場所で始まる
+      if (seg.chdir != null) {
+        const target = expandVars(seg.chdir);
+        dir = target == null || (dir == null && !path.isAbsolute(target)) ? null : path.resolve(dir ?? '/', target);
+      }
       continue;
     }
     if (seg.marker === ')') {

@@ -227,29 +227,58 @@ function flagValue(args, names) {
  * gh のトークンから、どこに置かれていても -R/--repo を取り除いて読み、[グループ, サブコマンド, ...引数] にする。
  * gh -R owner/repo pr merge 1 のように、サブコマンドより前に置かれても読めるようにする
  */
+// gh のサブコマンドごとの、値を取るオプション。値に -R などが入っていても、リポジトリの指定とは読まない
+const GH_VALUE_FLAGS = {
+  'pr merge': ['--body', '-b', '--body-file', '-F', '--subject', '-t', '--author-email', '-A', '--match-head-commit'],
+  'pr create': ['--base', '-B', '--head', '-H', '--body', '-b', '--body-file', '-F', '--title', '-t', '--label', '-l', '--assignee', '-a', '--reviewer', '-r', '--milestone', '-m', '--project', '-p', '--template', '-T', '--recover'],
+  'pr edit': ['--base', '-B', '--body', '-b', '--body-file', '-F', '--title', '-t', '--add-label', '--remove-label', '--add-assignee', '--remove-assignee', '--add-reviewer', '--remove-reviewer', '--milestone', '-m', '--add-project', '--remove-project'],
+  'repo edit': ['--default-branch', '--description', '-d', '--homepage', '-h', '--add-topic', '--remove-topic', '--visibility'],
+};
+
 export function parseGh(tokens, envRepo) {
   let repo = envRepo ?? null;
-  const rest = [];
+  const out = [];
+  let gi = -1;
+  let si = -1;
+  let valueFlags = new Set();
   for (let i = 0; i < tokens.length; i++) {
     const a = tokens[i];
+    // サブコマンドの値を取るオプションは、値ごとそのまま渡す
+    if (si !== -1 || (gi !== -1 && out[gi] === 'api')) {
+      if (valueFlags.has(a)) {
+        out.push(a);
+        if (i + 1 < tokens.length) out.push(tokens[++i]);
+        continue;
+      }
+    }
     if (a === '-R' || a === '--repo') {
       repo = tokens[++i] ?? repo;
-    } else if (a.startsWith('--repo=')) {
-      repo = a.slice('--repo='.length);
-    } else if (/^-R.+/.test(a)) {
-      repo = a.slice(2);
-    } else {
-      rest.push(a);
+      continue;
     }
+    if (a.startsWith('--repo=')) {
+      repo = a.slice('--repo='.length);
+      continue;
+    }
+    if (/^-R.+/.test(a)) {
+      repo = a.slice(2);
+      continue;
+    }
+    if (!a.startsWith('-') && gi === -1) {
+      gi = out.length;
+      if (a === 'api') valueFlags = GH_API_VALUE_FLAGS;
+    } else if (!a.startsWith('-') && si === -1 && out[gi] !== 'api') {
+      si = out.length;
+      valueFlags = new Set(GH_VALUE_FLAGS[`${out[gi]} ${a}`] ?? []);
+    }
+    out.push(a);
   }
-  const gi = rest.findIndex((a) => !a.startsWith('-'));
   if (gi === -1) return null;
-  const si = rest.findIndex((a, i) => i > gi && !a.startsWith('-'));
+  if (out[gi] === 'api') si = out.findIndex((a, k) => k > gi && !a.startsWith('-'));
   return {
-    group: rest[gi],
-    afterGroup: rest.slice(gi + 1),
-    sub: si === -1 ? undefined : rest[si],
-    args: si === -1 ? rest.slice(gi + 1) : [...rest.slice(gi + 1, si), ...rest.slice(si + 1)],
+    group: out[gi],
+    afterGroup: out.slice(gi + 1),
+    sub: si === -1 ? undefined : out[si],
+    args: si === -1 ? out.slice(gi + 1) : [...out.slice(gi + 1, si), ...out.slice(si + 1)],
     repo: repo ? repo.replace(/^https?:\/\/github\.com\//, '').replace(/^github\.com\//, '').replace(/\.git$/, '') : null,
   };
 }
@@ -388,7 +417,19 @@ export function switchTarget(sub, args, dir) {
   const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
   if (pos.length === 0) return undefined;
   if (pos[0] === '-' || pos[0].startsWith('@{')) return UNKNOWN;
-  if (sub === 'checkout' && existsSync(path.resolve(dir, pos[0])) && statSync(path.resolve(dir, pos[0])).isFile()) return undefined;
+  if (sub === 'checkout') {
+    // git checkout <名前> は、名前がコミットを指せばブランチの切り替え、そうでなくパス(ファイルかディレクトリ)があれば取り出し
+    let isRef = false;
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${pos[0]}^{commit}`], { cwd: dir, stdio: 'ignore' });
+      isRef = true;
+    } catch {
+      isRef = false;
+    }
+    if (!isRef && existsSync(path.resolve(dir, pos[0]))) return undefined;
+    // 2つめ以降の位置引数があれば、<ref> <path> のファイルの取り出し
+    if (isRef && pos.length > 1) return undefined;
+  }
   return pos[0];
 }
 

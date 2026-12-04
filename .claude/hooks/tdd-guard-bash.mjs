@@ -410,6 +410,11 @@ function checkSegment(seg, cwd) {
     const dest = target ?? p[p.length - 1];
     const sources = target ? p : p.slice(0, -1);
     if (dest && copyTouchesProtected(cmd, sources, dest, cwd, Boolean(target))) deny(cmd);
+    // rsync --delete などは、送り先にだけあるファイルを消す。--remove-source-files は送り元を消す
+    if (cmd === 'rsync') {
+      if (dest && args.some((a) => /^--(del|delete)(-|=|$)/.test(a) || a === '--delete') && touchesProtected(dest, cwd)) deny('rsync --delete で送り先のテストを消す');
+      if (args.includes('--remove-source-files') && sources.some((s) => touchesProtected(s, cwd))) deny('rsync --remove-source-files でテストを消す');
+    }
   }
   if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && writes(a.slice(3)))) deny('dd');
   // --dry-run はファイルを変えない
