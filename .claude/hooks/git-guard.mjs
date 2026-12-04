@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
+import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 import { checkMergeableAt, defaultRepo } from '../../scripts/merge-gate.mjs';
 
 const PROTECTED = new Set(['main', 'develop']);
@@ -492,6 +492,8 @@ function check(command, startCwd) {
     if (possible.some((b) => b === UNKNOWN || PROTECTED.has(b))) return UNKNOWN;
     return effective.get(repoTop(dir)).target;
   };
+  // export GIT_DIR=... のように、あとの git すべてに効く選び方
+  const exportsSelector = /(^|[\s;&|(])(export\s+)?GIT_(DIR|WORK_TREE|COMMON_DIR)=/.test(String(command));
   for (const { seg, cwd, chain } of walkCommand(command, startCwd)) {
     chainNow = chain;
     const g = gitArgs(seg.tokens);
@@ -504,6 +506,10 @@ function check(command, startCwd) {
       if (ghWrite) deny('xargs で gh に渡す引数を確かめられません。引数を直接書いてください');
     }
     if (g) {
+      // --git-dir、--work-tree、GIT_DIR= などで別のリポジトリを選ぶと、ここで読むブランチと操作する先が食い違う
+      if ((g.selector || exportsSelector) && g.sub && !GIT_READ_ONLY.has(g.sub)) {
+        deny(`--git-dir、--work-tree、GIT_DIR などで選んだリポジトリへの git ${g.sub} はしません。cd か git -C でそのリポジトリに移ってから実行してください`);
+      }
       if (cwd == null && !(g.dir && path.isAbsolute(g.dir))) {
         if (['push', 'commit', 'checkout', 'switch', 'merge', 'rebase', 'reset'].includes(g.sub)) deny(UNKNOWN_DIR_MESSAGE);
         continue;

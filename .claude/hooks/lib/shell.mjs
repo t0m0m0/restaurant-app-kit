@@ -435,12 +435,21 @@ export function hasXargs(tokens) {
 }
 
 /** git の大域オプション(-C dir、-c k=v など)を外して [サブコマンド, ...引数] を返す。git でなければ null */
+// 別のリポジトリや作業ツリーを選ぶ環境変数(GIT_DIR=... git commit など)
+const GIT_SELECTOR_ENV = /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)=/;
+
+/**
+ * git の大域オプションを読み、{ sub, args, dir, selector } にする。selector は --git-dir や --work-tree、
+ * GIT_DIR= などで、作業ディレクトリとは別のリポジトリや作業ツリーを選んでいるか
+ */
 export function gitArgs(tokens) {
   const t = stripPrefix(tokens);
   if (!t.length || base(t[0]) !== 'git') return null;
+  let selector = tokens.slice(0, tokens.length - t.length).some((x) => GIT_SELECTOR_ENV.test(x));
   let i = 1;
   let dir = null;
   while (i < t.length && t[i].startsWith('-')) {
+    if (/^--(git-dir|work-tree)(=|$)/.test(t[i])) selector = true;
     if (t[i] === '-C') {
       dir = t[i + 1];
       i += 2;
@@ -450,20 +459,34 @@ export function gitArgs(tokens) {
       i += 1;
     }
   }
-  return { sub: t[i], args: t.slice(i + 1), dir };
+  return { sub: t[i], args: t.slice(i + 1), dir, selector };
 }
 
-/** $HOME や ${CLAUDE_PROJECT_DIR} を環境変数で展開する。展開できない変数があれば null */
-function expandVars(word) {
-  let ok = true;
-  const out = String(word).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_, name) => {
-    const v = process.env[name];
-    if (v == null) ok = false;
-    return v ?? '';
-  });
-  if (!ok || out.includes('$') || out.includes('`')) return null;
-  return out.replace(/^~(?=\/|$)/, process.env.HOME ?? '~');
+/** 作業ツリーもブランチも変えない git のサブコマンド。別のリポジトリを選んでいても通してよい */
+export const GIT_READ_ONLY = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'cat-file', 'blame', 'grep', 'describe', 'shortlog', 'reflog', 'rev-list', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref', 'ls-remote', 'fetch', 'version', 'help', 'var', 'count-objects', 'fsck', 'check-ignore', 'check-attr']);
+
+/**
+ * $NAME と ${NAME} を、同じコマンドの中で代入した値(vars)か環境変数で置き換える。
+ * 値がわからない変数(vars で null、どこにもない)は $NAME のまま残す。展開できないものは $ を含んだまま返る
+ */
+function substitute(word, vars = new Map()) {
+  return String(word)
+    .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, a, b) => {
+      const name = a ?? b;
+      if (vars.has(name)) return vars.get(name) ?? m;
+      return process.env[name] ?? m;
+    })
+    .replace(/^~(?=\/|$)/, process.env.HOME ?? '~');
 }
+
+/** 展開しきれた値。変数やコマンド置換が残るときは null */
+function expandVars(word, vars) {
+  const out = substitute(word, vars);
+  return /[$`]/.test(out) ? null : out;
+}
+
+const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+const DECLARE = new Set(['export', 'declare', 'typeset', 'local', 'readonly']);
 
 /**
  * コマンドの各部分を、その時点の作業ディレクトリと、&& の連なりの番号(chain)と一緒に返す。cd、pushd、popd とサブシェル ( ) を追う。
@@ -480,16 +503,33 @@ export function walkCommand(command, cwd) {
   // && でつながった連なりの番号。同じ番号の部分は、前が成功したときだけ実行される
   let chain = 0;
   let prevSep = null;
-  for (const seg of parseCommand(command)) {
-    if (seg.marker || prevSep !== '&&' || /^(if|then|else|elif|fi|do|done|while|until|for|case|esac|select|\{|\})$/.test(seg.tokens[0] ?? '')) chain++;
-    prevSep = seg.marker ? null : seg.sep;
-    for (const word of seg.tokens) {
+  // 同じコマンドの中で代入したシェル変数。値がわからない(条件つきの代入、for の変数など)ものは null
+  let vars = new Map();
+  const varStack = [];
+  // 入れ子の中で代入した変数は、抜けたあとや else では値がわからない
+  const forget = (names) => {
+    for (const n of names) vars.set(n, null);
+  };
+  for (const raw of parseCommand(command)) {
+    const before = prevSep;
+    if (raw.marker || prevSep !== '&&' || /^(if|then|else|elif|fi|do|done|while|until|for|case|esac|select|\{|\})$/.test(raw.tokens[0] ?? '')) chain++;
+    prevSep = raw.marker ? null : raw.sep;
+    for (let k = 0; k < raw.tokens.length; k++) {
+      const word = raw.tokens[k];
       if (['if', 'while', 'until', 'for', 'case', 'select'].includes(word)) {
-        blocks.push({ dir, changed: false });
+        blocks.push({ dir, changed: false, assigned: new Set() });
+        // for x in ... と select x in ... の x は、回るたびに変わる
+        if ((word === 'for' || word === 'select') && raw.tokens[k + 1]) {
+          vars.set(raw.tokens[k + 1], null);
+          break;
+        }
       } else if ((word === 'else' || word === 'elif') && blocks.length) {
         dir = blocks[blocks.length - 1].dir;
+        forget(blocks[blocks.length - 1].assigned);
       } else if (['fi', 'done', 'esac'].includes(word) && blocks.length) {
         const b = blocks.pop();
+        forget(b.assigned);
+        if (blocks.length) for (const n of b.assigned) blocks[blocks.length - 1].assigned.add(n);
         if (b.changed) {
           dir = null;
           if (blocks.length) blocks[blocks.length - 1].changed = true;
@@ -498,18 +538,43 @@ export function walkCommand(command, cwd) {
         break;
       }
     }
-    if (seg.marker === '(') {
+    if (raw.marker === '(') {
       stack.push(dir);
+      varStack.push(new Map(vars));
       // env -C dir bash -c '...' のように、子が別の場所で始まる
-      if (seg.chdir != null) {
-        const target = expandVars(seg.chdir);
+      if (raw.chdir != null) {
+        const target = expandVars(raw.chdir, vars);
         dir = target == null || (dir == null && !path.isAbsolute(target)) ? null : path.resolve(dir ?? '/', target);
       }
       continue;
     }
-    if (seg.marker === ')') {
+    if (raw.marker === ')') {
       dir = stack.length ? stack.pop() : dir;
+      vars = varStack.length ? varStack.pop() : vars;
       continue;
+    }
+    // 変数を、わかる範囲で展開する。わからないものは $NAME のまま残り、使う側が止める
+    const exp = (list) => list?.map((w) => substitute(w, vars));
+    const seg = { ...raw, tokens: exp(raw.tokens), redirects: exp(raw.redirects) ?? [], ...(raw.inputs ? { inputs: exp(raw.inputs) } : {}) };
+
+    // x=1 や export x=1 だけの部分は、変数の代入
+    const words = seg.tokens.filter((w) => !['then', 'do', 'else', '!', '{', '}'].includes(w));
+    const decl = DECLARE.has(words[0]) ? words.slice(1).filter((w) => !w.startsWith('-')) : words;
+    if (decl.length && (DECLARE.has(words[0]) || decl.every((w) => ASSIGNMENT.test(w)))) {
+      // && や || のあと、パイプの中の代入は、されないことがある
+      const sure = before !== '&&' && before !== '||' && seg.sep !== '|' && seg.sep !== '||';
+      for (const [i, w] of decl.entries()) {
+        const m = (DECLARE.has(words[0]) ? decl[i] : raw.tokens[raw.tokens.length - decl.length + i] ?? w).match(ASSIGNMENT);
+        if (!m) continue;
+        const value = expandVars(m[2], vars);
+        vars.set(m[1], sure ? value : null);
+        for (const b of blocks) b.assigned.add(m[1]);
+      }
+      result.push({ seg, cwd: dir, chain });
+      continue;
+    }
+    if (seg.tokens[0] === 'read' || seg.tokens[0] === 'mapfile' || seg.tokens[0] === 'readarray') {
+      forget(seg.tokens.slice(1).filter((w) => /^[A-Za-z_]\w*$/.test(w)));
     }
     const t = stripPrefix(seg.tokens);
     if (t[0] === 'cd' || t[0] === 'pushd') {
@@ -520,7 +585,7 @@ export function walkCommand(command, cwd) {
       } else if (args[0] === '-') {
         dir = null;
       } else {
-        const target = expandVars(args[0]);
+        const target = expandVars(args[0], vars);
         dir = target == null || dir == null && !path.isAbsolute(target) ? null : path.resolve(dir ?? '/', target);
         // ない場所への cd は失敗し、元の場所のまま続くことがある
         if (dir != null && !existsSync(dir)) dir = null;
@@ -539,7 +604,7 @@ export function walkCommand(command, cwd) {
     let segDir = dir;
     const { chdir } = stripPrefixInfo(seg.tokens);
     if (chdir != null) {
-      const target = expandVars(chdir);
+      const target = expandVars(chdir, vars);
       segDir = target == null || (dir == null && !path.isAbsolute(target)) ? null : path.resolve(dir ?? '/', target);
     }
     result.push({ seg, cwd: segDir, chain });

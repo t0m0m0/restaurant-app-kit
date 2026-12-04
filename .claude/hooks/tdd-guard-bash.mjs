@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
+import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
 const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)__snapshots__\/|\.snap$|(^|\/)tests\/setup\/|(^|\/)jest\.config\.js$)/;
 // インラインのスクリプトの中に現れる守る対象のパス
@@ -15,7 +15,11 @@ const WRITE_IN_SCRIPT = /writeFile|appendFile|createWriteStream|rmSync|unlink|re
 // 守るのはプロジェクトの中のファイルだけ。相対パスはコマンドの作業ディレクトリから読む
 let PROJECT = process.cwd();
 let CWD = process.cwd();
+// export GIT_WORK_TREE=... など、あとの git すべてに効く作業ツリーの選び方がコマンドにあるか
+let EXPORTS_SELECTOR = false;
 const isProtected = (p) => {
+  // 展開できない変数やコマンド置換が残るパスは、どこを指すかわからないので守る対象とみなす
+  if (/[$`]/.test(String(p))) return true;
   // 同じコマンドの中の cd の行き先がわからないときは、相対パスを守る対象とみなす(止める側に倒す)
   if (CWD == null) return !path.isAbsolute(String(p)) || isProtectedAbs(String(p));
   return isProtectedAbs(path.resolve(CWD, String(p)));
@@ -316,6 +320,9 @@ function checkSegment(seg, cwd) {
   if (xargs && g && ['rm', 'mv', 'checkout', 'restore', 'apply', 'am', 'reset', 'clean', 'stash', 'revert', 'rebase'].includes(g.sub)) {
     deny(`xargs で git ${g.sub} に渡すパスを確かめられない`);
   }
+  if (g && (g.selector || EXPORTS_SELECTOR) && g.sub && !GIT_READ_ONLY.has(g.sub)) {
+    deny(`--git-dir、--work-tree、GIT_DIR などで選んだ作業ツリーへの git ${g.sub}。どのファイルが変わるか確かめられない`);
+  }
   if (g) {
     // git -C <dir> のパスは、その場所から読む
     // 作業ディレクトリがわからないときの相対の -C は、わからないまま(相対パスを守る側に倒す)
@@ -452,6 +459,7 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
   const cwd = j.cwd || project;
   PROJECT = project;
   CWD = cwd;
+  EXPORTS_SELECTOR = /(^|[\s;&|(])(export\s+)?GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)=/.test(String(j.tool_input?.command ?? ''));
   for (const { seg, cwd: segCwd } of walkCommand(j.tool_input?.command, cwd)) {
     CWD = segCwd;
     checkSegment(seg, segCwd ?? project);
