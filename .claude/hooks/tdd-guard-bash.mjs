@@ -57,6 +57,36 @@ function matchesProtected(arg, cwd) {
   }
 }
 
+/**
+ * パッチ(ファイルと標準入力)が守るファイルを変えるか。中身を読めないとき(パイプで渡すなど)は true。
+ * -p で外す階層や --directory がわからなくても止められるよう、パスのどの末尾も守る対象と照らす
+ */
+function patchTouchesProtected(files, stdin, cwd, args) {
+  const texts = [];
+  for (const f of files) {
+    try {
+      texts.push(readFileSync(path.resolve(cwd, f), 'utf8'));
+    } catch {
+      return true;
+    }
+  }
+  if (stdin != null) texts.push(stdin);
+  if (texts.length === 0) return true;
+  const dirArg = args.find((a) => a.startsWith('--directory='))?.slice('--directory='.length);
+  for (const text of texts) {
+    const paths = [...text.matchAll(/^(?:\+\+\+|---|diff --git|rename (?:from|to)|copy (?:from|to)) (.+)$/gm)].flatMap((m) => m[1].split(/\s+/));
+    for (const raw of paths) {
+      if (raw === '/dev/null') continue;
+      const parts = raw.replace(/^"|"$/g, '').split('/');
+      for (let k = 0; k < parts.length; k++) {
+        const p = parts.slice(k).join('/');
+        if (PROTECTED.test(p) || isProtected(p) || (dirArg && isProtected(path.join(dirArg, p)))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** git を読み取りだけで呼ぶ。失敗したら null */
 function gitOut(cwd, args) {
   try {
@@ -257,15 +287,12 @@ function checkSegment(seg, cwd) {
     }
     if (gitRewritesProtected(g.sub, args, cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
     if (g.sub === 'apply' || g.sub === 'am') {
-      for (const f of positionals(args)) {
-        try {
-          const patch = readFileSync(path.resolve(cwd, f), 'utf8');
-          const touched = [...patch.matchAll(/^(?:\+\+\+|---) (?:[ab]\/)?(\S+)/gm)].map((m) => m[1]);
-          if (touched.some(isProtected)) deny(`git ${g.sub} のパッチがテストファイルを変える`);
-        } catch {
-          // 読めないパッチは判断しない
-        }
-      }
+      const files = positionals(args).filter((a) => a !== '-');
+      if (args.includes('--continue') || args.includes('--abort') || args.includes('--skip') || args.includes('--quit')) return;
+      // --check や --stat だけなら書き込まない(--apply を付けると書く)
+      const readOnly = ['--check', '--stat', '--numstat', '--summary'].some((f) => args.includes(f)) && !args.includes('--apply');
+      if (g.sub === 'apply' && readOnly) return;
+      if (patchTouchesProtected([...files, ...(seg.inputs ?? [])], seg.stdin, cwd, args)) deny(`git ${g.sub} のパッチがテストファイルを変える(または中身を確かめられない)`);
     }
     return;
   }
@@ -301,7 +328,15 @@ function checkSegment(seg, cwd) {
     if (dest && copyTouchesProtected(cmd, sources, dest, cwd, Boolean(target))) deny(cmd);
   }
   if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && writes(a.slice(3)))) deny('dd');
-  if (cmd === 'patch' && args.some(writes)) deny('patch');
+  if (cmd === 'patch') {
+    if (args.some(writes)) deny('patch');
+    // パッチの中身(-i のファイル、2つめの引数、ヒアドキュメント)を確かめる
+    const ii = args.findIndex((a) => a === '-i' || a === '--input');
+    const iEq = args.find((a) => a.startsWith('--input=') || /^-i./.test(a));
+    const pos = positionals(args.filter((_, k) => ii === -1 || (k !== ii && k !== ii + 1)));
+    const files = ii !== -1 ? [args[ii + 1]] : iEq ? [iEq.replace(/^--input=|^-i/, '')] : pos.slice(1, 2);
+    if (patchTouchesProtected([...files, ...(seg.inputs ?? [])], seg.stdin, cwd, args)) deny('patch のパッチがテストファイルを変える(または中身を確かめられない)');
+  }
   // node -e、python -c などのインラインのスクリプトで書く
   if (['node', 'python', 'python3', 'perl', 'ruby', 'deno', 'bun'].includes(cmd)) {
     const code = args.join(' ');

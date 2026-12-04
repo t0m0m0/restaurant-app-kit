@@ -59,7 +59,18 @@ function skipHeredocs(s, pos, heredocs, segments) {
       const line = s.slice(pos, nl === -1 ? s.length : nl);
       pos = nl === -1 ? s.length : nl + 1;
       if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) break;
-      body += line + '\n';
+      body += (h.strip ? line.replace(/^\t+/, '') : line) + '\n';
+    }
+    // 本文はそのコマンドの標準入力。git apply や gh api --input - の中身を確かめるために残す
+    const owner = segments.find((x) => x.tokens === h.tokens);
+    // 引用符で囲まない形で $ や ` を含む本文は、展開した結果がわからないので stdin を付けない
+    if (owner && !owner.stdinUnknown) {
+      if (!h.quoted && /[$`]/.test(body)) {
+        delete owner.stdin;
+        owner.stdinUnknown = true;
+      } else {
+        owner.stdin = (owner.stdin ?? '') + body;
+      }
     }
     if (h.quoted) continue;
     for (let k = 0; k < body.length; k++) {
@@ -76,7 +87,8 @@ function skipHeredocs(s, pos, heredocs, segments) {
 }
 
 /**
- * コマンド文字列を、区切りごとの { tokens, redirects, sep } の列にする。sep はその部分のあとの区切り(&&、|| など)。
+ * コマンド文字列を、区切りごとの { tokens, redirects, sep, stdin } の列にする。sep はその部分のあとの区切り(&&、|| など)。
+ * stdin はヒアドキュメントとヒアストリングで渡す中身、inputs は < で渡すファイル(パイプの標準入力は読めないので入らない)。
  * サブシェルの始まりと終わりには marker の部分を入れる
  */
 export function parseCommand(command) {
@@ -86,6 +98,10 @@ export function parseCommand(command) {
   let cur = '';
   let has = false;
   let pendingRedirect = false;
+  let pendingHereString = false;
+  let hereString = null;
+  let pendingInput = false;
+  let inputs = [];
   // コマンド置換の中身。置換を含むコマンドより先に実行されるので、その前に並べる
   let pre = [];
   // 読み終えていないヒアドキュメント。次の改行のあとが本文
@@ -104,6 +120,13 @@ export function parseCommand(command) {
     if (pendingRedirect) {
       redirects.push(cur);
       pendingRedirect = false;
+    } else if (pendingInput) {
+      inputs.push(cur);
+      pendingInput = false;
+    } else if (pendingHereString) {
+      // 変数やコマンド置換を含むと中身がわからない。stdin は付けず、読めない標準入力として扱わせる
+      hereString = /[$`]/.test(cur) || hereString === false ? false : (hereString ?? '') + cur + '\n';
+      pendingHereString = false;
     } else {
       tokens.push(cur);
     }
@@ -114,9 +137,13 @@ export function parseCommand(command) {
     pushToken();
     segments.push(...pre);
     pre = [];
-    if (tokens.length || redirects.length) segments.push({ tokens, redirects, sep });
+    if (tokens.length || redirects.length) {
+      segments.push({ tokens, redirects, sep, ...(typeof hereString === 'string' ? { stdin: hereString } : {}), ...(inputs.length ? { inputs } : {}) });
+    }
     tokens = [];
     redirects = [];
+    hereString = null;
+    inputs = [];
   };
 
   const s = String(command ?? '');
@@ -211,6 +238,7 @@ export function parseCommand(command) {
         // <<< word(ヒアストリング)と < file は読み込みなので、書き込み先としては数えない
         if (s[i + 1] === '<' && s[i + 2] === '<') {
           i += 2;
+          pendingHereString = true;
           continue;
         }
         if (s[i + 1] === '<') {
@@ -236,10 +264,12 @@ export function parseCommand(command) {
               delim += s[j++];
             }
           }
-          heredocs.push({ delim, quoted, strip });
+          heredocs.push({ delim, quoted, strip, tokens });
           i = j - 1;
           continue;
         }
+        // < file。ファイルは標準入力として inputs に入れる
+        pendingInput = true;
         continue;
       }
       while (s[i + 1] === '>' || s[i + 1] === '|') i++;

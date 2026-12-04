@@ -56,7 +56,7 @@ const GH_API_VALUE_FLAGS = new Set(['-X', '--method', '-f', '--raw-field', '-F',
 
 const UNREADABLE = '\u0000(読めない値)';
 
-function parseGhApi(args, cwd) {
+function parseGhApi(args, cwd, stdin) {
   let method = null;
   let endpoint = null;
   const fields = {};
@@ -82,7 +82,7 @@ function parseGhApi(args, cwd) {
         // -F の値が @ で始まると、gh はファイル(@- は標準入力)から読む。中身を読んで確かめる
         if ((a === '-F' || a === '--field') && value.startsWith('@')) {
           try {
-            value = value === '@-' ? UNREADABLE : readFileSync(path.resolve(cwd, value.slice(1)), 'utf8').replace(/\r?\n$/, '');
+            value = value === '@-' ? (stdin != null ? stdin.replace(/\r?\n$/, '') : UNREADABLE) : readFileSync(path.resolve(cwd, value.slice(1)), 'utf8').replace(/\r?\n$/, '');
           } catch {
             value = UNREADABLE;
           }
@@ -92,15 +92,22 @@ function parseGhApi(args, cwd) {
     } else if (a === '--input') input = v;
     else if (v === undefined && !a.startsWith('-') && endpoint == null) endpoint = a;
   }
-  if (input && input !== '-') {
+  // --input の本文(ファイルか、ヒアドキュメントで渡した標準入力)。読めない、JSON でないときは unreadable
+  let unreadable = false;
+  if (input) {
     try {
-      Object.assign(fields, JSON.parse(readFileSync(path.resolve(cwd, input), 'utf8')));
+      const body = input === '-' ? stdin : readFileSync(path.resolve(cwd, input), 'utf8');
+      if (body == null) throw new Error('stdin');
+      const json = JSON.parse(body);
+      if (json && typeof json === 'object' && !Array.isArray(json)) Object.assign(fields, json);
+      else unreadable = true;
     } catch {
-      // 読めなければ fields から判断する
+      unreadable = true;
     }
   }
+  if (Object.values(fields).includes(UNREADABLE)) unreadable = true;
   if (!method) method = Object.keys(fields).length || input ? 'POST' : 'GET';
-  return { method, endpoint, fields, input };
+  return { method, endpoint, fields, input, unreadable };
 }
 
 function resolveRepo(owner, repo, cwd) {
@@ -130,11 +137,14 @@ function checkGraphql(fields, input, cwd) {
   }
 }
 
-function checkGhApi(args, cwd) {
-  const { method, endpoint, fields, input } = parseGhApi(args, cwd);
+// 書き込みの中身を確かめるエンドポイント。本文を読めないときは止める
+const GUARDED_REST = /^(|pulls|pulls\/\d+|pulls\/\d+\/merge|pulls\/\d+\/(ccr\/)?auto_merge|merges|git\/refs(\/.*)?|contents\/.*|branches\/[^/]+\/protection(\/.*)?|rulesets(\/.*)?)$/;
+
+function checkGhApi(args, cwd, stdin) {
+  const { method, endpoint, fields, input, unreadable } = parseGhApi(args, cwd, stdin);
   if (!endpoint) return;
   const ep = endpoint.replace(/^https:\/\/api\.github\.com\//, '').replace(/^\//, '').replace(/\?.*$/, '');
-  if (ep === 'graphql') return checkGraphql(fields, input, cwd);
+  if (ep === 'graphql') return checkGraphql(input === '-' && stdin == null ? { ...fields, query: UNREADABLE } : fields, input, cwd);
   const m = ep.match(/^repos\/([^/]+)\/([^/]+)(?:\/(.*))?$/);
   if (!m) return;
   const repo = resolveRepo(m[1], m[2], cwd);
@@ -142,6 +152,9 @@ function checkGhApi(args, cwd) {
   const write = method !== 'GET' && method !== 'HEAD';
   if (!write) return;
   if (Object.values(fields).includes(UNREADABLE)) deny('-F の @ファイル の中身を読めないので、書き込みの内容を確かめられません。値を直接渡してください');
+  if (unreadable && GUARDED_REST.test(rest) && !(method === 'DELETE' && /auto_merge$/.test(rest))) {
+    deny('--input の本文を読めない(パイプの標準入力、JSON でないなど)ので、書き込みの内容を確かめられません。-f で値を渡すか、ファイルかヒアドキュメントで JSON を渡してください');
+  }
 
   let r;
   if ((r = rest.match(/^pulls\/(\d+)\/merge$/))) {
@@ -152,7 +165,6 @@ function checkGhApi(args, cwd) {
     return gate(repo, r[1], fields.merge_method);
   }
   if (rest === 'pulls' && method === 'POST') {
-    if (input === '-') deny('PR を作るときは base と head を -f で渡してください(標準入力の JSON は確かめられません)');
     return checkPrTarget(fields.base, fields.head);
   }
   if ((r = rest.match(/^pulls\/(\d+)$/)) && 'base' in fields) {
@@ -356,7 +368,18 @@ function check(command, startCwd) {
     const gh = parseGh(t.slice(1), envRepo);
     if (!gh) continue;
     if (cwd == null && !gh.repo && ['api', 'pr'].includes(gh.group)) deny(UNKNOWN_DIR_MESSAGE);
-    if (gh.group === 'api') checkGhApi(gh.afterGroup, cwd);
+    if (gh.group === 'api') {
+      // 標準入力: ヒアドキュメントかヒアストリング、なければ < で渡したファイル。読めなければ null
+      let stdin = seg.stdin ?? null;
+      if (stdin == null && seg.inputs?.length && cwd != null) {
+        try {
+          stdin = readFileSync(path.resolve(cwd, seg.inputs[seg.inputs.length - 1]), 'utf8');
+        } catch {
+          stdin = null;
+        }
+      }
+      checkGhApi(gh.afterGroup, cwd, stdin);
+    }
     if (gh.group === 'pr') {
       const b = branchOf(cwd);
       checkGhPr(gh.sub, gh.args, cwd, gh.repo, b === UNKNOWN ? null : b);
