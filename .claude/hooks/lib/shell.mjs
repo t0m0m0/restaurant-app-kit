@@ -106,11 +106,12 @@ export function parseCommand(command) {
   let pre = [];
   // 読み終えていないヒアドキュメント。次の改行のあとが本文
   let heredocs = [];
-  const substitute = (s, i) => {
+  // placeholder: 置換のあとに残る語。コマンド置換は結果がわからないので展開できない値、
+  // プロセス置換(<(...)、>(...))はパイプのファイル(/dev/fd/N)
+  const substitute = (s, i, placeholder = '$(...)') => {
     const { inner, end } = readSubstitution(s, i);
     pre.push(OPEN, ...parseCommand(inner), CLOSE);
-    // 置換の結果はわからないので、展開できない値として残す
-    cur += '$(...)';
+    cur += placeholder;
     has = true;
     return end;
   };
@@ -225,6 +226,11 @@ export function parseCommand(command) {
       endSegment(c === '\n' ? ';' : c);
       if (c === '\n' && heredocs.length) i = skipHeredocs(s, i + 1, heredocs, segments) - 1;
       if (c === '\n') heredocs = [];
+      continue;
+    }
+    // プロセス置換 <(cmd) と >(cmd)。中のコマンドは別に実行されるので、入れ子のコマンドとして読む
+    if ((c === '<' || c === '>') && s[i + 1] === '(') {
+      i = substitute(s, i, '/dev/fd/63');
       continue;
     }
     if (c === '>' || c === '<') {

@@ -472,6 +472,20 @@ function newBranchValue(args) {
 }
 
 /** git checkout / switch の行き先。ブランチを変えないなら undefined、読めなければ UNKNOWN */
+/** git branch -m / -M / --move で今のブランチの名前が変わるなら、新しい名前。変わらないなら undefined */
+function renameTarget(args, current) {
+  const move = args.some((a) => a === '--move' || (/^-[A-Za-z]+$/.test(a) && /[mM]/.test(a)));
+  if (!move) return undefined;
+  const pos = args.filter((a) => !a.startsWith('-'));
+  if (pos.some((p) => UNEXPANDED.test(p))) return UNKNOWN;
+  if (pos.length === 1) return current === UNKNOWN ? UNKNOWN : pos[0];
+  if (pos.length === 2) {
+    if (current === UNKNOWN) return UNKNOWN;
+    return pos[0] === current ? pos[1] : undefined;
+  }
+  return UNKNOWN;
+}
+
 export function switchTarget(sub, args, dir) {
   const created = newBranchValue(args);
   if (created !== undefined) return created;
@@ -569,6 +583,14 @@ function check(command, startCwd) {
       }
       if (g.sub === 'checkout' || g.sub === 'switch') {
         const target = switchTarget(g.sub, g.args, dir);
+        if (target !== undefined) {
+          const key = repoTop(dir);
+          effective.set(key, { target, chain, before: possibleAt(key, dir, chain) });
+        }
+      }
+      // git branch -m <新しい名前> は、今のブランチの名前を変える。そのあとのコミットは新しい名前のブランチに入る
+      if (g.sub === 'branch') {
+        const target = renameTarget(g.args, branchOf(dir));
         if (target !== undefined) {
           const key = repoTop(dir);
           effective.set(key, { target, chain, before: possibleAt(key, dir, chain) });
