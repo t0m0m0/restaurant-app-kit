@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { SplashScreen, Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SITE_NAME } from '@/components/site-name';
@@ -15,8 +15,11 @@ import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
 import { WebColorStyle, fonts, headingFontName, navigationTheme, useColors } from '@/theme';
 
-// iOS と Android は、見出しの書体を読み込むまでスプラッシュを出しておく(Web はサーバーで HTML を作るので待たない)
-if (process.env.EXPO_OS !== 'web') SplashScreen.preventAutoHideAsync();
+if (process.env.EXPO_OS !== 'web') {
+  Appearance.setColorScheme('light');
+  // 見出しの書体を読み込むまでスプラッシュを出しておく
+  SplashScreen.preventAutoHideAsync();
+}
 
 // 見出しの書体は1ウェイトだけなので、太さは書体に任せる
 const headingStyle = { fontFamily: fonts.heading, fontWeight: 'normal' } as const;
@@ -37,8 +40,6 @@ function createQueryClient() {
 }
 
 export default function RootLayout() {
-  // Android ではテーマが変わったときに色を引き直すため、ここで購読する
-  const scheme = useColorScheme();
   const [queryClient] = useState(createQueryClient);
   const colors = useColors();
   const [fontsLoaded, fontError] = useFonts({ [headingFontName]: ZenKakuGothicNew_900Black });
@@ -53,7 +54,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={navigationTheme(scheme)}>
+      <ThemeProvider value={navigationTheme}>
         <WebColorStyle />
         <QueryClientProvider client={queryClient}>
           <ExclusionRulesProvider>
@@ -94,6 +95,7 @@ export default function RootLayout() {
                   <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
                   <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
                   <Stack.Screen name="support" options={{ title: '問い合わせ' }} />
+                  <Stack.Screen name="+not-found" options={{ title: 'ページが見つかりません' }} />
                 </Stack>
               </SearchConditionsProvider>
             </ChainVerdictsProvider>

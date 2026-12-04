@@ -1,4 +1,4 @@
-// Web の色の CSS 変数。ライトとダークを prefers-color-scheme で切り替える。
+// Web の色の CSS 変数とブラウザ標準のコントロールをライトに固定する。
 // React 19 の <style precedence> で head に入れる
 import { palette } from './colors';
 
@@ -9,8 +9,7 @@ function toCss(vars: Record<string, string>): string {
 }
 
 const css = [
-  `:root { ${toCss(palette.light)} color-scheme: light dark; }`,
-  `@media (prefers-color-scheme: dark) { :root { ${toCss(palette.dark)} } }`,
+  `:root { ${toCss(palette)} color-scheme: only light; }`,
   'body { background-color: var(--background); }',
 ].join('\n');
 
