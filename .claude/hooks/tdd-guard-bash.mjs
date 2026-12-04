@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// PreToolUse フック(Bash)。Green の段階(.claude/tdd-red がないとき)に、Bash からテストファイルを書き換えるのを止める。
+// Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
+// 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
+
+const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)__snapshots__\/|\.snap$|(^|\/)tests\/setup\/|(^|\/)jest\.config\.js$)/;
+// インラインのスクリプトの中に現れる守る対象のパス
+const PROTECTED_IN_TEXT = /\.test\.tsx?\b|__tests__\/|__fixtures__\/|__snapshots__\/|\.snap\b|tests\/setup\/|jest\.config\.js/;
+const WRITE_IN_SCRIPT = /writeFile|appendFile|createWriteStream|rmSync|unlink|rename|copyFile|truncate|\bopen\([^)]*['"][wax+]|write_text|write_bytes|os\.remove|shutil\.|>>?\s*['"]?[\w./-]+/;
+
+const isProtected = (p) => PROTECTED.test(String(p).replace(/^\.\//, ''));
+
+function deny(what) {
+  process.stderr.write(
+    `tdd-guard: Green の段階ではテストファイルを書き換えられません(${what})。` +
+      'テストが間違っていると思う場合は、編集せずに理由を説明して確認を求めてください。\n',
+  );
+  process.exit(2);
+}
+
+const isDir = (p) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const positionals = (args) => args.filter((a) => !a.startsWith('-'));
+
+function checkSegment(seg, cwd) {
+  for (const r of seg.redirects) if (isProtected(r)) deny(`リダイレクトで ${r} に書く`);
+
+  const g = gitArgs(seg.tokens);
+  if (g) {
+    const args = g.args;
+    const dd = args.indexOf('--');
+    const paths = dd === -1 ? positionals(args) : args.slice(dd + 1);
+    if (['rm', 'mv'].includes(g.sub) && paths.some(isProtected)) deny(`git ${g.sub}`);
+    if (['checkout', 'restore'].includes(g.sub)) {
+      if (paths.some(isProtected)) deny(`git ${g.sub} でテストファイルを差し替える`);
+      // 別のコミットから、テストを含むディレクトリごと取り出すのも止める
+      const fromRef = args.some((a) => a === '--source' || a.startsWith('--source=') || a === '-s') || (dd > 0 && positionals(args.slice(0, dd)).length > 0);
+      if (fromRef && paths.some((p) => p === '.' || /[*?]/.test(p) || !path.extname(p))) deny(`git ${g.sub} で別のコミットからディレクトリごと取り出す`);
+    }
+    if (g.sub === 'apply' || g.sub === 'am') {
+      for (const f of positionals(args)) {
+        try {
+          const patch = readFileSync(path.resolve(cwd, f), 'utf8');
+          const touched = [...patch.matchAll(/^(?:\+\+\+|---) (?:[ab]\/)?(\S+)/gm)].map((m) => m[1]);
+          if (touched.some(isProtected)) deny(`git ${g.sub} のパッチがテストファイルを変える`);
+        } catch {
+          // 読めないパッチは判断しない
+        }
+      }
+    }
+    return;
+  }
+
+  const t = stripPrefix(seg.tokens);
+  if (!t.length) return;
+  const cmd = path.basename(t[0]);
+  const args = t.slice(1);
+
+  if (['sed', 'perl', 'ruby'].includes(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place')) && args.some(isProtected)) {
+    deny(`${cmd} -i`);
+  }
+  if (['tee', 'rm', 'unlink', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(isProtected)) deny(cmd);
+  if (cmd === 'mv' && positionals(args).some(isProtected)) deny('mv');
+  if (['cp', 'install', 'ln', 'rsync'].includes(cmd)) {
+    const p = positionals(args);
+    const target = args.find((a) => a.startsWith('--target-directory='))?.split('=')[1] ?? p[p.length - 1];
+    const intoDir = target && (target.endsWith('/') || isDir(path.resolve(cwd, target)));
+    if (target && (isProtected(target) || (intoDir && p.slice(0, -1).some((s) => isProtected(path.join(target, path.basename(s))))))) deny(cmd);
+  }
+  if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && isProtected(a.slice(3)))) deny('dd');
+  if (cmd === 'patch' && args.some(isProtected)) deny('patch');
+  // node -e、python -c などのインラインのスクリプトで書く
+  if (['node', 'python', 'python3', 'perl', 'ruby', 'deno', 'bun'].includes(cmd)) {
+    const code = args.join(' ');
+    if (PROTECTED_IN_TEXT.test(code) && WRITE_IN_SCRIPT.test(code)) deny(`${cmd} のインラインのスクリプト`);
+  }
+  // スナップショットを書き換える
+  const runsJest = cmd === 'jest' || ((cmd === 'npx' || cmd === 'yarn' || cmd === 'pnpm') && args.includes('jest')) || (cmd === 'npm' && ['test', 't'].includes(args[0])) || (cmd === 'npm' && args[0] === 'run' && args[1] === 'test');
+  if (runsJest && args.some((a) => a === '-u' || a.startsWith('--updateSnapshot') || a === '--update-snapshot' || a === '--ci=false')) {
+    deny('jest のスナップショットの更新');
+  }
+}
+
+let raw = '';
+process.stdin.on('data', (d) => (raw += d)).on('end', () => {
+  let j;
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    process.exit(0);
+  }
+  const project = process.env.CLAUDE_PROJECT_DIR || j.cwd || process.cwd();
+  if (existsSync(path.join(project, '.claude', 'tdd-red'))) process.exit(0);
+  const cwd = j.cwd || project;
+  for (const seg of parseCommand(j.tool_input?.command)) checkSegment(seg, cwd);
+  process.exit(0);
+});

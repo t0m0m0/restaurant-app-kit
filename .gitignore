@@ -13,6 +13,9 @@ CLAUDE.local.md
 # TDD の Red 段階を示すローカルの印。コミットに残さない
 .claude/tdd-red
 
+# フックがセッションごとに残す記録(実行したテストコマンドなど)
+.claude/state/
+
 # Expo / Node(フェーズ1で create-expo-app の .gitignore とマージする)
 node_modules/
 .expo/

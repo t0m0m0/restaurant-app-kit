@@ -10,7 +10,10 @@ CLAUDE.md
 scripts/check.sh
 scripts/guard-tests.sh
 scripts/install-plugins.sh
+scripts/merge-gate.mjs
 .claude/settings.json
+.claude/hooks/
+tests/setup/no-real-fetch.ts
 .claude/skills/hotpepper-api/SKILL.md
 .claude/agents/spec-reviewer.md
 ```
@@ -133,7 +136,11 @@ spec-reviewer サブエージェントで、フェーズ1の差分を SPEC.md �
 - 　基本的にhttps://code.claude.com/docs/ja/best-practicesに従う
 - `scripts/check.sh` は Stop フックで毎ターン走る。Red の段階(`.claude/tdd-red` があるとき)はテストが失敗していることを、Green の段階はテストがすべて通ることを確かめる。条件を満たしていないと、Claude はターンを終えずに直しにいく
 - スキルの使いどころ: ホットペッパーAPIまわりは `hotpepper-api`、Expo のコードと画面は `expo-overview` を入口に SPEC.md の「UIとデザイン」に挙げたスキル、画面のレビューは `design:accessibility-review`。`spec-reviewer` サブエージェントには `hotpepper-api` を先に読み込ませてある
-- `scripts/guard-tests.sh` は PreToolUse フック。Green の段階で Edit や Write によるテストファイルの編集を止める。Bash 経由の書き換えまでは防げないので、spec-reviewer が Red のコミットからテストが変わっていないかを確認する
+- `scripts/guard-tests.sh` と `.claude/hooks/tdd-guard-bash.mjs` は PreToolUse フック。Green の段階で、テストファイル、フィクスチャ、スナップショット、Jest の設定の書き換えを止める。前者は Edit や Write、後者は Bash(sed -i、リダイレクト、cp や mv、git checkout、jest -u など)を見る。Bash は字句を読むだけなので、凝った書き方までは防げない。spec-reviewer も Red のコミットからテストが変わっていないかを確認する
+- `.claude/hooks/skill-guard.mjs` は、`hotpepper-api`、`expo-overview`、SPEC.md の「UIとデザイン」のスキルを読まないままファイルを書くのを止める。読んだかどうかはトランスクリプトで見る
+- `.claude/hooks/git-guard.mjs` は、`main` と `develop` への直接の commit と push、`develop` 以外への作業の PR、`main` へのマージを止める。`develop` へのマージは `scripts/merge-gate.mjs` の条件(CI、Codex のレビュー、人のレビュー、競合、画面を変えたときの a11y の記録)を満たすときだけ通す。条件は `node scripts/merge-gate.mjs <PR番号>` で手でも確かめられる
+- `.claude/hooks/session-start.sh` は、クラウドのセッションで依存を入れ(`package.json` と `package-lock.json` が変わったときだけ)、プラグインがなければ `scripts/install-plugins.sh` を実行し、コンパクションのあとは変更したファイルと実行したテストコマンド(`.claude/hooks/log-test-commands.mjs` が記録する)を文脈に戻す
+- テストは `tests/setup/no-real-fetch.ts` により、モックしていない `fetch` を呼ぶと失敗する
 - `eas submit` と本番デプロイは settings.json で禁止してある。ストア提出は自分で行う
 - アフィリエイトはリクルートの書面承諾が取れてから、フェーズ4で有効にする
 - `HOTPEPPER_API_KEY` は当面 `.env` に置く。EAS とは何か、EAS の環境変数への移し方、EAS Hosting の制約は `docs/notes/eas-and-env.md` にまとめてある

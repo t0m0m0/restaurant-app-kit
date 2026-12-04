@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+// PreToolUse フック。CLAUDE.md の「ブランチとプルリクエスト」を、Bash と GitHub の MCP ツールの呼び出しで強制する。
+// - main と develop には直接 commit も push もしない。作業ブランチを develop から切り、PR で入れる
+// - PR は develop に出す。main への PR は develop からのリリースの PR だけ
+// - main へのマージは人が行う。Claude は main にマージしない
+// - develop へのマージは squash で、scripts/merge-gate.mjs の条件(CI、Codex、人のレビュー、競合、a11y の記録)を満たすときだけ
+// - ブランチの保護やルールセットは人が設定する。Claude は変えない
+// 止めるときは理由を stderr に書いて exit 2。
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
+import { checkMergeable, defaultRepo } from '../../scripts/merge-gate.mjs';
+
+const PROTECTED = new Set(['main', 'develop']);
+const RELEASE_HEAD = 'develop';
+const WORK_BASE = 'develop';
+
+function deny(reason) {
+  process.stderr.write(`git-guard: ${reason}\n`);
+  process.exit(2);
+}
+
+function currentBranch(cwd) {
+  try {
+    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+const branchName = (ref) => String(ref ?? '').replace(/^refs\/heads\//, '').replace(/^[^:]+:(?=[^:]+$)/, '');
+
+function checkPrTarget(base, head) {
+  base = branchName(base);
+  head = branchName(head);
+  if (!base) deny(`PR のマージ先(base)を明示してください。作業の PR は ${WORK_BASE} に出します`);
+  if (base === 'main') {
+    if (head !== RELEASE_HEAD) deny(`main への PR は ${RELEASE_HEAD} からのリリースの PR だけです(head が ${head || '不明'})。作業の PR は ${WORK_BASE} に出してください`);
+    return;
+  }
+  if (base !== WORK_BASE) deny(`作業の PR は ${WORK_BASE} に出してください(base が ${base})`);
+  if (PROTECTED.has(head)) deny(`${head} を head にした PR は作れません。${WORK_BASE} から作業ブランチを切ってください`);
+}
+
+function gate(repo, number, mergeMethod) {
+  if (mergeMethod !== 'squash') deny('マージは squash で行います(merge_method=squash を付けてください)');
+  const reasons = checkMergeable(repo, number);
+  if (reasons.length) {
+    deny(`PR #${number} はまだマージできません。\n${reasons.map((r) => `- ${r}`).join('\n')}\n直すか、直せない理由を伝えてください`);
+  }
+}
+
+// ---- gh api ----
+const GH_API_VALUE_FLAGS = new Set(['-X', '--method', '-f', '--raw-field', '-F', '--field', '-H', '--header', '--input', '-q', '--jq', '-t', '--template', '--hostname', '-p', '--preview', '--cache']);
+
+function parseGhApi(args, cwd) {
+  let method = null;
+  let endpoint = null;
+  const fields = {};
+  let input = null;
+  for (let i = 0; i < args.length; i++) {
+    let a = args[i];
+    let v;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    if (eq !== -1) {
+      v = a.slice(eq + 1);
+      a = a.slice(0, eq);
+    } else if (GH_API_VALUE_FLAGS.has(a)) {
+      v = args[++i];
+    } else if (/^-[XfFHqtp].+/.test(a)) {
+      v = a.slice(2);
+      a = a.slice(0, 2);
+    }
+    if (a === '-X' || a === '--method') method = String(v).toUpperCase();
+    else if (['-f', '--raw-field', '-F', '--field'].includes(a)) {
+      const k = String(v).indexOf('=');
+      if (k !== -1) fields[String(v).slice(0, k).replace(/\[\]$/, '')] = String(v).slice(k + 1);
+    } else if (a === '--input') input = v;
+    else if (v === undefined && !a.startsWith('-') && endpoint == null) endpoint = a;
+  }
+  if (input && input !== '-') {
+    try {
+      Object.assign(fields, JSON.parse(readFileSync(path.resolve(cwd, input), 'utf8')));
+    } catch {
+      // 読めなければ fields から判断する
+    }
+  }
+  if (!method) method = Object.keys(fields).length || input ? 'POST' : 'GET';
+  return { method, endpoint, fields, input };
+}
+
+function resolveRepo(owner, repo, cwd) {
+  if (owner === '{owner}' || repo === '{repo}' || owner === ':owner' || repo === ':repo') return defaultRepo(cwd);
+  return `${owner}/${repo}`;
+}
+
+function checkGhApi(args, cwd) {
+  const { method, endpoint, fields, input } = parseGhApi(args, cwd);
+  if (!endpoint) return;
+  const ep = endpoint.replace(/^https:\/\/api\.github\.com\//, '').replace(/^\//, '').replace(/\?.*$/, '');
+  const m = ep.match(/^repos\/([^/]+)\/([^/]+)(?:\/(.*))?$/);
+  if (!m) return;
+  const repo = resolveRepo(m[1], m[2], cwd);
+  const rest = m[3] ?? '';
+  const write = method !== 'GET' && method !== 'HEAD';
+  if (!write) return;
+
+  let r;
+  if ((r = rest.match(/^pulls\/(\d+)\/merge$/))) {
+    return gate(repo, r[1], fields.merge_method);
+  }
+  if ((r = rest.match(/^pulls\/(\d+)\/(?:ccr\/)?auto_merge$/))) {
+    if (method === 'DELETE') return;
+    return gate(repo, r[1], fields.merge_method);
+  }
+  if (rest === 'pulls' && method === 'POST') {
+    if (input === '-') deny('PR を作るときは base と head を -f で渡してください(標準入力の JSON は確かめられません)');
+    return checkPrTarget(fields.base, fields.head);
+  }
+  if ((r = rest.match(/^pulls\/(\d+)$/)) && 'base' in fields) {
+    let head = null;
+    try {
+      head = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/pulls/${r[1]}`], { encoding: 'utf8' })).head.ref;
+    } catch {
+      deny(`PR #${r[1]} の head を読めませんでした。マージ先を変えるのはやめてください`);
+    }
+    return checkPrTarget(fields.base, head);
+  }
+  if (rest === 'merges') {
+    if (PROTECTED.has(branchName(fields.base))) deny(`${fields.base} に直接マージしません。PR を使ってください`);
+    return;
+  }
+  if ((r = rest.match(/^git\/refs\/heads\/(.+)$/)) && PROTECTED.has(r[1])) {
+    deny(`${r[1]} の ref は書き換えません`);
+  }
+  if (rest === 'git/refs' && PROTECTED.has(branchName(fields.ref))) deny(`${fields.ref} は作り直しません`);
+  if (/^contents\//.test(rest) && (!fields.branch || PROTECTED.has(fields.branch))) {
+    deny(`main と develop には API で直接ファイルを書きません(branch=${fields.branch ?? '既定のブランチ'})。作業ブランチを使ってください`);
+  }
+  if (/^(branches\/[^/]+\/protection|rulesets)(\/|$)/.test(rest) || rest === 'rulesets') {
+    deny('ブランチの保護とルールセットは人が設定します。Claude は変えません');
+  }
+  if (rest === '' && method === 'PATCH' && ('default_branch' in fields || /^allow_/.test(Object.keys(fields).join(',')))) {
+    deny('リポジトリの既定のブランチやマージの設定は人が変えます');
+  }
+}
+
+// ---- gh pr ----
+function flagValue(args, names) {
+  for (let i = 0; i < args.length; i++) {
+    for (const n of names) {
+      if (args[i] === n) return args[i + 1];
+      if (args[i].startsWith(`${n}=`)) return args[i].slice(n.length + 1);
+    }
+  }
+  return undefined;
+}
+
+function checkGhPr(sub, args, cwd) {
+  if (sub === 'merge') {
+    const number = args.find((a) => /^\d+$/.test(a));
+    if (!number) deny('gh pr merge には PR の番号を付けてください');
+    const method = args.includes('--squash') || args.includes('-s') ? 'squash' : undefined;
+    return gate(defaultRepo(cwd), number, method);
+  }
+  if (sub === 'create') {
+    return checkPrTarget(flagValue(args, ['--base', '-B']), flagValue(args, ['--head', '-H']) ?? currentBranch(cwd));
+  }
+  if (sub === 'edit') {
+    const base = flagValue(args, ['--base', '-B']);
+    if (base && branchName(base) !== WORK_BASE) deny(`PR のマージ先は ${WORK_BASE} にしてください`);
+  }
+}
+
+// ---- git ----
+const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
+
+function checkGitPush(args, cwd) {
+  if (args.includes('--all') || args.includes('--mirror')) deny('--all や --mirror での push はしません。作業ブランチだけを push してください');
+  const positionals = [];
+  for (let i = 0; i < args.length; i++) {
+    if (PUSH_VALUE_FLAGS.has(args[i])) {
+      i++;
+      continue;
+    }
+    if (args[i].startsWith('-')) continue;
+    positionals.push(args[i]);
+  }
+  const refspecs = positionals.slice(1);
+  const current = currentBranch(cwd);
+  if (refspecs.length === 0) {
+    if (PROTECTED.has(current)) deny(`${current} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+    return;
+  }
+  for (let spec of refspecs) {
+    spec = spec.replace(/^\+/, '');
+    const dest = spec.includes(':') ? spec.slice(spec.indexOf(':') + 1) : spec === 'HEAD' ? current : spec;
+    const name = branchName(dest);
+    if (PROTECTED.has(name)) deny(`${name} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+  }
+}
+
+function check(command, cwd) {
+  let switchedEarlier = false;
+  for (const seg of parseCommand(command)) {
+    const g = gitArgs(seg.tokens);
+    if (g) {
+      const dir = g.dir ? path.resolve(cwd, g.dir) : cwd;
+      if (g.sub === 'push') checkGitPush(g.args, dir);
+      if (['checkout', 'switch'].includes(g.sub) && g.args.some((a) => ['-b', '-B', '-c', '-C', '--orphan'].includes(a))) switchedEarlier = true;
+      if (g.sub === 'commit' && !switchedEarlier) {
+        const b = currentBranch(dir);
+        if (PROTECTED.has(b)) deny(`${b} に直接コミットしません。git checkout -b <作業ブランチ> origin/${WORK_BASE} で切ってからコミットしてください`);
+      }
+      continue;
+    }
+    const t = stripPrefix(seg.tokens);
+    if (t[0] === 'gh' && t[1] === 'api') checkGhApi(t.slice(2), cwd);
+    if (t[0] === 'gh' && t[1] === 'pr') checkGhPr(t[2], t.slice(3), cwd);
+  }
+}
+
+function checkMcp(toolName, input, cwd) {
+  const name = toolName.split('__').pop();
+  const repo = input.owner && input.repo ? `${input.owner}/${input.repo}` : defaultRepo(cwd);
+  if (name === 'merge_pull_request') {
+    const number = input.pullNumber ?? input.pull_number ?? input.number;
+    return gate(repo, number, input.merge_method ?? input.mergeMethod);
+  }
+  if (name === 'enable_pr_auto_merge' || name === 'enable_auto_merge') {
+    return gate(repo, input.pullNumber ?? input.pull_number, input.merge_method ?? input.mergeMethod);
+  }
+  if (name === 'create_pull_request') return checkPrTarget(input.base, input.head);
+  if (name === 'update_pull_request' && input.base && branchName(input.base) !== WORK_BASE) {
+    deny(`PR のマージ先は ${WORK_BASE} にしてください`);
+  }
+  if (['push_files', 'create_or_update_file', 'delete_file'].includes(name) && (!input.branch || PROTECTED.has(input.branch))) {
+    deny('main と develop には直接書きません。作業ブランチを使ってください');
+  }
+}
+
+let raw = '';
+process.stdin.on('data', (d) => (raw += d)).on('end', () => {
+  let j;
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    process.exit(0);
+  }
+  const cwd = j.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const input = j.tool_input || {};
+  if (j.tool_name === 'Bash') check(input.command, cwd);
+  else if (String(j.tool_name).startsWith('mcp__')) checkMcp(j.tool_name, input, cwd);
+  process.exit(0);
+});
