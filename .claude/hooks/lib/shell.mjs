@@ -510,10 +510,16 @@ export function walkCommand(command, cwd) {
   const forget = (names) => {
     for (const n of names) vars.set(n, null);
   };
+  // && や || のあとの cd は、されないことがある。移った先が確かなのは、同じ && の連なりの中だけ
+  let condChain = null;
   for (const raw of parseCommand(command)) {
     const before = prevSep;
     if (raw.marker || prevSep !== '&&' || /^(if|then|else|elif|fi|do|done|while|until|for|case|esac|select|\{|\})$/.test(raw.tokens[0] ?? '')) chain++;
     prevSep = raw.marker ? null : raw.sep;
+    if (condChain != null && chain !== condChain) {
+      dir = null;
+      condChain = null;
+    }
     for (let k = 0; k < raw.tokens.length; k++) {
       const word = raw.tokens[k];
       if (['if', 'while', 'until', 'for', 'case', 'select'].includes(word)) {
@@ -592,11 +598,13 @@ export function walkCommand(command, cwd) {
       }
       // cd x || ... や cd x | ... は、後ろが元の場所で動くことがある
       if (seg.sep === '||' || seg.sep === '|') dir = null;
+      if (before === '&&' || before === '||') condChain = chain;
       for (const b of blocks) b.changed = true;
       continue;
     }
     if (t[0] === 'popd') {
       dir = dirStack.length ? dirStack.pop() : null;
+      if (before === '&&' || before === '||') condChain = chain;
       for (const b of blocks) b.changed = true;
       continue;
     }

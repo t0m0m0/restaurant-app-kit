@@ -419,8 +419,15 @@ function checkRefspec(raw, current) {
  */
 function makesCommit(sub, args) {
   const has = (...n) => args.some((a) => n.includes(a));
+  // 打ち消し合うオプションは、git と同じく後に書いたものが効く(--no-commit --commit はコミットする)
+  const last = (...n) => args.filter((a) => n.includes(a)).pop();
   if (has('--abort', '--quit', '--skip')) return false;
-  if (sub === 'merge') return !has('--ff-only', '--no-commit', '--squash');
+  if (sub === 'merge') {
+    const noCommit = last('--commit', '--no-commit') === '--no-commit';
+    const ffOnly = last('--ff-only', '--ff', '--no-ff') === '--ff-only';
+    const squash = last('--squash', '--no-squash') === '--squash';
+    return !(noCommit || ffOnly || squash);
+  }
   if (sub === 'cherry-pick' || sub === 'revert') return !has('--no-commit', '-n');
   return ['am', 'rebase', 'filter-branch'].includes(sub);
 }
