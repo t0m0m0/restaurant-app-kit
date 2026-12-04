@@ -1,7 +1,9 @@
+import { ZenKakuGothicNew_900Black } from '@expo-google-fonts/zen-kaku-gothic-new/900Black';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { SplashScreen, Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -10,7 +12,13 @@ import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
-import { WebColorStyle, navigationTheme, useColors } from '@/theme';
+import { WebColorStyle, fonts, headingFontName, navigationTheme, useColors } from '@/theme';
+
+// iOS と Android は、見出しの書体を読み込むまでスプラッシュを出しておく(Web はサーバーで HTML を作るので待たない)
+if (process.env.EXPO_OS !== 'web') SplashScreen.preventAutoHideAsync();
+
+// 見出しの書体は1ウェイトだけなので、太さは書体に任せる
+const headingStyle = { fontFamily: fonts.heading, fontWeight: 'normal' } as const;
 
 // 店舗データはメモリにだけ持ち、端末に保存しない。ガイドラインの「24時間以内に破棄」より短くしている
 function createQueryClient() {
@@ -32,6 +40,15 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   const [queryClient] = useState(createQueryClient);
   const colors = useColors();
+  const [fontsLoaded, fontError] = useFonts({ [headingFontName]: ZenKakuGothicNew_900Black });
+  const fontsSettled = fontsLoaded || fontError != null;
+
+  useEffect(() => {
+    if (fontsSettled && process.env.EXPO_OS !== 'web') SplashScreen.hideAsync();
+  }, [fontsSettled]);
+
+  // 読み込みに失敗したときは、OS の書体のまま出す
+  if (!fontsSettled && process.env.EXPO_OS !== 'web') return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -44,6 +61,8 @@ export default function RootLayout() {
                 <Stack
                   screenOptions={{
                     headerBackButtonDisplayMode: 'minimal',
+                    headerTitleStyle: headingStyle,
+                    headerLargeTitleStyle: headingStyle,
                     contentStyle: { backgroundColor: colors.background },
                     // Web ではヘッダーのタイトルをページの title にも使う
                     headerTitle:

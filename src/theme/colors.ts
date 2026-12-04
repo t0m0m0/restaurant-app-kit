@@ -8,6 +8,9 @@
 //
 // 文字の色のうち、iOS の標準色が WCAG AA(4.5:1)に届かないもの(secondaryLabel、systemBlue の上の白文字、
 // systemRed など)は、AA を満たす値を DynamicColorIOS でライトとダークに分けて使う。
+//
+// アクセント(tint、onTint、link)は、標準の青や Android の壁紙から作る色ではなく、
+// アプリの色の朱を全プラットフォームで使う。ライトは深い朱、ダークは明るい朱にして、どちらも AA を満たす。
 import { Color } from 'expo-router';
 import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
 
@@ -23,9 +26,10 @@ export const palette = {
     background: '#f2f2f7',
     'grouped-row': '#ffffff',
     placeholder: '#e3e3e8',
-    tint: '#0062cc',
+    /** 朱。白地 6.0:1、背景 5.4:1、白文字を載せて 6.0:1 */
+    tint: '#b13a0a',
     'on-tint': '#ffffff',
-    link: '#0062cc',
+    link: '#b13a0a',
     error: '#c4141d',
     /** Web のスイッチのつまみ(toggle-switch.web.tsx)。iOS と同じくライトとダークの両方で白 */
     'switch-thumb': '#ffffff',
@@ -37,9 +41,10 @@ export const palette = {
     background: '#000000',
     'grouped-row': '#1c1c1e',
     placeholder: '#2c2c2e',
-    tint: '#409cff',
-    'on-tint': '#000000',
-    link: '#409cff',
+    /** 明るい朱。行の背景 8.2:1、背景 10.1:1、濃い文字を載せて 9.3:1 */
+    tint: '#ff9a6e',
+    'on-tint': '#1a0a03',
+    link: '#ff9a6e',
     error: '#ff6961',
     'switch-thumb': '#ffffff',
   },
@@ -58,8 +63,13 @@ function pick(ios: ColorValue, android: ColorValue, webVar: string): ColorValue 
   return Platform.select({ ios, android, default: `var(--${webVar})` });
 }
 
+/** アプリの色。iOS は DynamicColorIOS、Android は今のライト/ダークの値、Web は CSS 変数 */
+function brand(key: PaletteKey, scheme: 'light' | 'dark'): ColorValue {
+  return pick(iosOwn(key), palette[scheme][key], key);
+}
+
 /** 今のライト/ダークでの色の一式を作る。Android はここで dynamic color を読み直す */
-function buildColors() {
+function buildColors(scheme: 'light' | 'dark') {
   return {
     /** 本文 */
     label: pick(Color.ios.label, Color.android.dynamic.onSurface, 'label'),
@@ -90,11 +100,11 @@ function buildColors() {
       'placeholder',
     ),
     /** 操作できる要素の色(ボタン、選択中の印) */
-    tint: pick(iosOwn('tint'), Color.android.dynamic.primary, 'tint'),
+    tint: brand('tint', scheme),
     /** tint の上に載せる文字 */
-    onTint: pick(iosOwn('on-tint'), Color.android.dynamic.onPrimary, 'on-tint'),
+    onTint: brand('on-tint', scheme),
     /** リンクの文字 */
-    link: pick(iosOwn('link'), Color.android.dynamic.primary, 'link'),
+    link: brand('link', scheme),
     /** エラーの文字 */
     error: pick(iosOwn('error'), Color.android.dynamic.error, 'error'),
   } as const;
@@ -109,8 +119,8 @@ export function useColors(): Colors {
   const scheme = useColorScheme() ?? 'unspecified';
   let built = cache.get(scheme);
   if (!built) {
-    // Android の dynamic color は、ここで読んだときの scheme で決まる
-    built = buildColors();
+    // Android の dynamic color は、ここで読んだときの scheme で決まる。Android のアクセントもこの scheme で選ぶ
+    built = buildColors(scheme === 'dark' ? 'dark' : 'light');
     cache.set(scheme, built);
   }
   return built;

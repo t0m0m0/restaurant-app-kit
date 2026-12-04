@@ -11,5 +11,5 @@ export {
   twoColumnMinWidth,
   wideReadableWidth,
 } from './spacing';
-export { textColor, type, type TypeVariant } from './typography';
+export { fonts, headingFontName, textColor, type, type TypeVariant } from './typography';
 export { WebColorStyle } from './web-color-style';
