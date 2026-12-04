@@ -11,6 +11,7 @@ import type { ChainRule } from '@/lib/exclusion';
 import { spacing, useColors } from '@/theme';
 
 import { useChainVerdicts } from './chain-context';
+import { BRAND_NAMES } from './dictionary';
 
 export function ChainRuleSections({
   rule,
@@ -68,6 +69,12 @@ export function ChainRuleSections({
             }
           />
         ) : null}
+        <NavigationRow
+          label="ブランド辞書"
+          value={`${BRAND_NAMES.length}ブランド`}
+          accessibilityHint="チェーン店とするブランドの一覧を開きます"
+          onPress={() => router.push('/rules/brand-dictionary')}
+        />
       </Section>
 
       {rule ? (
