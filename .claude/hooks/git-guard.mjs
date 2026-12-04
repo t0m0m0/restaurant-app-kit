@@ -387,7 +387,13 @@ function checkGitPush(args, current, dir, globalConfig = []) {
     if (PROTECTED.has(current)) deny(`${current} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
     // refspec を書かない push は、設定(remote.<名前>.push、push.default、上流のブランチ)で行き先が決まる
     if (dir != null && typeof current === 'string') {
-      const remote = positionals[0] ?? gitConfig(dir, ['--get', `branch.${current}.remote`])[0] ?? 'origin';
+      // push 先のリモートは git と同じ順で決める: 引数 > branch.<名前>.pushRemote > remote.pushDefault > branch.<名前>.remote > origin
+      const remote =
+        positionals[0] ??
+        gitConfig(dir, ['--get', `branch.${current}.pushRemote`])[0] ??
+        gitConfig(dir, ['--get', 'remote.pushDefault'])[0] ??
+        gitConfig(dir, ['--get', `branch.${current}.remote`])[0] ??
+        'origin';
       for (const spec of gitConfig(dir, ['--get-all', `remote.${remote}.push`])) checkRefspec(spec, current);
       const mode = gitConfig(dir, ['--get', 'push.default'])[0];
       if (mode === 'matching') deny('push.default が matching なので、main や develop も push されます。refspec を書いて push してください');
