@@ -181,6 +181,8 @@ function gitRewritesProtected(sub, args, cwd) {
     // 上流の変更が作業ツリーに入る。分かれた点から上流までの差にテストファイルがあれば止める
     return incomingProtected(cwd, [pos[0] ?? '@{upstream}']);
   }
+  // pull は取り込む前に fetch するので、取り込む変更をここでは確かめられない。fetch と merge に分けてもらう
+  if (sub === 'pull') return true;
   if (sub === 'merge') {
     if (has('--continue', '--abort', '--quit')) return false;
     // --ff-only や --no-commit でも作業ツリーは書き換わる。取り込む先ごとに、分かれた点からの差を見る
@@ -196,8 +198,10 @@ function gitRewritesProtected(sub, args, cwd) {
   }
   if (sub === 'stash') {
     const action = pos[0] ?? 'push';
-    if (['list', 'show', 'create', 'store', 'branch'].includes(action)) return false;
+    if (['list', 'show', 'create', 'store'].includes(action)) return false;
     if (['pop', 'apply'].includes(action)) return listsProtected(cwd, ['stash', 'show', '--name-only', '--include-untracked', pos[1] ?? 'stash@{0}']);
+    // stash branch <名前> [<stash>] も、しまった変更を作業ツリーに戻す
+    if (action === 'branch') return listsProtected(cwd, ['stash', 'show', '--name-only', '--include-untracked', pos[2] ?? 'stash@{0}']);
     if (['drop', 'clear'].includes(action)) return false;
     // push、save: テストファイルの変更をしまうと、作業ツリーから消える
     const untracked = has('-u', '--include-untracked', '-a', '--all') && listsProtected(cwd, ['ls-files', '--others', '--exclude-standard', '--full-name']);
@@ -449,6 +453,7 @@ function checkSegment(seg, cwd) {
         if (listsProtected(cwd, diff)) deny(`git ${g.sub} でテストファイルを差し替える(ディレクトリやグロブの中のテスト)`);
       }
     }
+    if (g.sub === 'pull') deny('git pull は取り込む変更を前もって確かめられない。git fetch のあと git merge で取り込む(merge は取り込むテストの変更を確かめる)');
     if (gitRewritesProtected(g.sub, args, cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
     if (g.sub === 'apply' || g.sub === 'am') {
       const files = positionals(args).filter((a) => a !== '-');

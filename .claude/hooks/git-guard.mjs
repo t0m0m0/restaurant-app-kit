@@ -13,6 +13,8 @@ import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './li
 import { checkMergeableAt, defaultRepo } from '../../scripts/merge-gate.mjs';
 
 const PROTECTED = new Set(['main', 'develop']);
+// /usr/bin/gh のようにパスで呼んでも gh として見る
+const isGh = (cmd) => path.basename(String(cmd ?? '')) === 'gh';
 const RELEASE_HEAD = 'develop';
 const WORK_BASE = 'develop';
 
@@ -473,7 +475,13 @@ function newBranchValue(args) {
 export function switchTarget(sub, args, dir) {
   const created = newBranchValue(args);
   if (created !== undefined) return created;
-  if (args.includes('--')) return undefined; // git checkout [<ref>] -- <path> はファイルの取り出し
+  // git checkout [<ref>] -- <path> はファイルの取り出し。git switch の -- はオプションの終わりで、次はブランチ
+  if (sub === 'checkout' && args.includes('--')) return undefined;
+  if (sub === 'switch' && args.includes('--')) {
+    const next = args[args.indexOf('--') + 1];
+    if (next == null) return undefined;
+    return UNEXPANDED.test(next) ? UNKNOWN : next;
+  }
   if (args.includes('--detach') || (sub === 'switch' && args.includes('-d'))) return 'HEAD';
   const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
   if (pos.length === 0) return undefined;
@@ -539,7 +547,7 @@ function check(command, startCwd) {
     if (hasXargs(seg.tokens)) {
       const t0 = stripPrefix(seg.tokens);
       if (g && ['push', 'commit', 'checkout', 'switch', 'merge', 'rebase', 'reset', 'branch', 'update-ref'].includes(g.sub)) deny(`xargs で git ${g.sub} に渡す引数を確かめられません。引数を直接書いてください`);
-      const ghx = t0[0] === 'gh' ? parseGh(t0.slice(1), null) : null;
+      const ghx = isGh(t0[0]) ? parseGh(t0.slice(1), null) : null;
       const ghWrite = ghx && (ghx.group === 'api' || (ghx.group === 'pr' && ['merge', 'create', 'edit'].includes(ghx.sub)) || (ghx.group === 'repo' && ghx.sub === 'edit'));
       if (ghWrite) deny('xargs で gh に渡す引数を確かめられません。引数を直接書いてください');
     }
@@ -575,7 +583,7 @@ function check(command, startCwd) {
     }
     const envRepo = seg.tokens.find((x) => /^GH_REPO=/.test(x))?.slice('GH_REPO='.length);
     const t = stripPrefix(seg.tokens);
-    if (t[0] !== 'gh') continue;
+    if (!isGh(t[0])) continue;
     const gh = parseGh(t.slice(1), envRepo);
     if (!gh) continue;
     if (cwd == null && !gh.repo && ['api', 'pr'].includes(gh.group)) deny(UNKNOWN_DIR_MESSAGE);
