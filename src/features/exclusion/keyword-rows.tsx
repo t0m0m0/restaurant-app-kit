@@ -20,14 +20,15 @@ export function KeywordRuleRow({ rule }: { rule: KeywordRule }) {
   const { setEnabled, removeRule } = useExclusionRules();
   const title = ruleTitle(rule);
 
+  // title は「「a」を含む」の形でかぎかっこを含むので、確認と読み上げではキーワードの値を使う
   function confirmRemove() {
     confirmDestructive({
-      title: `「${title}」を削除しますか?`,
+      title: `キーワード「${rule.value}」を削除しますか?`,
       message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
       confirmLabel: '削除',
       onConfirm: () => {
         removeRule(rule.id);
-        AccessibilityInfo.announceForAccessibility(`「${title}」を削除しました`);
+        AccessibilityInfo.announceForAccessibility(`キーワード「${rule.value}」を削除しました`);
       },
     });
   }
