@@ -95,10 +95,33 @@ function resolveRepo(owner, repo, cwd) {
   return `${owner}/${repo}`;
 }
 
+// GraphQL の mutation のうち、マージ、ブランチの書き換え、PR の作成や付け替え、保護やリポジトリの設定を変えるもの。
+// REST のように中身を確かめて通すのは難しいので、まとめて止める。REST(gh api repos/...)を使えばガードを通る
+const GUARDED_MUTATIONS = /\b(mergePullRequest|enablePullRequestAutoMerge|mergeBranch|updateRefs?|deleteRef|createRef|createCommitOnBranch|createPullRequest|updatePullRequest|updatePullRequestBranch|(create|update|delete)BranchProtectionRule|(create|update|delete)RepositoryRuleset|updateRepository)\b/;
+
+function checkGraphql(fields, input, cwd) {
+  let query = fields.query;
+  if (typeof query === 'string' && query.startsWith('@')) {
+    try {
+      query = readFileSync(path.resolve(cwd, query.slice(1)), 'utf8');
+    } catch {
+      query = undefined;
+    }
+  }
+  if (typeof query !== 'string') {
+    if (input || 'query' in fields) deny('GraphQL のクエリの中身を確かめられません。-f query=... で渡してください');
+    return;
+  }
+  if (/\bmutation\b/.test(query) && GUARDED_MUTATIONS.test(query)) {
+    deny('GraphQL でのマージ、ブランチの書き換え、PR の作成や付け替え、保護や設定の変更はしません。REST(gh api repos/...)を使ってください。マージの条件の判定はそちらで行います');
+  }
+}
+
 function checkGhApi(args, cwd) {
   const { method, endpoint, fields, input } = parseGhApi(args, cwd);
   if (!endpoint) return;
   const ep = endpoint.replace(/^https:\/\/api\.github\.com\//, '').replace(/^\//, '').replace(/\?.*$/, '');
+  if (ep === 'graphql') return checkGraphql(fields, input, cwd);
   const m = ep.match(/^repos\/([^/]+)\/([^/]+)(?:\/(.*))?$/);
   if (!m) return;
   const repo = resolveRepo(m[1], m[2], cwd);

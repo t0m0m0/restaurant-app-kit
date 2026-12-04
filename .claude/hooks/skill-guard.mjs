@@ -2,7 +2,7 @@
 // PreToolUse フック(Edit、Write、MultiEdit、NotebookEdit)。CLAUDE.md の「書く前にスキルを読む」を強制する。
 // - ホットペッパーAPIまわり(src/lib/hotpepper/、app/api/、tests/api/、名前に hotpepper を含むファイル)は hotpepper-api
 // - Expo のコード(app/、src/components/、src/features/、src/theme/、src の .tsx)は expo-overview
-// - 画面(app/ と src/components/ の .tsx、src/theme/)は、SPEC.md の「UIとデザイン」のスキルを1つ以上
+// - 画面(app/、src/components/、src/features/ の .tsx と src/theme/)は、SPEC.md の「UIとデザイン」のスキルを1つ以上
 // 読んだかどうかはトランスクリプトで見る。コンパクションのあとは読み直しを求める(中身が文脈から落ちるため)。
 // トランスクリプトが読めないときは止めない。
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ export function requiredSkills(rel) {
   }
   const expo = /^app\//.test(rel) || /^src\/(components|features|theme)\//.test(rel) || /^src\/.*\.tsx$/.test(rel);
   if (expo) req.push({ any: ['expo-overview'], label: 'expo-overview' });
-  const screen = (/^app\/.*\.tsx$/.test(rel) && !rel.startsWith('app/api/')) || /^src\/components\/.*\.tsx$/.test(rel) || /^src\/theme\//.test(rel);
+  const screen = (/^app\/.*\.tsx$/.test(rel) && !rel.startsWith('app/api/')) || /^src\/(components|features)\/.*\.tsx$/.test(rel) || /^src\/theme\//.test(rel);
   if (screen) req.push({ any: UI_SKILLS, label: `SPEC.md の「UIとデザイン」のスキル(${UI_SKILLS.join('、')})のどれか` });
   return req;
 }
