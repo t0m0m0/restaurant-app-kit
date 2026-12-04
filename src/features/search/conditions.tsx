@@ -2,6 +2,7 @@
 import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_RANGE_METERS, type Area, type RangeMeters } from '@/lib/api-types';
+import { EMPTY_FILTERS, type SearchFilters } from '@/lib/search-conditions';
 
 export type PlaceMode = 'current' | 'area';
 
@@ -14,6 +15,8 @@ export type SearchConditions = {
   smallArea?: Area;
   /** 予算の上限(円)。null は指定なし */
   budgetLimit: number | null;
+  /** 絞り込み条件(ジャンル、こだわり、人数、カード、特集、キーワード) */
+  filters: SearchFilters;
 };
 
 type Actions = {
@@ -25,6 +28,9 @@ type Actions = {
   setMiddleArea: (area: Area) => void;
   setSmallArea: (area: Area | undefined) => void;
   setBudgetLimit: (limit: number | null) => void;
+  /** 指定した項目だけを変える */
+  updateFilters: (patch: Partial<SearchFilters>) => void;
+  clearFilters: () => void;
 };
 
 const Context = createContext<(SearchConditions & Actions) | null>(null);
@@ -33,6 +39,7 @@ const initial: SearchConditions = {
   mode: 'current',
   range: DEFAULT_RANGE_METERS,
   budgetLimit: null,
+  filters: EMPTY_FILTERS,
 };
 
 export function SearchConditionsProvider({ children }: { children: ReactNode }) {
@@ -55,6 +62,9 @@ export function SearchConditionsProvider({ children }: { children: ReactNode }) 
         ),
       setSmallArea: (smallArea: Area | undefined) => setState((s) => ({ ...s, smallArea })),
       setBudgetLimit: (budgetLimit: number | null) => setState((s) => ({ ...s, budgetLimit })),
+      updateFilters: (patch: Partial<SearchFilters>) =>
+        setState((s) => ({ ...s, filters: { ...s.filters, ...patch } })),
+      clearFilters: () => setState((s) => ({ ...s, filters: EMPTY_FILTERS })),
     }),
     [state],
   );

@@ -7,6 +7,7 @@ import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { createIsChain } from '@/lib/chain';
 import { summarizeExclusions, type ExclusionContext } from '@/lib/exclusion';
 import { filterShops } from '@/lib/filter-shops';
+import { filtersFromRoute } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 
 import { shopsOf, useShopSearch, type SearchPlace } from './queries';
@@ -20,6 +21,13 @@ export type SearchRouteParams = {
   small_area?: string;
   label?: string;
   budget?: string;
+  /** 絞り込み条件。形は src/lib/search-conditions.ts の filtersToRoute */
+  genre?: string;
+  credit_card?: string;
+  special?: string;
+  flags?: string;
+  party?: string;
+  q?: string;
   /**
    * 「この条件で探す」を押すたびに作る、検索のID。件数確認の「1回の検索で10ブランドまで」を数える単位。
    * 検索結果から開く除外の内訳にも同じIDを渡し、同じ検索として数える
@@ -58,6 +66,12 @@ export function searchParamsForRoute(params: SearchRouteParams): Record<string, 
     'small_area',
     'label',
     'budget',
+    'genre',
+    'credit_card',
+    'special',
+    'flags',
+    'party',
+    'q',
     'search_id',
   ] as const) {
     const value = params[key];
@@ -77,6 +91,10 @@ export function useFilteredSearch(params: SearchRouteParams) {
   // クエリキーは中身で比べられるので、毎回作り直してよい
   const place = placeOf(params);
   const budgetLimit = params.budget ? Number(params.budget) : null;
+  const filters = useMemo(
+    () => filtersFromRoute(params),
+    [params.genre, params.credit_card, params.special, params.flags, params.party, params.q],
+  );
   const ctx = useMemo<ExclusionContext>(() => ({ isChain: createIsChain(knowledge) }), [knowledge]);
 
   const countKept = useCallback(
@@ -84,7 +102,7 @@ export function useFilteredSearch(params: SearchRouteParams) {
     [budgetLimit, rules, ctx],
   );
   // ルールと判定結果を読み込む前に検索すると、外すはずの店で20件と数えてしまうので待つ
-  const query = useShopSearch(loaded ? place : undefined, budgetLimit, countKept);
+  const query = useShopSearch(loaded ? place : undefined, filters, budgetLimit, countKept);
 
   const shops = useMemo(() => shopsOf(query.data), [query.data]);
   const filtered = useMemo(
@@ -102,7 +120,7 @@ export function useFilteredSearch(params: SearchRouteParams) {
     [chainActive, shops, budgetLimit, rules],
   );
   // 同じ条件でも、探し直したら別の検索として数える(前の検索で確かめられなかったブランドをまた確かめる)
-  const searchKey = params.search_id ?? JSON.stringify([place ?? null, budgetLimit]);
+  const searchKey = params.search_id ?? JSON.stringify([place ?? null, filters, budgetLimit]);
   const checkingChains = useChainCounts(searchKey, chainCandidates, chainActive);
   const breakdown = useMemo(
     () => summarizeExclusions(filtered.excluded, rules),
@@ -113,6 +131,7 @@ export function useFilteredSearch(params: SearchRouteParams) {
   return {
     query,
     place,
+    filters,
     budgetLimit,
     rulesLoaded: loaded,
     /** チェーンかどうかを確かめている途中なら true */

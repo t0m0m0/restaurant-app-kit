@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { TextField } from '@/components/text-field';
 import { DropdownRow } from '@/components/dropdown-row';
 import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
@@ -22,6 +23,7 @@ import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
+import { countFilters, filtersToRoute, MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const rangeChoices = RANGE_METERS.map((meters) => ({
@@ -44,6 +46,10 @@ const LOCATION_ERRORS = {
   unavailable: '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
 } as const;
 
+function countLabel(count: number): string {
+  return count === 0 ? '指定なし' : `${count}件`;
+}
+
 export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
@@ -59,7 +65,9 @@ export default function SearchScreen() {
       : enabledRules === 0
         ? 'すべてオフ'
         : `${enabledRules}件がオン`;
-  const { mode, range, middleArea, smallArea, budgetLimit } = conditions;
+  const { mode, range, middleArea, smallArea, budgetLimit, filters } = conditions;
+  const filterCount = countFilters(filters);
+  const filterRoute = filtersToRoute(filters);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
@@ -77,6 +85,7 @@ export default function SearchScreen() {
           ...(smallArea ? { small_area: smallArea.code } : {}),
           label: smallArea?.name ?? middleArea.name,
           ...budgetParam,
+          ...filterRoute,
           search_id: newSearchId(),
         },
       });
@@ -100,6 +109,7 @@ export default function SearchScreen() {
         range: String(range),
         label: `現在地から${formatRange(range)}`,
         ...budgetParam,
+        ...filterRoute,
         search_id: newSearchId(),
       },
     });
@@ -174,6 +184,69 @@ export default function SearchScreen() {
             onSelect={conditions.setBudgetLimit}
           />
         </Section>
+
+        <Section
+          title="絞り込み"
+          footer={
+            filterCount === 0
+              ? '指定しなければ、条件なしで探します。'
+              : `${filterCount}件の条件で探します。`
+          }
+        >
+          <NavigationRow
+            label="ジャンル"
+            value={countLabel(filters.genres.length)}
+            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+          />
+          <NavigationRow
+            label="こだわり"
+            value={countLabel(filters.flags.length)}
+            accessibilityHint="個室、飲み放題、禁煙席などを選びます"
+            onPress={() => router.push('/filters/flags')}
+          />
+          <NavigationRow
+            label="クレジットカード"
+            value={countLabel(filters.creditCards.length)}
+            onPress={() =>
+              router.push({ pathname: '/filters/[kind]', params: { kind: 'credit_card' } })
+            }
+          />
+          <NavigationRow
+            label="特集"
+            value={countLabel(filters.specials.length)}
+            accessibilityHint="ホットペッパーがまとめた特集で選びます"
+            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'special' } })}
+          />
+        </Section>
+
+        <View style={{ gap: spacing.md }}>
+          <TextField
+            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
+          />
+          <TextField
+            label="宴会の人数(この人数より多く入れる店)"
+            value={filters.partyCapacity === null ? '' : String(filters.partyCapacity)}
+            keyboardType="number-pad"
+            maxLength={4}
+            returnKeyType="done"
+            placeholder="指定なし"
+            onChangeText={(text) => {
+              const n = Number(text.replace(/\D/g, ''));
+              conditions.updateFilters({ partyCapacity: n >= 1 ? n : null });
+            }}
+          />
+          {filterCount > 0 ? (
+            <Button
+              title="絞り込みをすべて解除"
+              variant="secondary"
+              onPress={conditions.clearFilters}
+            />
+          ) : null}
+        </View>
 
         <Section title="除外">
           <NavigationRow
