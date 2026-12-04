@@ -10,7 +10,7 @@
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
 | アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
 | プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
-| 問い合わせフォームのURL | Google フォーム。**URL を入れる前**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、サポートの画面とプライバシーポリシーに問い合わせ先の欄を出さない。フォームの作り方は下の「問い合わせフォーム」 | `src/components/contact.ts` |
+| 問い合わせフォームのURL | Google フォーム(`https://docs.google.com/forms/d/e/1FAIpQLSf69bBpPazP11WWw1Gvqhqly9QoVGn_6juMb38My1I338xlpw/viewform`)。`src/components/contact.ts` の `CONTACT_FORM_URL` が空だと、サポートの画面とプライバシーポリシーに問い合わせ先の欄を出さない。フォームの作り方は下の「問い合わせフォーム」 | `src/components/contact.ts` |
 | サポートのURL | `https://jimoto-meshi.expo.app/support`(画面は `app/support.tsx`)。フォームを替えてもこの URL は変えずに済む。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
 | 本番のサーバーのURL | `https://jimoto-meshi.expo.app`(EAS のプロジェクトは `@t0m0m0/restaurant-app-kit`)。2026-12-04 にプレビューへ初めてデプロイした | `app.json` の `expo-router` の `origin` |
