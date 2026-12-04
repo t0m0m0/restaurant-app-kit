@@ -73,6 +73,7 @@ export default function RootLayout() {
                   <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
                   <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
                   <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
+                  <Stack.Screen name="support" options={{ title: '問い合わせ' }} />
                 </Stack>
               </SearchConditionsProvider>
             </ChainVerdictsProvider>

@@ -10,10 +10,19 @@
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
 | アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
 | プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
-| 問い合わせフォームのURL | **未定**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、プライバシーポリシーに問い合わせ先の欄を出さない | フォームを作ったら URL を入れる |
-| サポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 問い合わせフォームのURLでもよい。両ストアで必須 |
+| 問い合わせフォームのURL | Google フォーム。**URL を入れる前**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、サポートの画面とプライバシーポリシーに問い合わせ先の欄を出さない。フォームの作り方は下の「問い合わせフォーム」 | `src/components/contact.ts` |
+| サポートのURL | `https://jimoto-meshi.expo.app/support`(画面は `app/support.tsx`)。フォームを替えてもこの URL は変えずに済む。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
 | 本番のサーバーのURL | `https://jimoto-meshi.expo.app`(EAS のプロジェクトは `@t0m0m0/restaurant-app-kit`)。2026-12-04 にプレビューへ初めてデプロイした | `app.json` の `expo-router` の `origin` |
+
+## 問い合わせフォーム
+
+Google フォームで受け付ける。プライバシーポリシー(`app/privacy.tsx` の「問い合わせ」)には「問い合わせの内容と、任意の返信用メールアドレスだけを受け取る」と書いたので、フォームはこれに合わせて作る。
+
+- 質問は「問い合わせの内容」(段落、必須)と「返信用のメールアドレス」(記述式、任意)の2つ。端末の種類などを足すときは、ポリシーも直す
+- 設定の「メールアドレスを収集する」はオフにする(オンにすると、全員からメールアドレスを集めることになる)
+- 「ログインが必要」の項目(回答を1回に制限する、など)はオフにする。サポートの画面に「ログインは要りません」と書いている
+- 送信の「リンクをコピー」で取った URL(`https://forms.gle/...` か `https://docs.google.com/forms/d/e/.../viewform`)を `CONTACT_FORM_URL` に入れる
 
 ## 1. EAS にログインしてプロジェクトをつなぐ
 
