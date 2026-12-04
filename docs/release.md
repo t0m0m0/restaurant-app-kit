@@ -8,7 +8,7 @@
 |---|---|---|
 | bundleIdentifier / package | `com.t0m0m0.excludegourmet` | `app.json` |
 | アイコン、スプラッシュ | 虫眼鏡にマイナス。青は `#0062CC` | `scripts/make-icons.py` で作り直せる |
-| アプリ名 | **未定**。`app.json` の `name` は `restaurant-app-kit` のまま、`store.config.json` の `title` は「アプリ名(未定)」 | `app.json`、`store.config.json`、下の Google Play の文面 |
+| アプリ名 | **ジモトメシ**(2026-12-04 に決めた。Web 版の URL `jimoto-meshi` に合わせた)。ストアのサブタイトルは「地元のいいお店が見つかる」 | `app.json` の `name`、`store.config.json` の `title` と `subtitle`、下の Google Play の文面、Web 版のタブのタイトル(`src/components/site-name.ts` の `SITE_NAME`) |
 | プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | 問い合わせフォームのURL | **未定**。`src/components/contact.ts` の `CONTACT_FORM_URL` が空のあいだは、プライバシーポリシーに問い合わせ先の欄を出さない | フォームを作ったら URL を入れる |
 | サポートのURL | **未定**。`store.config.json` は `example.com` の仮の値 | 問い合わせフォームのURLでもよい。両ストアで必須 |
@@ -136,8 +136,8 @@ iOS の内部配布は、テストに使う iPhone を先に登録する(`eas de
 
 ### Google Play のストアの掲載情報
 
-- **アプリ名(30文字):** アプリ名(未定)
-- **簡単な説明(80文字):** 行きたくないお店を、自分で決めた条件で外して探せる飲食店検索アプリ
+- **アプリ名(30文字):** ジモトメシ
+- **簡単な説明(80文字):** 地元のいいお店が見つかる飲食店検索アプリ。好みに合わないお店は、自分で決めた条件で検索結果から外せます
 - **詳しい説明:** `store.config.json` の `description` と同じ文面
 - **カテゴリ:** フード&ドリンク
 - **データセーフティ:** 上の App Store と同じ考え方。位置情報は「共有も収集もしない」の扱いにできるかを、Google の定義(一時的な処理)と照らして確かめる
