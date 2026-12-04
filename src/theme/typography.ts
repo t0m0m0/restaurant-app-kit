@@ -2,12 +2,26 @@
 // 端末の文字サイズ設定に追従させるため、allowFontScaling は切らない
 //
 // 色は useColors() で今のライト/ダークに合わせて取るので、ここには色の名前だけを置く
-import type { TextStyle } from 'react-native';
+//
+// 見出し(画面のタイトルと店名)だけ、Zen Kaku Gothic New の Black を使う。本文は OS の書体のまま。
+// 書体のファイルは1ウェイトだけなので fontWeight は付けない(付けると OS が太さを作ったり、OS の書体に戻ったりする)
+import { Platform, type TextStyle } from 'react-native';
 
 import type { Colors } from './colors';
 
+/** 見出しの書体の名前。app/_layout.tsx の useFonts で、この名前で読み込む */
+export const headingFontName = 'ZenKakuGothicNew_900Black';
+
+export const fonts = {
+  /** Web は読み込みが終わるまで OS の書体で出す */
+  heading: Platform.select({
+    web: `${headingFontName}, system-ui, sans-serif`,
+    default: headingFontName,
+  }),
+} as const;
+
 export const type = {
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  title: { fontSize: 22, lineHeight: 30, fontFamily: fonts.heading },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
