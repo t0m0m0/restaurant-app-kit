@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { DropdownRow } from '@/components/dropdown-row';
 import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
@@ -18,7 +19,20 @@ import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
+import { RANGE_METERS } from '@/lib/api-types';
+import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
 import { readableContent, spacing, useColors } from '@/theme';
+
+const rangeChoices = RANGE_METERS.map((meters) => ({
+  key: String(meters),
+  label: formatRange(meters),
+  value: meters,
+}));
+
+const budgetChoices = [
+  { key: 'none', label: formatBudgetLimit(null), value: null },
+  ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
+];
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -128,10 +142,12 @@ export default function SearchScreen() {
 
         {mode === 'current' ? (
           <Section title="範囲">
-            <NavigationRow
+            <DropdownRow
               label="現在地から"
-              value={formatRange(range)}
-              onPress={() => router.push('/range')}
+              accessibilityLabel="現在地からの距離"
+              choices={rangeChoices}
+              value={range}
+              onSelect={conditions.setRange}
             />
           </Section>
         ) : (
@@ -172,10 +188,12 @@ export default function SearchScreen() {
         )}
 
         <Section title="予算">
-          <NavigationRow
+          <DropdownRow
             label="上限"
-            value={formatBudgetLimit(budgetLimit)}
-            onPress={() => router.push('/budget')}
+            accessibilityLabel="予算の上限"
+            choices={budgetChoices}
+            value={budgetLimit}
+            onSelect={conditions.setBudgetLimit}
           />
         </Section>
 
