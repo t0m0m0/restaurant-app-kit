@@ -336,13 +336,26 @@ const UNKNOWN_DIR_MESSAGE = '同じコマンドの中の cd の行き先がわ�
 function check(command, startCwd) {
   // 同じコマンドの中の cd と git checkout / switch を追い、そのあとの commit、push、PR の操作は、
   // そのときのディレクトリと切り替えた先のブランチで判断する
+  // 切り替えは、そのあとの操作と && でつながっているときだけ効いたと確かに言える。
+  // つながっていない(; のあと、if の中、|| のあとなど)ときは、切り替える前のブランチのままかもしれない
   const effective = new Map();
+  const possibleAt = (key, dir, chain) => {
+    const e = effective.get(key);
+    if (!e) return new Set([currentBranch(dir)]);
+    if (e.chain === chain) return new Set([e.target]);
+    return new Set([...e.before, e.target]);
+  };
+  let chainNow = 0;
   const branchOf = (dir) => {
     if (dir == null) return UNKNOWN;
-    const key = repoTop(dir);
-    return effective.has(key) ? effective.get(key) : currentBranch(dir);
+    const possible = [...possibleAt(repoTop(dir), dir, chainNow)];
+    if (possible.length === 1) return possible[0];
+    // どれになるかわからないとき、main か develop の目があれば UNKNOWN(止める)。どれも作業ブランチなら最後の行き先
+    if (possible.some((b) => b === UNKNOWN || PROTECTED.has(b))) return UNKNOWN;
+    return effective.get(repoTop(dir)).target;
   };
-  for (const { seg, cwd } of walkCommand(command, startCwd)) {
+  for (const { seg, cwd, chain } of walkCommand(command, startCwd)) {
+    chainNow = chain;
     const g = gitArgs(seg.tokens);
     if (g) {
       if (cwd == null && !(g.dir && path.isAbsolute(g.dir))) {
@@ -353,7 +366,10 @@ function check(command, startCwd) {
       if (g.sub === 'push') checkGitPush(g.args, branchOf(dir));
       if (g.sub === 'checkout' || g.sub === 'switch') {
         const target = switchTarget(g.sub, g.args, dir);
-        if (target !== undefined) effective.set(repoTop(dir), target);
+        if (target !== undefined) {
+          const key = repoTop(dir);
+          effective.set(key, { target, chain, before: possibleAt(key, dir, chain) });
+        }
       }
       if (g.sub === 'commit') {
         const b = branchOf(dir);

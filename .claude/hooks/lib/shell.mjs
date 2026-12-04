@@ -398,7 +398,7 @@ function expandVars(word) {
 }
 
 /**
- * コマンドの各部分を、その時点の作業ディレクトリと一緒に返す。cd、pushd、popd とサブシェル ( ) を追う。
+ * コマンドの各部分を、その時点の作業ディレクトリと、&& の連なりの番号(chain)と一緒に返す。cd、pushd、popd とサブシェル ( ) を追う。
  * 行き先がわからない cd(cd -、展開できない変数、ない場所)と、効いたかどうかがわからない cd
  * (cd x || ...、if や while の中の cd)のあとは、作業ディレクトリを null にする
  */
@@ -409,7 +409,12 @@ export function walkCommand(command, cwd) {
   const dirStack = [];
   // if、while などの入れ子。中で cd したら、抜けたあとの作業ディレクトリはわからない
   const blocks = [];
+  // && でつながった連なりの番号。同じ番号の部分は、前が成功したときだけ実行される
+  let chain = 0;
+  let prevSep = null;
   for (const seg of parseCommand(command)) {
+    if (seg.marker || prevSep !== '&&' || /^(if|then|else|elif|fi|do|done|while|until|for|case|esac|select|\{|\})$/.test(seg.tokens[0] ?? '')) chain++;
+    prevSep = seg.marker ? null : seg.sep;
     for (const word of seg.tokens) {
       if (['if', 'while', 'until', 'for', 'case', 'select'].includes(word)) {
         blocks.push({ dir, changed: false });
@@ -457,7 +462,7 @@ export function walkCommand(command, cwd) {
       for (const b of blocks) b.changed = true;
       continue;
     }
-    result.push({ seg, cwd: dir });
+    result.push({ seg, cwd: dir, chain });
   }
   return result;
 }
