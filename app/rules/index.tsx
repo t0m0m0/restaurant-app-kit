@@ -1,13 +1,12 @@
 // 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
 // ルールごとの詳細の画面は作らず、オンオフと削除はこの一覧の各行でする。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { confirmDestructive } from '@/components/confirm-destructive';
-import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
+import { Section, ToggleRow } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ChainRuleSections } from '@/features/chain/chain-rule-form';
@@ -32,7 +31,6 @@ function EmptyRow({ text }: { text: string }) {
 
 export default function RulesScreen() {
   const bottomInset = useScrollBottomInset();
-  const router = useRouter();
   const colors = useColors();
   const { rules, setEnabled, addRule, removeRule, saveFailed } = useExclusionRules();
   const [keyword, setKeyword] = useState('');
@@ -157,19 +155,6 @@ export default function RulesScreen() {
       </Section>
 
       <ChainRuleSections rule={chainRule} onEnabledChange={setChainEnabled} />
-
-      <Section title="このアプリについて">
-        <NavigationRow
-          label="このアプリの収益について"
-          onPress={() => router.push('/about-revenue')}
-        />
-        <NavigationRow
-          label="プライバシーポリシー"
-          onPress={() => router.push('/privacy')}
-        />
-        <NavigationRow label="問い合わせ" onPress={() => router.push('/support')} />
-        <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
-      </Section>
     </ScrollView>
   );
 }

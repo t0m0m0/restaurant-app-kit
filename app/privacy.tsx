@@ -1,4 +1,4 @@
-// プライバシーポリシー。設定画面(除外ルール)から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
+// プライバシーポリシー。「このアプリについて」から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
 // 書いてあることは、アプリの実際の動きに合わせる(送るもの: src/features/search、src/lib/analytics.ts、
 // 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム)。
 // 動きを変えたら、ここも直す。
