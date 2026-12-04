@@ -109,6 +109,31 @@ function listsProtected(cwd, args) {
   return out.split('\n').filter(Boolean).some((f) => isProtectedAbs(path.resolve(top, f)));
 }
 
+// cherry-pick と revert の、値を取るオプション(-m 1 の 1 はコミットではない)
+const PICK_VALUE_FLAGS = new Set(['-m', '--mainline', '-X', '--strategy-option', '--strategy', '--cleanup', '-S', '--gpg-sign']);
+
+/**
+ * cherry-pick や revert で当てるコミットのどれかが、守るファイルを変えるか。
+ * 範囲(A..B)は1つずつのコミットに分けて見る(範囲の差し引きでは、途中で変えて戻したものが見えない)。読めなければ true
+ */
+function commitsTouchProtected(cwd, args) {
+  const refs = [];
+  for (let i = 0; i < args.length; i++) {
+    if (PICK_VALUE_FLAGS.has(args[i])) {
+      i++;
+      continue;
+    }
+    if (!args[i].startsWith('-')) refs.push(args[i]);
+  }
+  if (!refs.length) return true;
+  // --no-walk: 範囲でない指定は、そのコミットだけ(祖先をたどらない)
+  const list = gitOut(cwd, ['rev-list', '--no-walk', ...refs, '--']);
+  if (list == null) return true;
+  const commits = list.split('\n').filter(Boolean);
+  if (!commits.length) return false;
+  return commits.some((c) => listsProtected(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c]));
+}
+
 /**
  * 作業ツリーを書き換える git の操作(reset --hard、revert、rebase、stash、clean、checkout -f など)が、
  * 守るファイルを変えるか。変えるかどうか読めないものは止める
@@ -125,10 +150,10 @@ function gitRewritesProtected(sub, args, cwd) {
     // 作業ツリーと行き先の差にテストファイルがあれば、reset で書き換わる
     return listsProtected(cwd, ['diff', '--name-only', ref, '--']);
   }
-  if (sub === 'revert') {
+  if (sub === 'revert' || sub === 'cherry-pick') {
     if (has('--continue', '--abort', '--skip', '--quit')) return false;
-    if (!pos.length) return true;
-    return pos.some((c) => (c.includes('..') ? listsProtected(cwd, ['diff', '--name-only', ...c.split(/\.{2,3}/)]) : listsProtected(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c])));
+    // --no-commit でも作業ツリーは書き換わるので、同じように見る
+    return commitsTouchProtected(cwd, args);
   }
   if (sub === 'rebase') {
     if (has('--continue', '--abort', '--skip', '--quit', '--show-current-patch')) return false;
@@ -146,6 +171,13 @@ function gitRewritesProtected(sub, args, cwd) {
   }
   if (sub === 'clean') {
     if (!shortFlag('f') && !has('--force')) return false;
+    // -n(--dry-run)は一覧を出すだけで消さない。打ち消し(--no-dry-run)は後に書いたものが効く
+    let dryRun = false;
+    for (const a of args) {
+      if (a === '--dry-run' || (/^-[A-Za-z]+$/.test(a) && a.includes('n'))) dryRun = true;
+      else if (a === '--no-dry-run') dryRun = false;
+    }
+    if (dryRun) return false;
     // 同じ引数で、消さずに一覧だけ出す(-n)
     const dry = args
       .filter((a) => a !== '--force' && a !== '--dry-run')
@@ -317,7 +349,7 @@ function checkSegment(seg, cwd) {
   const g = gitArgs(seg.tokens);
   // xargs は標準入力から引数を足すので、書き込むコマンドに渡るパスを確かめられない
   const xargs = hasXargs(seg.tokens);
-  if (xargs && g && ['rm', 'mv', 'checkout', 'restore', 'apply', 'am', 'reset', 'clean', 'stash', 'revert', 'rebase'].includes(g.sub)) {
+  if (xargs && g && ['rm', 'mv', 'checkout', 'restore', 'apply', 'am', 'reset', 'clean', 'stash', 'revert', 'cherry-pick', 'rebase'].includes(g.sub)) {
     deny(`xargs で git ${g.sub} に渡すパスを確かめられない`);
   }
   if (g && (g.selector || EXPORTS_SELECTOR) && g.sub && !GIT_READ_ONLY.has(g.sub)) {

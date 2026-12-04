@@ -451,7 +451,9 @@ export function gitArgs(tokens) {
   while (i < t.length && t[i].startsWith('-')) {
     if (/^--(git-dir|work-tree)(=|$)/.test(t[i])) selector = true;
     if (t[i] === '-C') {
-      dir = t[i + 1];
+      // -C は重ねると順に移る(git -C outer -C child は outer/child)
+      const next = t[i + 1];
+      dir = dir == null || next == null || path.isAbsolute(next) ? next : path.join(dir, next);
       i += 2;
     } else if (t[i] === '-c' || t[i] === '--git-dir' || t[i] === '--work-tree' || t[i] === '--namespace') {
       i += 2;
