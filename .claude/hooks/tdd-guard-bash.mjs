@@ -356,7 +356,9 @@ function checkSegment(seg, cwd) {
       }
     }
     if (['rm', 'mv'].includes(g.sub) && paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
-    if (['checkout', 'restore'].includes(g.sub)) {
+    // restore --staged だけ(--worktree なし)はインデックスを戻すだけで、作業ツリーのテストは変わらない
+    const indexOnly = g.sub === 'restore' && args.some((a) => a === '--staged' || a === '-S') && !args.some((a) => a === '--worktree' || a === '-W');
+    if (['checkout', 'restore'].includes(g.sub) && !indexOnly) {
       if (paths.some(isProtected)) deny(`git ${g.sub} でテストファイルを差し替える`);
       // ディレクトリやグロブで取り出すとき、書き換わるファイルを git に出させて確かめる
       const target = restoreTarget(g.sub, args, pfPaths, cwd);
@@ -410,7 +412,8 @@ function checkSegment(seg, cwd) {
     if (dest && copyTouchesProtected(cmd, sources, dest, cwd, Boolean(target))) deny(cmd);
   }
   if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && writes(a.slice(3)))) deny('dd');
-  if (cmd === 'patch') {
+  // --dry-run はファイルを変えない
+  if (cmd === 'patch' && !args.includes('--dry-run')) {
     if (args.some(writes)) deny('patch');
     // パッチの中身(-i のファイル、2つめの引数、ヒアドキュメント)を確かめる
     const ii = args.findIndex((a) => a === '-i' || a === '--input');

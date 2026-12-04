@@ -283,7 +283,8 @@ function checkGhPr(sub, args, cwd, repoFlag, branch) {
       number = url[2];
     }
     if (!number) deny('gh pr merge には PR の番号を付けてください(ブランチ名では指定しない)');
-    const method = args.includes('--squash') || args.includes('-s') ? 'squash' : undefined;
+    // マージの方法も、値を除いたオプションから読む(--body --squash の --squash は本文)
+    const method = flags.includes('--squash') || flags.includes('-s') ? 'squash' : undefined;
     return gate(target, number, method);
   }
   if (sub === 'create') {
@@ -348,6 +349,19 @@ function checkRefspec(raw, current) {
   const dest = spec.includes(':') ? spec.slice(spec.indexOf(':') + 1) : spec === 'HEAD' || spec === '@' ? current : spec;
   const name = dest === 'HEAD' || dest === '@' ? current : branchName(dest);
   if (PROTECTED.has(name)) deny(`${name} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
+}
+
+/**
+ * コミットを作るか、ブランチの履歴を書き換える git の操作か。main や develop の上では止める。
+ * merge --ff-only(進めるだけ)、--no-commit、--squash、途中の操作の中止は通す。pull は、main や develop に
+ * 自分のコミットがない(commit を止めている)かぎり進めるだけなので通す
+ */
+function makesCommit(sub, args) {
+  const has = (...n) => args.some((a) => n.includes(a));
+  if (has('--abort', '--quit', '--skip')) return false;
+  if (sub === 'merge') return !has('--ff-only', '--no-commit', '--squash');
+  if (sub === 'cherry-pick' || sub === 'revert') return !has('--no-commit', '-n');
+  return ['am', 'rebase', 'filter-branch'].includes(sub);
 }
 
 /** git -c key=value の値の一覧 */
@@ -439,10 +453,10 @@ function check(command, startCwd) {
           effective.set(key, { target, chain, before: possibleAt(key, dir, chain) });
         }
       }
-      if (g.sub === 'commit') {
+      if (g.sub === 'commit' || makesCommit(g.sub, g.args)) {
         const b = branchOf(dir);
         if (b === UNKNOWN) deny('同じコマンドの中で切り替えた先のブランチがわかりません。切り替えとコミットを分けて実行してください');
-        if (PROTECTED.has(b)) deny(`${b} に直接コミットしません。git checkout -b <作業ブランチ> origin/${WORK_BASE} で切ってからコミットしてください`);
+        if (PROTECTED.has(b)) deny(`${b} に直接コミットしません(git ${g.sub})。git checkout -b <作業ブランチ> origin/${WORK_BASE} で切ってからコミットしてください`);
       }
       continue;
     }
