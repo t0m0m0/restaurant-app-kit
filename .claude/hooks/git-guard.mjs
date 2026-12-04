@@ -478,6 +478,10 @@ export function switchTarget(sub, args, dir) {
   const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
   if (pos.length === 0) return undefined;
   if (pos[0] === '-' || pos[0].startsWith('@{') || UNEXPANDED.test(pos[0])) return UNKNOWN;
+  // --track origin/main は、ローカルに main を作って切り替える。行き先はリモート名を除いた名前
+  if (args.some((a) => a === '-t' || a === '--track' || a.startsWith('--track='))) {
+    return pos[0].replace(/^refs\/remotes\//, '').replace(/^[^/]+\//, '');
+  }
   if (sub === 'checkout') {
     // git checkout <名前> は、名前がコミットを指せばブランチの切り替え、そうでなくパス(ファイルかディレクトリ)があれば取り出し
     let isRef = false;

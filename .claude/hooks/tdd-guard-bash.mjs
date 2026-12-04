@@ -3,7 +3,7 @@
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
@@ -24,10 +24,24 @@ const isProtected = (p) => {
   if (CWD == null) return !path.isAbsolute(String(p)) || isProtectedAbs(String(p));
   return isProtectedAbs(path.resolve(CWD, String(p)));
 };
+// シンボリックリンクをたどった実際の行き先。まだないファイルは、ある親までたどって残りをつなぐ
+const realTarget = (abs) => {
+  try {
+    return realpathSync(abs);
+  } catch {
+    const parent = path.dirname(abs);
+    return parent === abs ? abs : path.join(realTarget(parent), path.basename(abs));
+  }
+};
+const relProtected = (root, abs) => {
+  const rel = path.relative(root, abs).split(path.sep).join('/');
+  return !(rel.startsWith('..') || path.isAbsolute(rel)) && PROTECTED.test(rel);
+};
+// 書いた名前と、シンボリックリンクをたどった行き先(親のディレクトリのリンクも)の両方で見る
 const isProtectedAbs = (abs) => {
-  const rel = path.relative(PROJECT, abs).split(path.sep).join('/');
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  return PROTECTED.test(rel);
+  if (relProtected(PROJECT, abs)) return true;
+  const real = realTarget(abs);
+  return real !== abs && (relProtected(PROJECT, real) || relProtected(realTarget(PROJECT), real));
 };
 
 function deny(what) {
@@ -134,6 +148,11 @@ function commitsTouchProtected(cwd, args) {
   return commits.some((c) => listsProtected(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c]));
 }
 
+/** merge や rebase で取り込む先(refs)の変更に、守るファイルがあるか。HEAD...ref は分かれた点から ref までの差 */
+function incomingProtected(cwd, refs) {
+  return refs.some((r) => listsProtected(cwd, ['diff', '--name-only', `HEAD...${r}`, '--']));
+}
+
 /**
  * 作業ツリーを書き換える git の操作(reset --hard、revert、rebase、stash、clean、checkout -f など)が、
  * 守るファイルを変えるか。変えるかどうか読めないものは止める
@@ -158,7 +177,22 @@ function gitRewritesProtected(sub, args, cwd) {
   if (sub === 'rebase') {
     if (has('--continue', '--abort', '--skip', '--quit', '--show-current-patch')) return false;
     // コミットを落とす、書き換える形と、途中でコマンドを実行する形は、何が変わるか読めない
-    return has('--onto', '--root', '--interactive', '--exec', '--edit-todo') || shortFlag('i') || shortFlag('x') || args.some((a) => a.startsWith('--onto=') || a.startsWith('--exec='));
+    if (has('--onto', '--root', '--interactive', '--exec', '--edit-todo') || shortFlag('i') || shortFlag('x') || args.some((a) => a.startsWith('--onto=') || a.startsWith('--exec='))) return true;
+    // 上流の変更が作業ツリーに入る。分かれた点から上流までの差にテストファイルがあれば止める
+    return incomingProtected(cwd, [pos[0] ?? '@{upstream}']);
+  }
+  if (sub === 'merge') {
+    if (has('--continue', '--abort', '--quit')) return false;
+    // --ff-only や --no-commit でも作業ツリーは書き換わる。取り込む先ごとに、分かれた点からの差を見る
+    const refs = [];
+    for (let i = 0; i < args.length; i++) {
+      if (['-m', '-F', '--file', '-s', '--strategy', '-X', '--strategy-option', '--into-name', '-S', '--gpg-sign'].includes(args[i])) {
+        i++;
+        continue;
+      }
+      if (!args[i].startsWith('-')) refs.push(args[i]);
+    }
+    return incomingProtected(cwd, refs.length ? refs : ['@{upstream}']);
   }
   if (sub === 'stash') {
     const action = pos[0] ?? 'push';
@@ -178,12 +212,15 @@ function gitRewritesProtected(sub, args, cwd) {
       else if (a === '--no-dry-run') dryRun = false;
     }
     if (dryRun) return false;
-    // 同じ引数で、消さずに一覧だけ出す(-n)
+    // 同じ引数で、消さずに一覧だけ出す。フックの中で消さないよう、消す・打ち消す・対話のオプションを除き、
+    // -n をオプションの最後(-- の前)に置いて必ず効かせる
     const dry = args
-      .filter((a) => a !== '--force' && a !== '--dry-run')
+      .filter((a) => !['--force', '--dry-run', '--no-dry-run', '--interactive'].includes(a))
       .map((a) => (/^-[A-Za-z]+$/.test(a) ? a.replace(/[fni]/g, '') : a))
       .filter((a) => a !== '-');
-    const out = gitOut(cwd, ['clean', '-n', ...dry]);
+    const dd = dry.indexOf('--');
+    const preview = dd === -1 ? [...dry, '-n'] : [...dry.slice(0, dd), '-n', ...dry.slice(dd)];
+    const out = gitOut(cwd, ['clean', ...preview]);
     if (out == null) return true;
     return out.split('\n').some((l) => {
       const m = l.match(/^Would remove (.+)$/);
