@@ -2,27 +2,13 @@
 import type { Shop } from '../shop';
 
 import { normalizeText } from './normalize';
-import type {
-  ExcludedShop,
-  ExclusionContext,
-  ExclusionResult,
-  ExclusionRule,
-  KeywordField,
-} from './types';
+import type { ExcludedShop, ExclusionContext, ExclusionResult, ExclusionRule } from './types';
 
 type Matcher = (shop: Shop) => boolean;
 
-function fieldValue(shop: Shop, field: KeywordField): string | undefined {
-  switch (field) {
-    case 'name':
-      return shop.name;
-    case 'catch':
-      return shop.catch;
-    case 'genre.catch':
-      return shop.genre.catch;
-    case 'genre.name':
-      return shop.genre.name;
-  }
+/** keyword が見る店のフィールド。店名、お店キャッチ、ジャンルのキャッチ、ジャンル名 */
+function keywordTargets(shop: Shop): (string | undefined)[] {
+  return [shop.name, shop.catch, shop.genre.catch, shop.genre.name];
 }
 
 const never: Matcher = () => false;
@@ -30,24 +16,14 @@ const never: Matcher = () => false;
 /** ルールを、店に当たるかどうかを返す関数にする。文字列の正規化はここで1回だけ行う */
 function matcherOf(rule: ExclusionRule, ctx: ExclusionContext): Matcher {
   switch (rule.type) {
-    case 'name_contains': {
+    case 'keyword': {
       const value = normalizeText(rule.value);
       if (value === '') return never;
-      return (shop) => normalizeText(shop.name).includes(value);
+      return (shop) =>
+        keywordTargets(shop).some((text) => !!text && normalizeText(text).includes(value));
     }
     case 'shop_id':
       return (shop) => shop.id === rule.value;
-    case 'keyword_group': {
-      const words = rule.words.map(normalizeText).filter((w) => w !== '');
-      if (words.length === 0 || rule.fields.length === 0) return never;
-      return (shop) =>
-        rule.fields.some((field) => {
-          const value = fieldValue(shop, field);
-          if (!value) return false;
-          const normalized = normalizeText(value);
-          return words.some((w) => normalized.includes(w));
-        });
-    }
     case 'chain': {
       const { isChain } = ctx;
       if (!isChain) return never;
