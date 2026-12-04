@@ -177,6 +177,10 @@ function checkGhApi(args, cwd, stdin, branch) {
   const write = method !== 'GET' && method !== 'HEAD';
   if (!write) return;
   if (Object.values(fields).includes(UNREADABLE)) deny('-F の @ファイル の中身を読めないので、書き込みの内容を確かめられません。値を直接渡してください');
+  // 展開できない変数やコマンド置換が残る値は、gh に渡る値がわからない(branch="$target" など)
+  if (GUARDED_REST.test(rest) && [endpoint, ...Object.entries(fields).flat()].some((v) => typeof v === 'string' && /[$`]/.test(v))) {
+    deny('書き込みのエンドポイントや値に、展開できない変数やコマンド置換があります。値を直接書いてください');
+  }
   if (unreadable && GUARDED_REST.test(rest) && !(method === 'DELETE' && /auto_merge$/.test(rest))) {
     deny('--input の本文を読めない(パイプの標準入力、JSON でないなど)ので、書き込みの内容を確かめられません。-f で値を渡すか、ファイルかヒアドキュメントで JSON を渡してください');
   }
