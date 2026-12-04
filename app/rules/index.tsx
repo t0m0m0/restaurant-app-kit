@@ -84,7 +84,7 @@ export default function RulesScreen() {
 
       <Section
         title="店名で除外"
-        footer="入力した文字を店名に含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
+        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を検索結果に表示しないようにします。"
       >
         {nameRules.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {nameRules.map((rule) => (
@@ -162,7 +162,7 @@ export default function RulesScreen() {
 
       <Section
         title="チェーン店"
-        footer="ブランド辞書にある店と、全国で同じ名前の店が多い店を外します。チェーンではない店は、ルールの画面か除外の内訳で訂正できます。"
+        footer="ここにあるチェーン店は店舗の数によらずチェーン店として検索結果に表示しないようにします。「チェーンではない」と訂正したブランドは外しません。"
       >
         <ToggleRow
           label="チェーン店の除外"
