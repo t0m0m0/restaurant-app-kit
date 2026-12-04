@@ -51,11 +51,7 @@ export function ChainRuleSections({
       ) : null}
       <Section
         title="チェーン店"
-        footer={
-          rule
-            ? '店名から支店名(〇〇店、本店など)を除いた名前をブランド名とします。ブランド辞書にあればチェーン店です。辞書になければ、全国で同じブランド名の店がしきい値以上あるとチェーン店とします。店の数を確かめるのは、1回の検索で10ブランドまでです。'
-            : 'ブランド辞書にある店と、全国で同じ名前の店が多い店を外します。'
-        }
+        footer={rule ? undefined : 'ブランド辞書にある店と、全国で同じ名前の店が多い店を外します。'}
       >
         <ToggleRow
           label="チェーン店を除外する"
@@ -75,10 +71,7 @@ export function ChainRuleSections({
       </Section>
 
       {rule ? (
-        <Section
-          title="チェーンではないブランド"
-          footer="除外の内訳で「チェーンではない」を押したブランドです。スイッチを切ると、またチェーン店として判定します。"
-        >
+        <Section title="チェーンではないブランド">
           {corrected.length === 0 ? (
             <View
               style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}

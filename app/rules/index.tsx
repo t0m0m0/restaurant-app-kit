@@ -137,10 +137,7 @@ export default function RulesScreen() {
         <Button title="キーワードを追加" variant="secondary" onPress={addKeyword} />
       </View>
 
-      <Section
-        title="除外した店"
-        footer="検索結果で左にスワイプするか、店舗詳細の「この店を除外」で追加します。ごみ箱のボタンで一覧から削除します。"
-      >
+      <Section title="除外した店">
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {shops.map((rule) => (
           <ToggleRow
