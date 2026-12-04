@@ -22,7 +22,7 @@ import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
-import { readableContent, spacing, useColors } from '@/theme';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const rangeChoices = RANGE_METERS.map((meters) => ({
   key: String(meters),
@@ -48,6 +48,7 @@ export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
   const colors = useColors();
+  const bottomInset = useScrollBottomInset();
   const { rules, loaded: rulesLoaded } = useExclusionRules();
   const enabledRules = rules.filter((r) => r.enabled).length;
   // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
@@ -124,7 +125,14 @@ export default function SearchScreen() {
         automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ ...readableContent, padding: spacing.md, gap: spacing.lg }}
+        contentContainerStyle={{
+          ...readableContent,
+          // 中身が短いときも画面の高さいっぱいに広げ、「このアプリについて」を一番下に置く
+          flexGrow: 1,
+          padding: spacing.md,
+          paddingBottom: spacing.md + bottomInset,
+          gap: spacing.lg,
+        }}
       >
         <Section title="場所" radioGroup>
           <ChoiceRow
@@ -205,14 +213,17 @@ export default function SearchScreen() {
           ) : null}
         </View>
 
-        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。検索の操作の邪魔をしないよう末尾に置く */}
-        <Section>
-          <NavigationRow
-            label="このアプリについて"
-            accessibilityHint="収益、プライバシーポリシー、問い合わせ、ライセンスの案内を開きます"
-            onPress={() => router.push('/about')}
-          />
-        </Section>
+        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
+            検索の操作の邪魔をしないよう、余った高さを上に取って画面の一番下に置く */}
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
+          <Section>
+            <NavigationRow
+              label="このアプリについて"
+              accessibilityHint="収益、プライバシーポリシー、問い合わせ、ライセンスの案内を開きます"
+              onPress={() => router.push('/about')}
+            />
+          </Section>
+        </View>
       </ScrollView>
     </>
   );
