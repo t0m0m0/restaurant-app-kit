@@ -303,6 +303,16 @@ export function parseCommand(command) {
       if (inner != null) out.push(OPEN, ...parseCommand(inner), CLOSE);
     }
     if (t[0] === 'eval' && t.length > 1) out.push(...parseCommand(t.slice(1).join(' ')));
+    // find ... -exec cmd {} ; も、cmd を入れ子のコマンドとして読む
+    if (base(t[0] ?? '') === 'find') {
+      for (let k = 1; k < t.length; k++) {
+        if (!['-exec', '-execdir', '-ok', '-okdir'].includes(t[k])) continue;
+        const end = t.findIndex((x, m) => m > k && (x === ';' || x === '+'));
+        const inner = t.slice(k + 1, end === -1 ? t.length : end);
+        if (inner.length) out.push(OPEN, { tokens: inner, redirects: [], sep: null, viaFind: true }, CLOSE);
+        k = end === -1 ? t.length : end;
+      }
+    }
   }
   return out;
 }
@@ -331,6 +341,30 @@ export function shellCommandString(args) {
   return null;
 }
 
+// 後ろのコマンドを実行する前置きのコマンド。values は値を取るオプション(--x=y の形は1語なので要らない)、
+// positional はコマンドの前に来る位置引数の数
+const WRAPPERS = Object.fromEntries(
+  [
+    ['env', ['-u', '--unset', '-C', '--chdir']],
+    ['command', []],
+    ['builtin', []],
+    ['exec', ['-a']],
+    ['nohup', []],
+    ['time', ['-f', '--format', '-o', '--output']],
+    ['sudo', ['-u', '--user', '-g', '--group', '-h', '--host', '-p', '--prompt', '-C', '--close-from', '-D', '--chdir', '-r', '--role', '-t', '--type', '-U', '--other-user', '-T', '--command-timeout']],
+    ['doas', ['-u', '-C']],
+    ['nice', ['-n', '--adjustment']],
+    ['ionice', ['-c', '--class', '-n', '--classdata', '-p', '--pid']],
+    ['xargs', ['-I', '-n', '--max-args', '-P', '--max-procs', '-L', '--max-lines', '-s', '--max-chars', '-d', '--delimiter', '-E', '-a', '--arg-file', '--process-slot-var']],
+    ['timeout', ['-s', '--signal', '-k', '--kill-after'], 1],
+    ['stdbuf', ['-i', '--input', '-o', '--output', '-e', '--error']],
+    ['setsid', []],
+    ['unbuffer', []],
+    ['chronic', []],
+    ['flock', ['-w', '--timeout', '-E', '--conflict-exit-code'], 1],
+  ].map(([name, values, positional = 0]) => [name, { name, values, positional }]),
+);
+
 // コマンドの前に来る制御の語。外して後ろのコマンドを読む
 const LEADING_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done', 'esac']);
 // 後ろがコマンドではない形(for x in ...、case x in、select)
@@ -341,29 +375,50 @@ const NON_COMMAND = new Set(['for', 'case', 'select', 'in', ';;', ';&', ';;&']);
  * 本体のコマンドから始まる列にする。for x in ... のようにコマンドでない部分は空の列にする
  */
 export function stripPrefix(tokens) {
+  return stripPrefixInfo(tokens).tokens;
+}
+
+/** stripPrefix と同じ。外した前置きのコマンドの名前(wrappers)も返す */
+export function stripPrefixInfo(tokens) {
   let t = [...tokens];
+  const wrappers = [];
   for (;;) {
     if (t.length && LEADING_KEYWORDS.has(t[0])) {
       t = t.slice(1);
       continue;
     }
-    if (t.length && NON_COMMAND.has(t[0])) return [];
+    if (t.length && NON_COMMAND.has(t[0])) return { tokens: [], wrappers };
     if (t.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0])) {
       t = t.slice(1);
       continue;
     }
-    if (t.length && ['env', 'command', 'builtin', 'exec', 'nohup', 'time', 'sudo', 'nice'].includes(t[0])) {
+    const w = t.length ? WRAPPERS[base(t[0])] : undefined;
+    if (w) {
+      wrappers.push(w.name);
       t = t.slice(1);
-      while (t.length && t[0].startsWith('-')) t = t.slice(1);
+      // オプションを外す。値を取るオプション(xargs -I {}、sudo -u root、timeout -s KILL など)は値も外す
+      while (t.length && t[0].startsWith('-') && t[0] !== '-') {
+        const opt = t[0];
+        t = t.slice(1);
+        if (opt === '--') break;
+        // env -S 'cmd args' は、文字列を分けてコマンドにする
+        if (base(w.name) === 'env' && (opt === '-S' || opt === '--split-string')) {
+          t = [...String(t[0] ?? '').split(/\s+/).filter(Boolean), ...t.slice(1)];
+          break;
+        }
+        if (w.values.includes(opt)) t = t.slice(1);
+      }
+      // timeout 10 cmd のような、コマンドの前の位置引数
+      for (let k = 0; k < w.positional && t.length; k++) t = t.slice(1);
       continue;
     }
-    if (t.length && t[0] === 'xargs') {
-      t = t.slice(1);
-      while (t.length && t[0].startsWith('-')) t = t.slice(1);
-      continue;
-    }
-    return t;
+    return { tokens: t, wrappers };
   }
+}
+
+/** 前置きに xargs があるか。xargs は標準入力から引数を足すので、実際の引数がわからない */
+export function hasXargs(tokens) {
+  return stripPrefixInfo(tokens).wrappers.includes('xargs');
 }
 
 /** git の大域オプション(-C dir、-c k=v など)を外して [サブコマンド, ...引数] を返す。git でなければ null */

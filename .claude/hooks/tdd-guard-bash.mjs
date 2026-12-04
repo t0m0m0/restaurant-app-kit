@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, stripPrefix, walkCommand } from './lib/shell.mjs';
+import { gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
 const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)__snapshots__\/|\.snap$|(^|\/)tests\/setup\/|(^|\/)jest\.config\.js$)/;
 // インラインのスクリプトの中に現れる守る対象のパス
@@ -311,6 +311,11 @@ function checkSegment(seg, cwd) {
   for (const r of seg.redirects) if (matchesProtected(r, cwd)) deny(`リダイレクトで ${r} に書く`);
 
   const g = gitArgs(seg.tokens);
+  // xargs は標準入力から引数を足すので、書き込むコマンドに渡るパスを確かめられない
+  const xargs = hasXargs(seg.tokens);
+  if (xargs && g && ['rm', 'mv', 'checkout', 'restore', 'apply', 'am', 'reset', 'clean', 'stash', 'revert', 'rebase'].includes(g.sub)) {
+    deny(`xargs で git ${g.sub} に渡すパスを確かめられない`);
+  }
   if (g) {
     // git -C <dir> のパスは、その場所から読む
     // 作業ディレクトリがわからないときの相対の -C は、わからないまま(相対パスを守る側に倒す)
@@ -376,6 +381,8 @@ function checkSegment(seg, cwd) {
   if (!t.length) return;
   const cmd = path.basename(t[0]);
   const args = t.slice(1);
+  const inPlace = IN_PLACE_COMMANDS.has(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place'));
+  if (xargs && (WRITING_COMMANDS.has(cmd) || SHELLS.has(cmd) || inPlace)) deny(`xargs で ${cmd} に渡すパスを確かめられない`);
 
   const writes = (p) => matchesProtected(p, cwd);
   if (['sed', 'perl', 'ruby'].includes(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place')) && args.some(writes)) {

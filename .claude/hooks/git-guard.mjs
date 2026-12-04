@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gitArgs, stripPrefix, walkCommand } from './lib/shell.mjs';
+import { gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 import { checkMergeable, defaultRepo } from '../../scripts/merge-gate.mjs';
 
 const PROTECTED = new Set(['main', 'develop']);
@@ -372,6 +372,14 @@ function check(command, startCwd) {
   for (const { seg, cwd, chain } of walkCommand(command, startCwd)) {
     chainNow = chain;
     const g = gitArgs(seg.tokens);
+    // xargs は標準入力から引数を足すので、push 先やブランチを確かめられない
+    if (hasXargs(seg.tokens)) {
+      const t0 = stripPrefix(seg.tokens);
+      if (g && ['push', 'commit', 'checkout', 'switch', 'merge', 'rebase', 'reset', 'branch', 'update-ref'].includes(g.sub)) deny(`xargs で git ${g.sub} に渡す引数を確かめられません。引数を直接書いてください`);
+      const ghx = t0[0] === 'gh' ? parseGh(t0.slice(1), null) : null;
+      const ghWrite = ghx && (ghx.group === 'api' || (ghx.group === 'pr' && ['merge', 'create', 'edit'].includes(ghx.sub)) || (ghx.group === 'repo' && ghx.sub === 'edit'));
+      if (ghWrite) deny('xargs で gh に渡す引数を確かめられません。引数を直接書いてください');
+    }
     if (g) {
       if (cwd == null && !(g.dir && path.isAbsolute(g.dir))) {
         if (['push', 'commit', 'checkout', 'switch', 'merge', 'rebase', 'reset'].includes(g.sub)) deny(UNKNOWN_DIR_MESSAGE);
