@@ -138,9 +138,10 @@ export function parseCommand(command) {
     out.push(seg);
     if (seg.marker) continue;
     const t = stripPrefix(seg.tokens);
-    if (t.length >= 3 && /^(ba|z|da)?sh$/.test(base(t[0]))) {
-      const ci = t.indexOf('-c');
-      if (ci !== -1 && t[ci + 1] != null) out.push(...parseCommand(t[ci + 1]));
+    if (/^(ba|z|da|k)?sh$/.test(base(t[0]))) {
+      const inner = shellCommandString(t.slice(1));
+      // 子のシェルの cd は親に残らないので、サブシェルと同じ印で囲む
+      if (inner != null) out.push({ tokens: [], redirects: [], marker: '(' }, ...parseCommand(inner), { tokens: [], redirects: [], marker: ')' });
     }
     if (t[0] === 'eval' && t.length > 1) out.push(...parseCommand(t.slice(1).join(' ')));
   }
@@ -148,6 +149,28 @@ export function parseCommand(command) {
 }
 
 const base = (p) => String(p).split('/').pop();
+
+/**
+ * sh、bash などの引数から -c のコマンド文字列を取り出す。-lc や -ec のようにまとめた短いオプションも読む。
+ * -c がなければ null(スクリプトのファイルを実行する形)
+ */
+export function shellCommandString(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') return null;
+    if (a === '-o' || a === '+o' || a === '-O' || a === '+O' || a === '--rcfile' || a === '--init-file') {
+      i++;
+      continue;
+    }
+    if (/^-[A-Za-z]+$/.test(a)) {
+      if (a.includes('c')) return args[i + 1] ?? null;
+      continue;
+    }
+    if (a.startsWith('-')) continue; // --login、--norc などの長いオプション
+    return null;
+  }
+  return null;
+}
 
 /** 先頭の VAR=値 と、env / command / sudo / time / nohup / xargs などを外して、本体のコマンドから始まる列にする */
 export function stripPrefix(tokens) {

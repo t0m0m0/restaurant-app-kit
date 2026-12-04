@@ -134,7 +134,9 @@ export function evaluate({ pr, checkRuns, comments, reviews, files }) {
   // 画面を変えたらアクセシビリティレビューの記録
   const names = files.map((f) => f.filename);
   const screens = names.filter(isScreenFile);
-  if (screens.length > 0 && !names.some((n) => /^docs\/a11y\/.+\.md$/.test(n))) {
+  // 消しただけの記録は、変えた画面のレビューの記録にならない
+  const records = files.filter((f) => /^docs\/a11y\/.+\.md$/.test(f.filename) && f.status !== 'removed');
+  if (screens.length > 0 && records.length === 0) {
     reasons.push(
       `画面のファイルを変えています(${screens.slice(0, 3).join(', ')}${screens.length > 3 ? ' ほか' : ''})。` +
         'design:accessibility-review でレビューし docs/a11y/ に記録を足すか、マージを人に任せてください',
