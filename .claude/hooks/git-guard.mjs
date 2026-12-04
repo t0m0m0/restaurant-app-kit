@@ -7,7 +7,7 @@
 // - ブランチの保護やルールセットは人が設定する。Claude は変えない
 // 止めるときは理由を stderr に書いて exit 2。
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
 import { checkMergeable, defaultRepo } from '../../scripts/merge-gate.mjs';
@@ -157,15 +157,53 @@ function flagValue(args, names) {
   return undefined;
 }
 
-function checkGhPr(sub, args, cwd) {
+/**
+ * gh のトークンから、どこに置かれていても -R/--repo を取り除いて読み、[グループ, サブコマンド, ...引数] にする。
+ * gh -R owner/repo pr merge 1 のように、サブコマンドより前に置かれても読めるようにする
+ */
+export function parseGh(tokens, envRepo) {
+  let repo = envRepo ?? null;
+  const rest = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const a = tokens[i];
+    if (a === '-R' || a === '--repo') {
+      repo = tokens[++i] ?? repo;
+    } else if (a.startsWith('--repo=')) {
+      repo = a.slice('--repo='.length);
+    } else if (/^-R.+/.test(a)) {
+      repo = a.slice(2);
+    } else {
+      rest.push(a);
+    }
+  }
+  const gi = rest.findIndex((a) => !a.startsWith('-'));
+  if (gi === -1) return null;
+  const si = rest.findIndex((a, i) => i > gi && !a.startsWith('-'));
+  return {
+    group: rest[gi],
+    afterGroup: rest.slice(gi + 1),
+    sub: si === -1 ? undefined : rest[si],
+    args: si === -1 ? rest.slice(gi + 1) : [...rest.slice(gi + 1, si), ...rest.slice(si + 1)],
+    repo: repo ? repo.replace(/^https?:\/\/github\.com\//, '').replace(/^github\.com\//, '').replace(/\.git$/, '') : null,
+  };
+}
+
+function checkGhPr(sub, args, cwd, repoFlag, branch) {
+  const repo = repoFlag ?? defaultRepo(cwd);
   if (sub === 'merge') {
-    const number = args.find((a) => /^\d+$/.test(a));
+    let number = args.find((a) => /^\d+$/.test(a));
+    let target = repo;
+    const url = args.map((a) => a.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/)).find(Boolean);
+    if (url) {
+      target = url[1];
+      number = url[2];
+    }
     if (!number) deny('gh pr merge には PR の番号を付けてください');
     const method = args.includes('--squash') || args.includes('-s') ? 'squash' : undefined;
-    return gate(defaultRepo(cwd), number, method);
+    return gate(target, number, method);
   }
   if (sub === 'create') {
-    return checkPrTarget(flagValue(args, ['--base', '-B']), flagValue(args, ['--head', '-H']) ?? currentBranch(cwd));
+    return checkPrTarget(flagValue(args, ['--base', '-B']), flagValue(args, ['--head', '-H']) ?? branch);
   }
   if (sub === 'edit') {
     const base = flagValue(args, ['--base', '-B']);
@@ -176,7 +214,7 @@ function checkGhPr(sub, args, cwd) {
 // ---- git ----
 const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
-function checkGitPush(args, cwd) {
+function checkGitPush(args, current) {
   if (args.includes('--all') || args.includes('--mirror')) deny('--all や --mirror での push はしません。作業ブランチだけを push してください');
   const positionals = [];
   for (let i = 0; i < args.length; i++) {
@@ -188,7 +226,7 @@ function checkGitPush(args, cwd) {
     positionals.push(args[i]);
   }
   const refspecs = positionals.slice(1);
-  const current = currentBranch(cwd);
+  if (current === UNKNOWN) deny('同じコマンドの中で切り替えた先のブランチがわかりません。切り替えと push を分けて実行してください');
   if (refspecs.length === 0) {
     if (PROTECTED.has(current)) deny(`${current} に直接 push しません。${WORK_BASE} から作業ブランチを切り、PR で入れてください`);
     return;
@@ -201,23 +239,52 @@ function checkGitPush(args, cwd) {
   }
 }
 
+const UNKNOWN = Symbol('unknown-branch');
+const NEW_BRANCH_FLAGS = new Set(['-b', '-B', '-c', '-C', '--orphan']);
+
+/** git checkout / switch の行き先。ブランチを変えないなら undefined、読めなければ UNKNOWN */
+export function switchTarget(sub, args, dir) {
+  const i = args.findIndex((a) => NEW_BRANCH_FLAGS.has(a));
+  if (i !== -1) return args[i + 1] ?? UNKNOWN;
+  if (args.includes('--')) return undefined; // git checkout [<ref>] -- <path> はファイルの取り出し
+  if (args.includes('--detach') || (sub === 'switch' && args.includes('-d'))) return 'HEAD';
+  const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
+  if (pos.length === 0) return undefined;
+  if (pos[0] === '-' || pos[0].startsWith('@{')) return UNKNOWN;
+  if (sub === 'checkout' && existsSync(path.resolve(dir, pos[0])) && statSync(path.resolve(dir, pos[0])).isFile()) return undefined;
+  return pos[0];
+}
+
 function check(command, cwd) {
-  let switchedEarlier = false;
+  // 同じコマンドの中の git checkout / switch を追い、そのあとの commit と push は切り替えた先のブランチで判断する
+  const effective = new Map();
+  const branchOf = (dir) => (effective.has(dir) ? effective.get(dir) : currentBranch(dir));
   for (const seg of parseCommand(command)) {
     const g = gitArgs(seg.tokens);
     if (g) {
       const dir = g.dir ? path.resolve(cwd, g.dir) : cwd;
-      if (g.sub === 'push') checkGitPush(g.args, dir);
-      if (['checkout', 'switch'].includes(g.sub) && g.args.some((a) => ['-b', '-B', '-c', '-C', '--orphan'].includes(a))) switchedEarlier = true;
-      if (g.sub === 'commit' && !switchedEarlier) {
-        const b = currentBranch(dir);
+      if (g.sub === 'push') checkGitPush(g.args, branchOf(dir));
+      if (g.sub === 'checkout' || g.sub === 'switch') {
+        const target = switchTarget(g.sub, g.args, dir);
+        if (target !== undefined) effective.set(dir, target);
+      }
+      if (g.sub === 'commit') {
+        const b = branchOf(dir);
+        if (b === UNKNOWN) deny('同じコマンドの中で切り替えた先のブランチがわかりません。切り替えとコミットを分けて実行してください');
         if (PROTECTED.has(b)) deny(`${b} に直接コミットしません。git checkout -b <作業ブランチ> origin/${WORK_BASE} で切ってからコミットしてください`);
       }
       continue;
     }
+    const envRepo = seg.tokens.find((x) => /^GH_REPO=/.test(x))?.slice('GH_REPO='.length);
     const t = stripPrefix(seg.tokens);
-    if (t[0] === 'gh' && t[1] === 'api') checkGhApi(t.slice(2), cwd);
-    if (t[0] === 'gh' && t[1] === 'pr') checkGhPr(t[2], t.slice(3), cwd);
+    if (t[0] !== 'gh') continue;
+    const gh = parseGh(t.slice(1), envRepo);
+    if (!gh) continue;
+    if (gh.group === 'api') checkGhApi(gh.afterGroup, cwd);
+    if (gh.group === 'pr') {
+      const b = branchOf(cwd);
+      checkGhPr(gh.sub, gh.args, cwd, gh.repo, b === UNKNOWN ? null : b);
+    }
   }
 }
 

@@ -112,7 +112,7 @@ export function evaluate({ pr, checkRuns, comments, reviews, files }) {
       reasons.push(`Codex のレビューが最新の head ではありません(レビュー ${String(code.commit_sha).slice(0, 7)}、head ${head?.slice(0, 7)})`);
     }
     if (code.status !== 'completed') reasons.push(`Codex のコードレビューが完了していません(${code.status})`);
-    if (code.has_unresolved_findings !== false) reasons.push('Codex のコードレビューに未解決の指摘があります');
+    else if (code.has_unresolved_findings !== false) reasons.push('Codex のコードレビューに未解決の指摘があります');
   }
   const sec = codex?.security_review;
   if (sec && sec.status != null) {

@@ -38,6 +38,8 @@ export function loadedSkills(transcript) {
     }
   });
   const loaded = new Set();
+  // Skill の呼び出しは、成功した結果(tool_result)が返ってきたものだけ数える。プラグインがなくて失敗した呼び出しは数えない
+  const pending = new Map();
   for (const line of lines.slice(start)) {
     let j;
     try {
@@ -48,7 +50,14 @@ export function loadedSkills(transcript) {
     const content = j.message?.content;
     if (Array.isArray(content)) {
       for (const b of content) {
-        if (b?.type === 'tool_use' && b.name === 'Skill') loaded.add(skillBase(b.input?.skill));
+        if (b?.type === 'tool_use' && b.name === 'Skill') pending.set(b.id, skillBase(b.input?.skill));
+        if (b?.type === 'tool_result' && pending.has(b.tool_use_id)) {
+          const name = pending.get(b.tool_use_id);
+          pending.delete(b.tool_use_id);
+          if (b.is_error !== true && j.toolUseResult?.success !== false && !/^\s*<tool_use_error>/.test(JSON.stringify(b.content ?? '').replace(/^"/, ''))) {
+            loaded.add(name);
+          }
+        }
         if (typeof b?.text === 'string') for (const m of b.text.matchAll(/<command-name>\/?([^<]+)<\/command-name>/g)) loaded.add(skillBase(m[1]));
       }
     } else if (typeof content === 'string') {

@@ -39,7 +39,8 @@ if [ -f .claude/tdd-red ]; then
   fi
   printf '%s\n' "$red_output" >&2
   # SPEC.md: テストはアサーションで落ちる状態にする。import できない、構文エラーなどでスイートごと落ちるのは Red ではない
-  if printf '%s\n' "$red_output" | grep -qE 'Test suite failed to run|Cannot find module'; then
+  # パイプにすると grep -q が先に終わったときに SIGPIPE で pipefail が失敗を返すので、ヒアストリングで渡す
+  if grep -qE 'Test suite failed to run|Cannot find module' <<< "$red_output"; then
     fail "Red の段階で、テストスイートが読み込みで落ちています(Test suite failed to run / Cannot find module)。スタブを作り、アサーションで落ちる状態にしてください"
   fi
   echo "check.sh: Red を確認しました(テストが失敗しています)。テストをコミットしたら .claude/tdd-red を消して Green に進んでください" >&2

@@ -2,7 +2,7 @@
 // PreToolUse フック(Bash)。Green の段階(.claude/tdd-red がないとき)に、Bash からテストファイルを書き換えるのを止める。
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gitArgs, parseCommand, stripPrefix } from './lib/shell.mjs';
 
@@ -11,7 +11,14 @@ const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)_
 const PROTECTED_IN_TEXT = /\.test\.tsx?\b|__tests__\/|__fixtures__\/|__snapshots__\/|\.snap\b|tests\/setup\/|jest\.config\.js/;
 const WRITE_IN_SCRIPT = /writeFile|appendFile|createWriteStream|rmSync|unlink|rename|copyFile|truncate|\bopen\([^)]*['"][wax+]|write_text|write_bytes|os\.remove|shutil\.|>>?\s*['"]?[\w./-]+/;
 
-const isProtected = (p) => PROTECTED.test(String(p).replace(/^\.\//, ''));
+// 守るのはプロジェクトの中のファイルだけ。相対パスはコマンドの作業ディレクトリから読む
+let PROJECT = process.cwd();
+let CWD = process.cwd();
+const isProtected = (p) => {
+  const rel = path.relative(PROJECT, path.resolve(CWD, String(p))).split(path.sep).join('/');
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  return PROTECTED.test(rel);
+};
 
 function deny(what) {
   process.stderr.write(
@@ -29,6 +36,41 @@ const isDir = (p) => {
   }
 };
 
+/**
+ * 消す、動かす対象が守るファイルを含むか。ディレクトリはたどり、グロブは展開して見る
+ * (rm -rf src/lib/exclusion で、中のテストごと消すのを止めるため)
+ */
+function touchesProtected(arg, cwd) {
+  if (isProtected(arg)) return true;
+  let paths = [arg];
+  if (/[*?[]/.test(arg)) {
+    try {
+      paths = globSync(arg, { cwd });
+    } catch {
+      return true; // 展開できないグロブは止める側に倒す
+    }
+  }
+  return paths.some((p) => isProtected(p) || dirContainsProtected(path.resolve(cwd, p)));
+}
+
+function dirContainsProtected(dir, depth = 0) {
+  // node_modules の中のテストは守る対象ではない
+  if (depth > 12 || /(^|\/)node_modules(\/|$)/.test(dir) || !isDir(dir)) return false;
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const p = path.join(dir, e.name);
+    if (isProtected(p)) return true;
+    if (e.isDirectory() && dirContainsProtected(p, depth + 1)) return true;
+  }
+  return false;
+}
+
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
 function checkSegment(seg, cwd) {
@@ -39,7 +81,7 @@ function checkSegment(seg, cwd) {
     const args = g.args;
     const dd = args.indexOf('--');
     const paths = dd === -1 ? positionals(args) : args.slice(dd + 1);
-    if (['rm', 'mv'].includes(g.sub) && paths.some(isProtected)) deny(`git ${g.sub}`);
+    if (['rm', 'mv'].includes(g.sub) && paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
     if (['checkout', 'restore'].includes(g.sub)) {
       if (paths.some(isProtected)) deny(`git ${g.sub} でテストファイルを差し替える`);
       // 別のコミットから、テストを含むディレクトリごと取り出すのも止める
@@ -68,8 +110,17 @@ function checkSegment(seg, cwd) {
   if (['sed', 'perl', 'ruby'].includes(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place')) && args.some(isProtected)) {
     deny(`${cmd} -i`);
   }
-  if (['tee', 'rm', 'unlink', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(isProtected)) deny(cmd);
-  if (cmd === 'mv' && positionals(args).some(isProtected)) deny('mv');
+  if (['tee', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(isProtected)) deny(cmd);
+  if (['rm', 'unlink', 'rmdir', 'mv'].includes(cmd) && positionals(args).some((p) => touchesProtected(p, cwd))) deny(cmd);
+  // find <dir> ... -delete や -exec rm で消す
+  if (cmd === 'find' && args.some((a) => a === '-delete' || a === '-exec' || a === '-execdir' || a === '-ok')) {
+    const roots = [];
+    for (const a of args) {
+      if (a.startsWith('-') || a === '!' || a === '(') break;
+      roots.push(a);
+    }
+    if ((roots.length ? roots : ['.']).some((r) => touchesProtected(r, cwd))) deny('find で消す、書き換える');
+  }
   if (['cp', 'install', 'ln', 'rsync'].includes(cmd)) {
     const p = positionals(args);
     const target = args.find((a) => a.startsWith('--target-directory='))?.split('=')[1] ?? p[p.length - 1];
@@ -101,6 +152,8 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
   const project = process.env.CLAUDE_PROJECT_DIR || j.cwd || process.cwd();
   if (existsSync(path.join(project, '.claude', 'tdd-red'))) process.exit(0);
   const cwd = j.cwd || project;
+  PROJECT = project;
+  CWD = cwd;
   for (const seg of parseCommand(j.tool_input?.command)) checkSegment(seg, cwd);
   process.exit(0);
 });
