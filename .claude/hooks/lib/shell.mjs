@@ -1,12 +1,56 @@
 // フックが Bash のコマンドを読むための、小さなシェルの字句解析。
 // 完全なシェルではない。引用符、バックスラッシュ、コマンドの区切り(; && || | & 改行)、リダイレクトを扱い、
-// `bash -c '...'` や `sh -c` の中身は入れ子のコマンドとして読む。読み違えたときは、止めすぎる側に倒れる使い方をする。
+// `bash -c '...'` や `sh -c` の中身、$( ) と ` ` のコマンド置換は入れ子のコマンドとして読む。
+// if、then、do などの制御の語は外して、その後ろのコマンドを読む。読み違えたときは、止めすぎる側に倒れる使い方をする。
 
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const SEPARATORS = new Set([';', '&&', '||', '|', '&', '\n']);
 
-/** コマンド文字列を、区切りごとの { tokens, redirects } の列にする */
+const OPEN = { tokens: [], redirects: [], marker: '(' };
+const CLOSE = { tokens: [], redirects: [], marker: ')' };
+
+/** s[i] が $( か ` のとき、閉じるところまでを読み、{ inner, end } を返す */
+function readSubstitution(s, i) {
+  if (s[i] === '`') {
+    let j = i + 1;
+    let inner = '';
+    for (; j < s.length && s[j] !== '`'; j++) {
+      if (s[j] === '\\' && j + 1 < s.length) {
+        inner += s[j + 1];
+        j++;
+      } else {
+        inner += s[j];
+      }
+    }
+    return { inner, end: j };
+  }
+  // $( ... )。引用符の中の括弧は数えない
+  let depth = 1;
+  let j = i + 2;
+  for (; j < s.length; j++) {
+    const c = s[j];
+    if (c === "'") {
+      const e = s.indexOf("'", j + 1);
+      j = e === -1 ? s.length : e;
+    } else if (c === '"') {
+      for (j++; j < s.length && s[j] !== '"'; j++) if (s[j] === '\\') j++;
+    } else if (c === '\\') {
+      j++;
+    } else if (c === '(') {
+      depth++;
+    } else if (c === ')' && --depth === 0) {
+      break;
+    }
+  }
+  return { inner: s.slice(i + 2, j), end: j };
+}
+
+/**
+ * コマンド文字列を、区切りごとの { tokens, redirects, sep } の列にする。sep はその部分のあとの区切り(&&、|| など)。
+ * サブシェルの始まりと終わりには marker の部分を入れる
+ */
 export function parseCommand(command) {
   const segments = [];
   let tokens = [];
@@ -14,6 +58,16 @@ export function parseCommand(command) {
   let cur = '';
   let has = false;
   let pendingRedirect = false;
+  // コマンド置換の中身。置換を含むコマンドより先に実行されるので、その前に並べる
+  let pre = [];
+  const substitute = (s, i) => {
+    const { inner, end } = readSubstitution(s, i);
+    pre.push(OPEN, ...parseCommand(inner), CLOSE);
+    // 置換の結果はわからないので、展開できない値として残す
+    cur += '$(...)';
+    has = true;
+    return end;
+  };
 
   const pushToken = () => {
     if (!has) return;
@@ -26,9 +80,11 @@ export function parseCommand(command) {
     cur = '';
     has = false;
   };
-  const endSegment = () => {
+  const endSegment = (sep = null) => {
     pushToken();
-    if (tokens.length || redirects.length) segments.push({ tokens, redirects });
+    segments.push(...pre);
+    pre = [];
+    if (tokens.length || redirects.length) segments.push({ tokens, redirects, sep });
     tokens = [];
     redirects = [];
   };
@@ -50,6 +106,15 @@ export function parseCommand(command) {
       depth--;
       continue;
     }
+    // case の「パターン)」の閉じ括弧。後ろは別のコマンドとして読む
+    if (c === ')') {
+      endSegment(';');
+      continue;
+    }
+    if ((c === '$' && s[i + 1] === '(') || c === '`') {
+      i = substitute(s, i);
+      continue;
+    }
     if (c === "'") {
       const end = s.indexOf("'", i + 1);
       cur += end === -1 ? s.slice(i + 1) : s.slice(i + 1, end);
@@ -63,6 +128,8 @@ export function parseCommand(command) {
         if (s[j] === '\\' && j + 1 < s.length) {
           cur += s[j + 1];
           j++;
+        } else if ((s[j] === '$' && s[j + 1] === '(') || s[j] === '`') {
+          j = substitute(s, j);
         } else {
           cur += s[j];
         }
@@ -86,7 +153,7 @@ export function parseCommand(command) {
     }
     const two = s.slice(i, i + 2);
     if (two === '&&' || two === '||') {
-      endSegment();
+      endSegment(two);
       i++;
       continue;
     }
@@ -97,7 +164,7 @@ export function parseCommand(command) {
         has = true;
         continue;
       }
-      endSegment();
+      endSegment(c === '\n' ? ';' : c);
       continue;
     }
     if (c === '>' || c === '<') {
@@ -141,7 +208,7 @@ export function parseCommand(command) {
     if (/^(ba|z|da|k)?sh$/.test(base(t[0]))) {
       const inner = shellCommandString(t.slice(1));
       // 子のシェルの cd は親に残らないので、サブシェルと同じ印で囲む
-      if (inner != null) out.push({ tokens: [], redirects: [], marker: '(' }, ...parseCommand(inner), { tokens: [], redirects: [], marker: ')' });
+      if (inner != null) out.push(OPEN, ...parseCommand(inner), CLOSE);
     }
     if (t[0] === 'eval' && t.length > 1) out.push(...parseCommand(t.slice(1).join(' ')));
   }
@@ -172,10 +239,23 @@ export function shellCommandString(args) {
   return null;
 }
 
-/** 先頭の VAR=値 と、env / command / sudo / time / nohup / xargs などを外して、本体のコマンドから始まる列にする */
+// コマンドの前に来る制御の語。外して後ろのコマンドを読む
+const LEADING_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done', 'esac']);
+// 後ろがコマンドではない形(for x in ...、case x in、select)
+const NON_COMMAND = new Set(['for', 'case', 'select', 'in', ';;', ';&', ';;&']);
+
+/**
+ * 先頭の制御の語(if、then、do など)、VAR=値、env / command / sudo / time / nohup / xargs などを外して、
+ * 本体のコマンドから始まる列にする。for x in ... のようにコマンドでない部分は空の列にする
+ */
 export function stripPrefix(tokens) {
   let t = [...tokens];
   for (;;) {
+    if (t.length && LEADING_KEYWORDS.has(t[0])) {
+      t = t.slice(1);
+      continue;
+    }
+    if (t.length && NON_COMMAND.has(t[0])) return [];
     if (t.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0])) {
       t = t.slice(1);
       continue;
@@ -227,14 +307,32 @@ function expandVars(word) {
 
 /**
  * コマンドの各部分を、その時点の作業ディレクトリと一緒に返す。cd、pushd、popd とサブシェル ( ) を追う。
- * 行き先がわからない cd(cd -、展開できない変数など)のあとは、作業ディレクトリを null にする
+ * 行き先がわからない cd(cd -、展開できない変数、ない場所)と、効いたかどうかがわからない cd
+ * (cd x || ...、if や while の中の cd)のあとは、作業ディレクトリを null にする
  */
 export function walkCommand(command, cwd) {
   const result = [];
   let dir = cwd;
   const stack = [];
   const dirStack = [];
+  // if、while などの入れ子。中で cd したら、抜けたあとの作業ディレクトリはわからない
+  const blocks = [];
   for (const seg of parseCommand(command)) {
+    for (const word of seg.tokens) {
+      if (['if', 'while', 'until', 'for', 'case', 'select'].includes(word)) {
+        blocks.push({ dir, changed: false });
+      } else if ((word === 'else' || word === 'elif') && blocks.length) {
+        dir = blocks[blocks.length - 1].dir;
+      } else if (['fi', 'done', 'esac'].includes(word) && blocks.length) {
+        const b = blocks.pop();
+        if (b.changed) {
+          dir = null;
+          if (blocks.length) blocks[blocks.length - 1].changed = true;
+        }
+      } else if (!['then', 'do', '!', '{', '}'].includes(word)) {
+        break;
+      }
+    }
     if (seg.marker === '(') {
       stack.push(dir);
       continue;
@@ -254,11 +352,17 @@ export function walkCommand(command, cwd) {
       } else {
         const target = expandVars(args[0]);
         dir = target == null || dir == null && !path.isAbsolute(target) ? null : path.resolve(dir ?? '/', target);
+        // ない場所への cd は失敗し、元の場所のまま続くことがある
+        if (dir != null && !existsSync(dir)) dir = null;
       }
+      // cd x || ... や cd x | ... は、後ろが元の場所で動くことがある
+      if (seg.sep === '||' || seg.sep === '|') dir = null;
+      for (const b of blocks) b.changed = true;
       continue;
     }
     if (t[0] === 'popd') {
       dir = dirStack.length ? dirStack.pop() : null;
+      for (const b of blocks) b.changed = true;
       continue;
     }
     result.push({ seg, cwd: dir });

@@ -2,6 +2,7 @@
 // PreToolUse フック(Bash)。Green の段階(.claude/tdd-red がないとき)に、Bash からテストファイルを書き換えるのを止める。
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
+import { execFileSync } from 'node:child_process';
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gitArgs, stripPrefix, walkCommand } from './lib/shell.mjs';
@@ -45,6 +46,93 @@ const isDir = (p) => {
  * 消す、動かす対象が守るファイルを含むか。ディレクトリはたどり、グロブは展開して見る
  * (rm -rf src/lib/exclusion で、中のテストごと消すのを止めるため)
  */
+/** 書く先が守るファイルか。グロブは展開して見る(sed -i ... src/lib/*.test.ts を止めるため) */
+function matchesProtected(arg, cwd) {
+  if (isProtected(arg)) return true;
+  if (!/[*?[]/.test(arg)) return false;
+  try {
+    return globSync(arg, { cwd }).some(isProtected);
+  } catch {
+    return true;
+  }
+}
+
+/** git を読み取りだけで呼ぶ。失敗したら null */
+function gitOut(cwd, args) {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+}
+
+/** git の出力(1行に1パス、リポジトリのルートから)に守るファイルがあるか。git が失敗したら true */
+function listsProtected(cwd, args) {
+  const out = gitOut(cwd, args);
+  if (out == null) return true;
+  const top = gitOut(cwd, ['rev-parse', '--show-toplevel'])?.trim();
+  if (!top) return true;
+  return out.split('\n').filter(Boolean).some((f) => isProtectedAbs(path.resolve(top, f)));
+}
+
+/**
+ * 作業ツリーを書き換える git の操作(reset --hard、revert、rebase、stash、clean、checkout -f など)が、
+ * 守るファイルを変えるか。変えるかどうか読めないものは止める
+ */
+function gitRewritesProtected(sub, args, cwd) {
+  const has = (...names) => args.some((a) => names.includes(a));
+  const shortFlag = (ch) => args.some((a) => /^-[A-Za-z]+$/.test(a) && a.includes(ch));
+  const pos = positionals(args);
+  // 作業中の変更(コミット済みとの差)にテストファイルがあるか
+  const dirtyProtected = () => listsProtected(cwd, ['diff', '--name-only', 'HEAD']);
+  if (sub === 'reset') {
+    if (!has('--hard', '--merge', '--keep')) return false;
+    const ref = pos[0] ?? 'HEAD';
+    // 作業ツリーと行き先の差にテストファイルがあれば、reset で書き換わる
+    return listsProtected(cwd, ['diff', '--name-only', ref, '--']);
+  }
+  if (sub === 'revert') {
+    if (has('--continue', '--abort', '--skip', '--quit')) return false;
+    if (!pos.length) return true;
+    return pos.some((c) => (c.includes('..') ? listsProtected(cwd, ['diff', '--name-only', ...c.split(/\.{2,3}/)]) : listsProtected(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c])));
+  }
+  if (sub === 'rebase') {
+    if (has('--continue', '--abort', '--skip', '--quit', '--show-current-patch')) return false;
+    // コミットを落とす、書き換える形と、途中でコマンドを実行する形は、何が変わるか読めない
+    return has('--onto', '--root', '--interactive', '--exec', '--edit-todo') || shortFlag('i') || shortFlag('x') || args.some((a) => a.startsWith('--onto=') || a.startsWith('--exec='));
+  }
+  if (sub === 'stash') {
+    const action = pos[0] ?? 'push';
+    if (['list', 'show', 'create', 'store', 'branch'].includes(action)) return false;
+    if (['pop', 'apply'].includes(action)) return listsProtected(cwd, ['stash', 'show', '--name-only', '--include-untracked', pos[1] ?? 'stash@{0}']);
+    if (['drop', 'clear'].includes(action)) return false;
+    // push、save: テストファイルの変更をしまうと、作業ツリーから消える
+    const untracked = has('-u', '--include-untracked', '-a', '--all') && listsProtected(cwd, ['ls-files', '--others', '--exclude-standard', '--full-name']);
+    return dirtyProtected() || untracked;
+  }
+  if (sub === 'clean') {
+    if (!shortFlag('f') && !has('--force')) return false;
+    // 同じ引数で、消さずに一覧だけ出す(-n)
+    const dry = args
+      .filter((a) => a !== '--force' && a !== '--dry-run')
+      .map((a) => (/^-[A-Za-z]+$/.test(a) ? a.replace(/[fni]/g, '') : a))
+      .filter((a) => a !== '-');
+    const out = gitOut(cwd, ['clean', '-n', ...dry]);
+    if (out == null) return true;
+    return out.split('\n').some((l) => {
+      const m = l.match(/^Would remove (.+)$/);
+      return m && touchesProtected(m[1], cwd);
+    });
+  }
+  if (sub === 'checkout' || sub === 'switch') {
+    // -f や --discard-changes は、作業中の変更を捨てる
+    if (has('-f', '--force', '--discard-changes')) return dirtyProtected();
+    return false;
+  }
+  if (['filter-branch', 'filter-repo'].includes(sub)) return true;
+  return false;
+}
+
 function touchesProtected(arg, cwd) {
   if (isProtected(arg)) return true;
   let paths = [arg];
@@ -147,7 +235,7 @@ function mappedContainsProtected(srcDir, destRoot, depth = 0) {
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
 function checkSegment(seg, cwd) {
-  for (const r of seg.redirects) if (isProtected(r)) deny(`リダイレクトで ${r} に書く`);
+  for (const r of seg.redirects) if (matchesProtected(r, cwd)) deny(`リダイレクトで ${r} に書く`);
 
   const g = gitArgs(seg.tokens);
   if (g) {
@@ -161,6 +249,7 @@ function checkSegment(seg, cwd) {
       const fromRef = args.some((a) => a === '--source' || a.startsWith('--source=') || a === '-s') || (dd > 0 && positionals(args.slice(0, dd)).length > 0);
       if (fromRef && paths.some((p) => p === '.' || /[*?]/.test(p) || !path.extname(p))) deny(`git ${g.sub} で別のコミットからディレクトリごと取り出す`);
     }
+    if (gitRewritesProtected(g.sub, args, g.dir ? path.resolve(cwd, g.dir) : cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
     if (g.sub === 'apply' || g.sub === 'am') {
       for (const f of positionals(args)) {
         try {
@@ -180,10 +269,11 @@ function checkSegment(seg, cwd) {
   const cmd = path.basename(t[0]);
   const args = t.slice(1);
 
-  if (['sed', 'perl', 'ruby'].includes(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place')) && args.some(isProtected)) {
+  const writes = (p) => matchesProtected(p, cwd);
+  if (['sed', 'perl', 'ruby'].includes(cmd) && args.some((a) => /^-[^-]*i/.test(a) || a.startsWith('--in-place')) && args.some(writes)) {
     deny(`${cmd} -i`);
   }
-  if (['tee', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(isProtected)) deny(cmd);
+  if (['tee', 'truncate', 'touch', 'shred'].includes(cmd) && positionals(args).some(writes)) deny(cmd);
   if (['rm', 'unlink', 'rmdir', 'mv'].includes(cmd) && positionals(args).some((p) => touchesProtected(p, cwd))) deny(cmd);
   // find <dir> ... -delete や -exec rm で消す
   // find <dir> ... -delete や、書き込むコマンドを -exec で実行する。wc や grep などの読み取りは止めない
@@ -204,8 +294,8 @@ function checkSegment(seg, cwd) {
     const sources = target ? p : p.slice(0, -1);
     if (dest && copyTouchesProtected(cmd, sources, dest, cwd, Boolean(target))) deny(cmd);
   }
-  if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && isProtected(a.slice(3)))) deny('dd');
-  if (cmd === 'patch' && args.some(isProtected)) deny('patch');
+  if (cmd === 'dd' && args.some((a) => a.startsWith('of=') && writes(a.slice(3)))) deny('dd');
+  if (cmd === 'patch' && args.some(writes)) deny('patch');
   // node -e、python -c などのインラインのスクリプトで書く
   if (['node', 'python', 'python3', 'perl', 'ruby', 'deno', 'bun'].includes(cmd)) {
     const code = args.join(' ');
