@@ -205,24 +205,40 @@ export default function ExclusionsScreen() {
   );
 }
 
-/** ブランドを「検索結果に表示する」と訂正するボタン。店の行のすぐ下に置く */
+/**
+ * ブランドを「検索結果に表示する」と訂正するボタン。店の行のすぐ下に置く。
+ * 店の行(押すと詳細を開く)と見分けられるように、朱の枠線とアイコンを付けたボタンの形にする
+ */
 function CorrectChainButton({ brand, onPress }: { brand: string; onPress: (brand: string) => void }) {
   const colors = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`「${brand}」は検索結果に表示する`}
-      accessibilityHint="このブランドの店を、チェーン店として外さないようにします"
-      onPress={() => onPress(brand)}
-      style={({ pressed }) => ({
-        minHeight: minTouchSize,
-        justifyContent: 'center',
-        paddingHorizontal: spacing.md,
-        paddingBottom: spacing.sm,
-        backgroundColor: pressed ? colors.placeholder : undefined,
-      })}
-    >
-      <ThemedText style={{ color: colors.tint }}>{`「${brand}」は検索結果に表示する`}</ThemedText>
-    </Pressable>
+    <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`「${brand}」は検索結果に表示する`}
+        accessibilityHint="このブランドの店を、チェーン店として外さないようにします"
+        onPress={() => onPress(brand)}
+        style={({ pressed }) => ({
+          alignSelf: 'flex-start',
+          maxWidth: '100%',
+          minHeight: minTouchSize,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.xs,
+          paddingVertical: spacing.xs,
+          paddingHorizontal: spacing.md,
+          borderWidth: 1.5,
+          borderColor: colors.tint,
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+          backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
+        })}
+      >
+        <Icon name="check" color={colors.tint} />
+        <ThemedText variant="subhead" style={{ flexShrink: 1, color: colors.tint, fontWeight: '600' }}>
+          {`「${brand}」は検索結果に表示する`}
+        </ThemedText>
+      </Pressable>
+    </View>
   );
 }

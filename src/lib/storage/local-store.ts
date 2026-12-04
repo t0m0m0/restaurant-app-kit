@@ -5,7 +5,7 @@ import { brandKey } from '../chain/judge';
 import type { ExclusionRule } from '../exclusion/types';
 
 import type { BrandRecord } from './chain-store';
-import { toRule } from './rules-store';
+import { toRules } from './rules-store';
 
 /** このモジュールが使う localStorage のメソッド */
 export interface KeyValueStorage {
@@ -30,9 +30,7 @@ function readArray(storage: KeyValueStorage, key: string): unknown[] {
 
 /** 保存したルールを、保存したときの順で読み込む。読めない項目は飛ばす */
 export function loadRulesFrom(storage: KeyValueStorage): ExclusionRule[] {
-  return readArray(storage, RULES_KEY)
-    .map(toRule)
-    .filter((r): r is ExclusionRule => r !== undefined);
+  return readArray(storage, RULES_KEY).flatMap(toRules);
 }
 
 /** ルールの一覧をまるごと保存する。前に保存したルールのうち、rules にないものは消える */

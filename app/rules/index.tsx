@@ -1,17 +1,24 @@
-// 除外ルールの管理。店名で外すルールの追加、キーワードグループ、除外した店の一覧。
+// 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
+// ルールごとの詳細の画面は作らず、オンオフと削除はこの一覧の各行でする。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
+import { confirmDestructive } from '@/components/confirm-destructive';
+import { Section, ToggleRow } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { chainRuleSummary, keywordGroupSummary, ruleTitle } from '@/features/exclusion/format';
+import { ChainRuleSections } from '@/features/chain/chain-rule-form';
+import { ruleTitle } from '@/features/exclusion/format';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
-import { createNameContainsRule, normalizeText, type ExclusionRule } from '@/lib/exclusion';
+import {
+  createKeywordRule,
+  normalizeText,
+  type ChainRule,
+  type ExclusionRule,
+} from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function EmptyRow({ text }: { text: string }) {
@@ -24,36 +31,45 @@ function EmptyRow({ text }: { text: string }) {
 
 export default function RulesScreen() {
   const bottomInset = useScrollBottomInset();
-  const router = useRouter();
   const colors = useColors();
-  const { rules, setEnabled, addRule, saveFailed } = useExclusionRules();
-  const [name, setName] = useState('');
-  const [nameError, setNameError] = useState<string | null>(null);
+  const { rules, setEnabled, addRule, removeRule, saveFailed } = useExclusionRules();
+  const [keyword, setKeyword] = useState('');
+  const [keywordError, setKeywordError] = useState<string | null>(null);
 
-  const nameRules = rules.filter((r) => r.type === 'name_contains');
-  const groups = rules.filter((r) => r.type === 'keyword_group');
+  // 新しく追加したキーワードを上に出す。ルールは追加した順に並んでいる
+  const keywords = rules.filter((r) => r.type === 'keyword').reverse();
   const shops = rules.filter((r) => r.type === 'shop_id');
-  const chainRule = rules.find((r) => r.type === 'chain');
+  const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
 
-  const open = (rule: ExclusionRule) =>
-    router.push({ pathname: '/rules/[id]', params: { id: rule.id } });
+  function confirmRemove(rule: ExclusionRule) {
+    const name = ruleTitle(rule);
+    confirmDestructive({
+      title: rule.type === 'shop_id' ? `「${name}」を除外した店から削除しますか?` : `「${name}」を削除しますか?`,
+      message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
+      confirmLabel: '削除',
+      onConfirm: () => {
+        removeRule(rule.id);
+        AccessibilityInfo.announceForAccessibility(`「${name}」を削除しました`);
+      },
+    });
+  }
 
-  function addName() {
-    const value = name.trim();
+  function addKeyword() {
+    const value = keyword.trim();
     let error: string | null = null;
     if (normalizeText(value) === '') {
-      error = '店名に含まれる文字を入力してください';
-    } else if (nameRules.some((r) => normalizeText(r.value) === normalizeText(value))) {
+      error = '除外するキーワードを入力してください';
+    } else if (keywords.some((r) => normalizeText(r.value) === normalizeText(value))) {
       error = `「${value}」はもう追加しています`;
     }
-    setNameError(error);
+    setKeywordError(error);
     if (error) {
       AccessibilityInfo.announceForAccessibility(error);
       return;
     }
-    addRule(createNameContainsRule(newRuleId(), value));
-    setName('');
-    AccessibilityInfo.announceForAccessibility(`店名に「${value}」を含む店を除外します`);
+    addRule(createKeywordRule(newRuleId(), value));
+    setKeyword('');
+    AccessibilityInfo.announceForAccessibility(`「${value}」を含む店を除外します`);
   }
 
   // チェーン除外のルールは1つだけ。初めてオンにしたときに作る
@@ -82,68 +98,46 @@ export default function RulesScreen() {
         </ThemedText>
       ) : null}
 
-      <Section title="店名で除外">
-        {nameRules.length === 0 ? <EmptyRow text="まだありません" /> : null}
-        {nameRules.map((rule) => (
+      <Section
+        title="キーワードで除外"
+        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
+      >
+        {keywords.length === 0 ? <EmptyRow text="まだありません" /> : null}
+        {keywords.map((rule) => (
           <ToggleRow
             key={rule.id}
             label={ruleTitle(rule)}
             value={rule.enabled}
             onValueChange={(v) => setEnabled(rule.id, v)}
-            onOpen={() => open(rule)}
-            openHint="ルールの編集画面を開きます"
+            accessibilityLabel={`${ruleTitle(rule)}店を除外する`}
+            onDelete={() => confirmRemove(rule)}
+            deleteLabel={`キーワード「${rule.value}」を削除`}
           />
         ))}
       </Section>
       <View style={{ gap: spacing.sm }}>
         <TextField
-          label="店名に含まれる文字"
-          placeholder="例: 居酒屋"
-          value={name}
+          label="除外するキーワード"
+          placeholder="例: 居酒屋、もつ鍋"
+          value={keyword}
           onChangeText={(t) => {
-            setName(t);
-            if (nameError) setNameError(null);
+            setKeyword(t);
+            if (keywordError) setKeywordError(null);
           }}
           // 空のまま確定キーを押したときは、キーボードを閉じるだけにする
-          onSubmitEditing={() => (normalizeText(name) === '' ? undefined : addName())}
+          onSubmitEditing={() => (normalizeText(keyword) === '' ? undefined : addKeyword())}
           returnKeyType="done"
           submitBehavior="blurAndSubmit"
         />
-        {nameError ? (
+        {keywordError ? (
           <ThemedText selectable style={{ color: colors.error, paddingHorizontal: spacing.md }}>
-            {nameError}
+            {keywordError}
           </ThemedText>
         ) : null}
-        <Button title="店名のルールを追加" variant="secondary" onPress={addName} />
+        <Button title="キーワードを追加" variant="secondary" onPress={addKeyword} />
       </View>
 
-      <Section
-        title="キーワードグループ"
-        footer="単語の束を作り、店名やキャッチなど選んだ項目にどれかを含む店を外します。"
-      >
-        {groups.length === 0 ? <EmptyRow text="まだありません" /> : null}
-        {groups.map((rule) => (
-          <ToggleRow
-            key={rule.id}
-            label={ruleTitle(rule)}
-            detail={keywordGroupSummary(rule)}
-            value={rule.enabled}
-            onValueChange={(v) => setEnabled(rule.id, v)}
-            onOpen={() => open(rule)}
-            openHint="グループの編集画面を開きます"
-          />
-        ))}
-      </Section>
-      <Button
-        title="グループを作る"
-        variant="secondary"
-        onPress={() => router.push('/rules/new-group')}
-      />
-
-      <Section
-        title="除外した店"
-        footer="検索結果で左にスワイプするか、店舗詳細の「この店を除外」で追加します。"
-      >
+      <Section title="除外した店">
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {shops.map((rule) => (
           <ToggleRow
@@ -151,38 +145,14 @@ export default function RulesScreen() {
             label={ruleTitle(rule)}
             value={rule.enabled}
             onValueChange={(v) => setEnabled(rule.id, v)}
-            onOpen={() => open(rule)}
-            openHint="ラベルの変更と削除の画面を開きます"
+            accessibilityLabel={`${ruleTitle(rule)}を除外する`}
+            onDelete={() => confirmRemove(rule)}
+            deleteLabel={`${ruleTitle(rule)}を除外した店から削除`}
           />
         ))}
       </Section>
 
-      <Section
-        title="チェーン店"
-        footer="ここにあるチェーン店は店舗の数によらずチェーン店として検索結果に表示しないようにします。「検索結果に表示する」と訂正したブランドは外しません。"
-      >
-        <ToggleRow
-          label="チェーン店の除外"
-          detail={chainRule ? chainRuleSummary(chainRule) : undefined}
-          value={chainRule?.enabled ?? false}
-          onValueChange={setChainEnabled}
-          onOpen={chainRule ? () => open(chainRule) : undefined}
-          openHint="しきい値と訂正したブランドの画面を開きます"
-        />
-      </Section>
-
-      <Section title="このアプリについて">
-        <NavigationRow
-          label="このアプリの収益について"
-          onPress={() => router.push('/about-revenue')}
-        />
-        <NavigationRow
-          label="プライバシーポリシー"
-          onPress={() => router.push('/privacy')}
-        />
-        <NavigationRow label="問い合わせ" onPress={() => router.push('/support')} />
-        <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
-      </Section>
+      <ChainRuleSections rule={chainRule} onEnabledChange={setChainEnabled} />
     </ScrollView>
   );
 }

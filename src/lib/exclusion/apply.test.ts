@@ -1,74 +1,21 @@
 import type { Shop } from '../shop';
 
 import { applyExclusions } from './apply';
-import type { ExclusionRule, KeywordField } from './types';
+import type { ExclusionRule } from './types';
 
 function shop(id: string, fields: Partial<Omit<Shop, 'id'>> = {}): Shop {
   return { id, name: `店${id}`, genre: {}, ...fields };
 }
 
-function nameContains(id: string, value: string, enabled = true): ExclusionRule {
-  return { id, type: 'name_contains', value, enabled };
+function keyword(id: string, value: string, enabled = true): ExclusionRule {
+  return { id, type: 'keyword', value, enabled };
 }
 
 function shopId(id: string, value: string, enabled = true): ExclusionRule {
   return { id, type: 'shop_id', value, label: `ラベル${value}`, enabled };
 }
 
-function keywordGroup(
-  id: string,
-  words: string[],
-  fields: KeywordField[] = ['name', 'catch', 'genre.catch', 'genre.name'],
-  enabled = true,
-): ExclusionRule {
-  return { id, type: 'keyword_group', name: `グループ${id}`, words, fields, enabled };
-}
-
 const ids = (shops: Shop[]) => shops.map((s) => s.id);
-
-describe('applyExclusions: name_contains', () => {
-  const shops = [
-    shop('a', { name: '大衆居酒屋 みなと 新宿店' }),
-    shop('b', { name: 'ビストロ 青山' }),
-    shop('c', { name: 'いざかや はなこ' }),
-  ];
-
-  test('店名に文字列を含む店を外す', () => {
-    const { kept, excluded } = applyExclusions(shops, [nameContains('r1', '居酒屋')]);
-
-    expect(ids(kept)).toEqual(['b', 'c']);
-    expect(excluded).toEqual([{ shop: shops[0], ruleIds: ['r1'] }]);
-  });
-
-  test('正規化してから比べる(カタカナのルールがひらがなの店名に当たる)', () => {
-    const { excluded } = applyExclusions(shops, [nameContains('r1', 'イザカヤ')]);
-
-    expect(excluded.map((e) => e.shop.id)).toEqual(['c']);
-  });
-
-  test('正規化してから比べる(全角と半角、空白の違いを無視する)', () => {
-    const target = [shop('d', { name: 'ＢＡＲ ＫＩＴＥ 渋谷' })];
-
-    const { excluded } = applyExclusions(target, [nameContains('r1', 'BARKITE')]);
-
-    expect(excluded.map((e) => e.shop.id)).toEqual(['d']);
-  });
-
-  test('店名以外のフィールドは見ない', () => {
-    const target = [shop('e', { name: 'ビストロ 青山', catch: '居酒屋使いもできます', genre: { name: '居酒屋' } })];
-
-    const { kept, excluded } = applyExclusions(target, [nameContains('r1', '居酒屋')]);
-
-    expect(ids(kept)).toEqual(['e']);
-    expect(excluded).toEqual([]);
-  });
-
-  test('空や空白だけの文字列のルールでは何も外さない', () => {
-    const { kept } = applyExclusions(shops, [nameContains('r1', ''), nameContains('r2', ' 　')]);
-
-    expect(ids(kept)).toEqual(['a', 'b', 'c']);
-  });
-});
 
 describe('applyExclusions: shop_id', () => {
   const shops = [shop('J001'), shop('J0012'), shop('J002')];
@@ -89,11 +36,11 @@ describe('applyExclusions: shop_id', () => {
   });
 });
 
-describe('applyExclusions: keyword_group', () => {
+describe('applyExclusions: keyword', () => {
   const byName = shop('a', { name: 'もつ鍋 ひろし' });
   const byCatch = shop('b', { name: '和食 さくら', catch: '名物のもつ鍋をどうぞ' });
-  const byGenreCatch = shop('c', { name: '炉端 たけ', genre: { catch: '焼き鳥と煮込み' } });
-  const byGenreName = shop('d', { name: 'カフェ うみ', genre: { name: 'カフェ・スイーツ' } });
+  const byGenreCatch = shop('c', { name: '炉端 たけ', genre: { catch: '自慢のもつ鍋と煮込み' } });
+  const byGenreName = shop('d', { name: 'もつ料理 うみ', genre: { name: 'もつ鍋・居酒屋' } });
   const none = shop('e', {
     name: 'イタリアン ルナ',
     catch: 'パスタが自慢',
@@ -101,62 +48,48 @@ describe('applyExclusions: keyword_group', () => {
   });
   const shops = [byName, byCatch, byGenreCatch, byGenreName, none];
 
-  test('選んだフィールドのどれかに、束のどれかの単語を含む店を外す', () => {
-    const rule = keywordGroup('g1', ['もつ鍋', '焼き鳥', 'スイーツ']);
-
-    const { kept, excluded } = applyExclusions(shops, [rule]);
+  test('店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかにキーワードを含む店を外す', () => {
+    const { kept, excluded } = applyExclusions(shops, [keyword('k1', 'もつ鍋')]);
 
     expect(ids(kept)).toEqual(['e']);
     expect(excluded.map((e) => e.shop.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(excluded.every((e) => e.ruleIds.join() === 'k1')).toBe(true);
   });
 
-  test.each<[KeywordField, string]>([
-    ['name', 'a'],
-    ['catch', 'b'],
-    ['genre.catch', 'c'],
-    ['genre.name', 'd'],
-  ])('フィールドを %s だけにすると、そのフィールドだけを見る', (field, expectedId) => {
-    const rule = keywordGroup('g1', ['もつ鍋', '焼き鳥', 'スイーツ'], [field]);
+  test('正規化してから比べる(カタカナのキーワードがひらがなの店名に当たる)', () => {
+    const target = [shop('f', { name: 'いざかや はなこ' }), shop('g', { name: 'ビストロ 青山' })];
 
-    const { excluded } = applyExclusions(shops, [rule]);
-
-    expect(excluded.map((e) => e.shop.id)).toEqual([expectedId]);
-  });
-
-  test('選んでいないフィールドに単語があっても外さない', () => {
-    const rule = keywordGroup('g1', ['もつ鍋'], ['genre.name', 'genre.catch']);
-
-    const { kept } = applyExclusions([byName, byCatch], [rule]);
-
-    expect(ids(kept)).toEqual(['a', 'b']);
-  });
-
-  test('単語も正規化してから比べる', () => {
-    const rule = keywordGroup('g1', ['モツ ナベ'], ['name']);
-    const target = [shop('f', { name: 'もつなべ 太郎' })];
-
-    const { excluded } = applyExclusions(target, [rule]);
+    const { excluded } = applyExclusions(target, [keyword('k1', 'イザカヤ')]);
 
     expect(excluded.map((e) => e.shop.id)).toEqual(['f']);
   });
 
+  test('正規化してから比べる(全角と半角、空白の違いを無視する)', () => {
+    const target = [shop('h', { name: '和食 さくら', catch: 'ＢＡＲ ＫＩＴＥ 併設' })];
+
+    const { excluded } = applyExclusions(target, [keyword('k1', 'BARKITE')]);
+
+    expect(excluded.map((e) => e.shop.id)).toEqual(['h']);
+  });
+
+  test('ほかのフィールド(住所など)は見ない', () => {
+    const target = [shop('i', { name: 'カフェ うみ', address: '東京都 もつ鍋横丁', genre: {} })];
+
+    const { kept } = applyExclusions(target, [keyword('k1', 'もつ鍋')]);
+
+    expect(ids(kept)).toEqual(['i']);
+  });
+
   test('フィールドの値がない店でも落ちない', () => {
-    const rule = keywordGroup('g1', ['パスタ']);
-    const bare = shop('g', { name: '店g', genre: {} });
+    const bare = shop('j', { name: '店j', genre: {} });
 
-    const { kept } = applyExclusions([bare], [rule]);
+    const { kept } = applyExclusions([bare], [keyword('k1', 'パスタ')]);
 
-    expect(ids(kept)).toEqual(['g']);
+    expect(ids(kept)).toEqual(['j']);
   });
 
-  test('単語がない、または空の単語だけのグループでは何も外さない', () => {
-    const { kept } = applyExclusions(shops, [keywordGroup('g1', []), keywordGroup('g2', ['', ' '])]);
-
-    expect(ids(kept)).toEqual(['a', 'b', 'c', 'd', 'e']);
-  });
-
-  test('フィールドを1つも選んでいないグループでは何も外さない', () => {
-    const { kept } = applyExclusions(shops, [keywordGroup('g1', ['もつ鍋'], [])]);
+  test('空や空白だけのキーワードでは何も外さない', () => {
+    const { kept } = applyExclusions(shops, [keyword('k1', ''), keyword('k2', ' 　')]);
 
     expect(ids(kept)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
@@ -166,9 +99,8 @@ describe('applyExclusions: 無効なルール', () => {
   const shops = [shop('J001', { name: '居酒屋 一番', catch: 'もつ鍋' })];
 
   test.each<[string, ExclusionRule]>([
-    ['name_contains', nameContains('r1', '居酒屋', false)],
+    ['keyword', keyword('r1', 'もつ鍋', false)],
     ['shop_id', shopId('r1', 'J001', false)],
-    ['keyword_group', keywordGroup('r1', ['もつ鍋'], undefined, false)],
   ])('無効な %s は使わない', (_type, rule) => {
     const { kept, excluded } = applyExclusions(shops, [rule]);
 
@@ -177,7 +109,7 @@ describe('applyExclusions: 無効なルール', () => {
   });
 
   test('有効なルールと無効なルールが混ざっていても、有効なものだけを返す', () => {
-    const rules = [nameContains('off', '居酒屋', false), shopId('on', 'J001')];
+    const rules = [keyword('off', '居酒屋', false), shopId('on', 'J001')];
 
     const { excluded } = applyExclusions(shops, rules);
 
@@ -189,16 +121,16 @@ describe('applyExclusions: 複数のルール', () => {
   test('1つの店が複数のルールに当たったとき、当たったルールの id をルールの順にすべて返す', () => {
     const target = shop('J001', { name: '居酒屋 一番', catch: 'もつ鍋が名物' });
     const rules = [
-      keywordGroup('g1', ['もつ鍋']),
-      nameContains('n1', 'ビストロ'),
+      keyword('k1', 'もつ鍋'),
+      keyword('k2', 'ビストロ'),
       shopId('s1', 'J001'),
-      nameContains('n2', '居酒屋'),
+      keyword('k3', '居酒屋'),
     ];
 
     const { kept, excluded } = applyExclusions([target], rules);
 
     expect(kept).toEqual([]);
-    expect(excluded).toEqual([{ shop: target, ruleIds: ['g1', 's1', 'n2'] }]);
+    expect(excluded).toEqual([{ shop: target, ruleIds: ['k1', 's1', 'k3'] }]);
   });
 
   test('ルールがなければ何も外さない', () => {
@@ -213,7 +145,7 @@ describe('applyExclusions: 複数のルール', () => {
   test('kept と excluded は受け取った店の順を保つ', () => {
     const shops = [shop('a', { name: '居酒屋A' }), shop('b'), shop('c', { name: '居酒屋C' }), shop('d')];
 
-    const { kept, excluded } = applyExclusions(shops, [nameContains('r1', '居酒屋')]);
+    const { kept, excluded } = applyExclusions(shops, [keyword('r1', '居酒屋')]);
 
     expect(ids(kept)).toEqual(['b', 'd']);
     expect(excluded.map((e) => e.shop.id)).toEqual(['a', 'c']);
@@ -221,7 +153,7 @@ describe('applyExclusions: 複数のルール', () => {
 
   test('受け取った店とルールを書き換えない', () => {
     const shops = [shop('a', { name: 'イザカヤ A' })];
-    const rules = [nameContains('r1', '居酒屋'), keywordGroup('g1', ['ｲｻﾞｶﾔ'])];
+    const rules = [keyword('r1', '居酒屋'), keyword('r2', 'ｲｻﾞｶﾔ')];
     const snapshot = JSON.parse(JSON.stringify({ shops, rules }));
 
     applyExclusions(shops, rules);

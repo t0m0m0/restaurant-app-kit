@@ -9,7 +9,7 @@ function shop(id: string, name: string, budgetCode?: string): Shop {
 
 const ids = (shops: Shop[]) => shops.map((s) => s.id);
 
-const izakaya: ExclusionRule = { id: 'n1', type: 'name_contains', value: '居酒屋', enabled: true };
+const izakaya: ExclusionRule = { id: 'n1', type: 'keyword', value: '居酒屋', enabled: true };
 
 const shops = [
   shop('a', '居酒屋 安い', 'B010'), // 501～1000円。除外ルールに当たる

@@ -10,15 +10,30 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { DropdownRow } from '@/components/dropdown-row';
 import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
+import { AreaDropdowns } from '@/features/search/area-dropdowns';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
-import { readableContent, spacing, useColors } from '@/theme';
+import { RANGE_METERS } from '@/lib/api-types';
+import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+const rangeChoices = RANGE_METERS.map((meters) => ({
+  key: String(meters),
+  label: formatRange(meters),
+  value: meters,
+}));
+
+const budgetChoices = [
+  { key: 'none', label: formatBudgetLimit(null), value: null },
+  ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
+];
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -33,6 +48,7 @@ export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
   const colors = useColors();
+  const bottomInset = useScrollBottomInset();
   const { rules, loaded: rulesLoaded } = useExclusionRules();
   const enabledRules = rules.filter((r) => r.enabled).length;
   // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
@@ -43,7 +59,7 @@ export default function SearchScreen() {
       : enabledRules === 0
         ? 'すべてオフ'
         : `${enabledRules}件がオン`;
-  const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
+  const { mode, range, middleArea, smallArea, budgetLimit } = conditions;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
@@ -106,8 +122,17 @@ export default function SearchScreen() {
       />
       <ScrollView
         ref={scrollRef}
+        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ ...readableContent, padding: spacing.md, gap: spacing.lg }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          ...readableContent,
+          // 中身が短いときも画面の高さいっぱいに広げ、「このアプリについて」を一番下に置く
+          flexGrow: 1,
+          padding: spacing.md,
+          paddingBottom: spacing.md + bottomInset,
+          gap: spacing.lg,
+        }}
       >
         <Section title="場所" radioGroup>
           <ChoiceRow
@@ -127,59 +152,30 @@ export default function SearchScreen() {
         </Section>
 
         {mode === 'current' ? (
-          <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
-            <NavigationRow
+          <Section title="範囲">
+            <DropdownRow
               label="現在地から"
-              value={formatRange(range)}
-              onPress={() => router.push('/range')}
+              accessibilityLabel="現在地からの距離"
+              choices={rangeChoices}
+              value={range}
+              onSelect={conditions.setRange}
             />
           </Section>
         ) : (
-          <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
-            <NavigationRow
-              label="大エリア"
-              value={largeArea?.name}
-              placeholder="選んでください"
-              onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
-            />
-            <NavigationRow
-              label="中エリア"
-              value={middleArea?.name}
-              placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
-              disabled={!largeArea}
-              onPress={() =>
-                largeArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'middle', parent: largeArea.code },
-                })
-              }
-            />
-            <NavigationRow
-              label="小エリア(任意)"
-              value={smallArea?.name}
-              placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
-              disabled={!middleArea}
-              onPress={() =>
-                middleArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'small', parent: middleArea.code },
-                })
-              }
-            />
-          </Section>
+          <AreaDropdowns />
         )}
 
-        <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
-          <NavigationRow
+        <Section title="予算">
+          <DropdownRow
             label="上限"
-            value={formatBudgetLimit(budgetLimit)}
-            onPress={() => router.push('/budget')}
+            accessibilityLabel="予算の上限"
+            choices={budgetChoices}
+            value={budgetLimit}
+            onSelect={conditions.setBudgetLimit}
           />
         </Section>
 
-        <Section title="除外" footer="オンのルールに当たる店を、検索結果から外します。">
+        <Section title="除外">
           <NavigationRow
             label="除外ルール"
             value={rulesSummary}
@@ -215,6 +211,18 @@ export default function SearchScreen() {
               ) : null}
             </View>
           ) : null}
+        </View>
+
+        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
+            検索の操作の邪魔をしないよう、余った高さを上に取って画面の一番下に置く */}
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
+          <Section>
+            <NavigationRow
+              label="このアプリについて"
+              accessibilityHint="収益、プライバシーポリシー、問い合わせ、ライセンスの案内を開きます"
+              onPress={() => router.push('/about')}
+            />
+          </Section>
         </View>
       </ScrollView>
     </>

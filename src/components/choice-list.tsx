@@ -1,4 +1,4 @@
-// 選択肢を縦に並べ、1つを選ぶ画面の中身。エリア、範囲、予算の選択で使う
+// 選択肢を縦に並べ、1つを選ぶ画面の中身。エリアの選択で使う
 import type { ReactElement } from 'react';
 import { FlatList, View } from 'react-native';
 

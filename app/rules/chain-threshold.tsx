@@ -21,7 +21,7 @@ export default function ChainThresholdScreen() {
     return (
       <MessageState
         title="ルールがありません"
-        message="削除したか、まだ読み込んでいません。"
+        message="チェーン店の除外をまだオンにしていないか、読み込んでいません。"
         actionTitle="戻る"
         onAction={() => router.back()}
       />
