@@ -15,7 +15,7 @@ export type BrandRecord = {
   count?: number;
   /** 件数を確かめた時刻(ミリ秒) */
   checkedAt?: number;
-  /** ユーザーが「チェーンではない」と訂正したら true */
+  /** ユーザーが「検索結果に表示する」と訂正したら true */
   notChain: boolean;
 };
 
@@ -71,7 +71,7 @@ export async function saveBrandCount(
   );
 }
 
-/** 「チェーンではない」の訂正をする(true)か取り消す(false)。件数は変えない */
+/** 「検索結果に表示する」の訂正をする(true)か取り消す(false)。件数は変えない */
 export async function setNotChain(db: SqlDatabase, brand: string, notChain: boolean): Promise<void> {
   await db.runAsync(
     `INSERT INTO brand_verdicts (key, brand, not_chain) VALUES (?, ?, ?)

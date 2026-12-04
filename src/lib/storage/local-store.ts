@@ -85,7 +85,7 @@ export function saveBrandCountTo(
   upsertBrand(storage, brand, (r) => ({ ...r, count, checkedAt }));
 }
 
-/** 「チェーンではない」の訂正をする(true)か取り消す(false)。件数は変えない */
+/** 「検索結果に表示する」の訂正をする(true)か取り消す(false)。件数は変えない */
 export function setNotChainIn(storage: KeyValueStorage, brand: string, notChain: boolean): void {
   upsertBrand(storage, brand, (r) => ({ ...r, notChain }));
 }

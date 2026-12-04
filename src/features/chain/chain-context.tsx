@@ -28,7 +28,7 @@ type Value = {
   saveFailed: boolean;
   /** 件数確認の結果を覚える */
   recordCounts: (counts: { brand: string; count: number }[]) => void;
-  /** 「チェーンではない」と訂正する(true)か、訂正を取り消す(false) */
+  /** 「検索結果に表示する」と訂正する(true)か、訂正を取り消す(false) */
   setNotChain: (brand: string, notChain: boolean) => void;
   /**
    * その検索で件数確認を頼んだブランド(brandKey)。検索結果と除外の内訳など、
