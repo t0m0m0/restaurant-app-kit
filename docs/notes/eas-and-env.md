@@ -26,10 +26,10 @@ Expo の会社が提供するクラウドサービス群。Expo 本体(`npx expo
 visibility は3段階。
 - plain text: ダッシュボード、CLI、ログで見える
 - sensitive: ログでは伏せ字。CLI とダッシュボードでは読め、`eas env:pull` で取り出せる
-- secret: Expo のサーバーの外では読めない。`eas env:pull` でも取り出せない
+- secret: Expo のサーバーの外では読めない。`eas env:pull` でも取り出せない。EAS Hosting(`eas deploy`)には渡らない(値を CLI で取り出してデプロイに詰めるため)
 
 おすすめの置き方:
-- production: `eas env:create --name HOTPEPPER_API_KEY --environment production --visibility secret`
+- production: `eas env:create --name HOTPEPPER_API_KEY --environment production --visibility sensitive`(EAS Hosting で使うので secret にはできない)
 - development: `--visibility sensitive` で登録し、`eas env:pull --environment development` で `.env.local` に取り出す
 - デプロイ: `eas deploy --environment production` で、その環境の変数がサーバー側に渡る
 
