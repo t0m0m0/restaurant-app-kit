@@ -48,6 +48,34 @@ function readSubstitution(s, i) {
 }
 
 /**
+ * ヒアドキュメントの本文を pos から読み飛ばし、本文の後ろの位置を返す。本文はコマンドとして読まない。
+ * 区切りの語を引用符で囲まない形(<<EOF)は本文の $( ) と ` ` が実行されるので、その中身は segments に足す
+ */
+function skipHeredocs(s, pos, heredocs, segments) {
+  for (const h of heredocs) {
+    let body = '';
+    while (pos < s.length) {
+      const nl = s.indexOf('\n', pos);
+      const line = s.slice(pos, nl === -1 ? s.length : nl);
+      pos = nl === -1 ? s.length : nl + 1;
+      if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) break;
+      body += line + '\n';
+    }
+    if (h.quoted) continue;
+    for (let k = 0; k < body.length; k++) {
+      if (body[k] === '\\') {
+        k++;
+      } else if ((body[k] === '$' && body[k + 1] === '(') || body[k] === '`') {
+        const { inner, end } = readSubstitution(body, k);
+        segments.push(OPEN, ...parseCommand(inner), CLOSE);
+        k = end;
+      }
+    }
+  }
+  return pos;
+}
+
+/**
  * コマンド文字列を、区切りごとの { tokens, redirects, sep } の列にする。sep はその部分のあとの区切り(&&、|| など)。
  * サブシェルの始まりと終わりには marker の部分を入れる
  */
@@ -60,6 +88,8 @@ export function parseCommand(command) {
   let pendingRedirect = false;
   // コマンド置換の中身。置換を含むコマンドより先に実行されるので、その前に並べる
   let pre = [];
+  // 読み終えていないヒアドキュメント。次の改行のあとが本文
+  let heredocs = [];
   const substitute = (s, i) => {
     const { inner, end } = readSubstitution(s, i);
     pre.push(OPEN, ...parseCommand(inner), CLOSE);
@@ -165,6 +195,8 @@ export function parseCommand(command) {
         continue;
       }
       endSegment(c === '\n' ? ';' : c);
+      if (c === '\n' && heredocs.length) i = skipHeredocs(s, i + 1, heredocs, segments) - 1;
+      if (c === '\n') heredocs = [];
       continue;
     }
     if (c === '>' || c === '<') {
@@ -176,8 +208,38 @@ export function parseCommand(command) {
         pushToken();
       }
       if (c === '<') {
-        // <<EOF や < file。読み込みなので書き込み先としては数えない
-        while (s[i + 1] === '<' || s[i + 1] === '-') i++;
+        // <<< word(ヒアストリング)と < file は読み込みなので、書き込み先としては数えない
+        if (s[i + 1] === '<' && s[i + 2] === '<') {
+          i += 2;
+          continue;
+        }
+        if (s[i + 1] === '<') {
+          // <<EOF、<<-EOF、<<'EOF'。区切りの語を読み、本文は次の改行のあとで読み飛ばす
+          i++;
+          const strip = s[i + 1] === '-';
+          if (strip) i++;
+          let j = i + 1;
+          while (s[j] === ' ' || s[j] === '\t') j++;
+          let delim = '';
+          let quoted = false;
+          while (j < s.length && !/[\s;&|<>()]/.test(s[j])) {
+            if (s[j] === "'" || s[j] === '"') {
+              quoted = true;
+              const e = s.indexOf(s[j], j + 1);
+              delim += s.slice(j + 1, e === -1 ? s.length : e);
+              j = e === -1 ? s.length : e + 1;
+            } else if (s[j] === '\\') {
+              quoted = true;
+              delim += s[j + 1] ?? '';
+              j += 2;
+            } else {
+              delim += s[j++];
+            }
+          }
+          heredocs.push({ delim, quoted, strip });
+          i = j - 1;
+          continue;
+        }
         continue;
       }
       while (s[i + 1] === '>' || s[i + 1] === '|') i++;

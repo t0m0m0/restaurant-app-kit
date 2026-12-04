@@ -239,6 +239,12 @@ function checkSegment(seg, cwd) {
 
   const g = gitArgs(seg.tokens);
   if (g) {
+    // git -C <dir> のパスは、その場所から読む
+    // 作業ディレクトリがわからないときの相対の -C は、わからないまま(相対パスを守る側に倒す)
+    if (g.dir && (CWD != null || path.isAbsolute(g.dir))) {
+      cwd = path.resolve(cwd, g.dir);
+      CWD = cwd;
+    }
     const args = g.args;
     const dd = args.indexOf('--');
     const paths = dd === -1 ? positionals(args) : args.slice(dd + 1);
@@ -249,7 +255,7 @@ function checkSegment(seg, cwd) {
       const fromRef = args.some((a) => a === '--source' || a.startsWith('--source=') || a === '-s') || (dd > 0 && positionals(args.slice(0, dd)).length > 0);
       if (fromRef && paths.some((p) => p === '.' || /[*?]/.test(p) || !path.extname(p))) deny(`git ${g.sub} で別のコミットからディレクトリごと取り出す`);
     }
-    if (gitRewritesProtected(g.sub, args, g.dir ? path.resolve(cwd, g.dir) : cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
+    if (gitRewritesProtected(g.sub, args, cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
     if (g.sub === 'apply' || g.sub === 'am') {
       for (const f of positionals(args)) {
         try {

@@ -178,7 +178,9 @@ function checkGhApi(args, cwd) {
   if (/^(branches\/[^/]+\/protection|rulesets)(\/|$)/.test(rest) || rest === 'rulesets') {
     deny('ブランチの保護とルールセットは人が設定します。Claude は変えません');
   }
-  if (rest === '' && method === 'PATCH' && ('default_branch' in fields || /^allow_/.test(Object.keys(fields).join(',')))) {
+  // キーごとに見る(並び順で通らないように)
+  const MERGE_SETTING = /^(default_branch|allow_|squash_merge_|merge_commit_|delete_branch_on_merge)/;
+  if (rest === '' && method === 'PATCH' && Object.keys(fields).some((k) => MERGE_SETTING.test(k))) {
     deny('リポジトリの既定のブランチやマージの設定は人が変えます');
   }
 }
@@ -225,19 +227,33 @@ export function parseGh(tokens, envRepo) {
   };
 }
 
+// gh pr merge のうち、値を取るオプション
+const MERGE_VALUE_FLAGS = new Set(['--body', '-b', '--body-file', '-F', '--subject', '-t', '--author-email', '-A', '--match-head-commit']);
+
 function checkGhPr(sub, args, cwd, repoFlag, branch) {
   const repo = repoFlag ?? defaultRepo(cwd);
   if (sub === 'merge') {
     // 自動マージの解除はマージではないので通す
     if (args.includes('--disable-auto')) return;
-    let number = args.find((a) => /^\d+$/.test(a));
+    // 値を取るオプション(--body 123 など)の値を除いて、PR の指定を探す
+    const pos = [];
+    for (let i = 0; i < args.length; i++) {
+      if (MERGE_VALUE_FLAGS.has(args[i])) {
+        i++;
+        continue;
+      }
+      if (!args[i].startsWith('-')) pos.push(args[i]);
+    }
+    // 知らないオプションが値を取ると、PR の候補が2つ以上に見える。どれがマージされるか読めないので止める
+    if (pos.length !== 1) deny('gh pr merge には PR の番号か URL を1つだけ付けてください');
+    let number = /^\d+$/.test(pos[0]) ? pos[0] : undefined;
     let target = repo;
-    const url = args.map((a) => a.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/)).find(Boolean);
+    const url = pos[0].match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/);
     if (url) {
       target = url[1];
       number = url[2];
     }
-    if (!number) deny('gh pr merge には PR の番号を付けてください');
+    if (!number) deny('gh pr merge には PR の番号を付けてください(ブランチ名では指定しない)');
     const method = args.includes('--squash') || args.includes('-s') ? 'squash' : undefined;
     return gate(target, number, method);
   }
