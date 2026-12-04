@@ -1,7 +1,7 @@
 // ブランド辞書の一覧。同梱の辞書のブランド名を並べ、入力した文字で絞り込める。
 // 辞書は見るだけで、足したり消したりはしない。店舗データは出さないのでクレジットも出さない
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, FlatList, View } from 'react-native';
 
 import { NavigationRow, Section } from '@/components/grouped-list';
@@ -24,12 +24,17 @@ export default function BrandDictionaryScreen() {
     : `${BRAND_NAMES.length}ブランド`;
 
   // 件数の行の accessibilityLiveRegion は Android と Web でしか読まれないので、iOS では読み上げを頼む。
-  // 1文字ごとに読まないよう、入力が止まってから読む
+  // 1文字ごとに読まないよう、入力が止まってから読む。絞り込みを消して全件に戻ったときも読む。
+  // 開いたときと、最後に読んだ件数から変わっていないときは読まない
+  const announcedCount = useRef(countText);
   useEffect(() => {
-    if (process.env.EXPO_OS !== 'ios' || !filtering) return;
-    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(countText), 600);
+    if (process.env.EXPO_OS !== 'ios' || countText === announcedCount.current) return;
+    const timer = setTimeout(() => {
+      announcedCount.current = countText;
+      AccessibilityInfo.announceForAccessibility(countText);
+    }, 600);
     return () => clearTimeout(timer);
-  }, [countText, filtering]);
+  }, [countText]);
 
   return (
     <FlatList
@@ -46,7 +51,7 @@ export default function BrandDictionaryScreen() {
       ListHeaderComponent={
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
-            店名から支店名を除いた名前が、ここにあるブランド名で始まる店は、店の数によらずチェーン店として外します。
+            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。「チェーンではない」と訂正したブランドは外しません。
           </ThemedText>
           <TextField
             label="ブランド名で絞り込む"
