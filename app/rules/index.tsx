@@ -149,19 +149,6 @@ export default function RulesScreen() {
           openHint="しきい値と訂正したブランドの画面を開きます"
         />
       </Section>
-
-      <Section title="このアプリについて">
-        <NavigationRow
-          label="このアプリの収益について"
-          onPress={() => router.push('/about-revenue')}
-        />
-        <NavigationRow
-          label="プライバシーポリシー"
-          onPress={() => router.push('/privacy')}
-        />
-        <NavigationRow label="問い合わせ" onPress={() => router.push('/support')} />
-        <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
-      </Section>
     </ScrollView>
   );
 }
