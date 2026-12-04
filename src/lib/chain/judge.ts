@@ -18,12 +18,12 @@ export type ChainKnowledge = {
   dictionary: ReadonlySet<string>;
   /** ブランド名で検索したときの総件数(results_available) */
   counts: ReadonlyMap<string, number>;
-  /** ユーザーが「チェーンではない」と訂正したブランド */
+  /** ユーザーが「検索結果に表示する」と訂正したブランド */
   notChain: ReadonlySet<string>;
 };
 
 export type ChainJudgement =
-  /** ユーザーが「チェーンではない」と訂正した */
+  /** ユーザーが「検索結果に表示する」と訂正した */
   | { isChain: false; reason: 'corrected' }
   /** 同梱の辞書に一致した */
   | { isChain: true; reason: 'dictionary' }

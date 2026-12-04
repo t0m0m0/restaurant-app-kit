@@ -1,6 +1,6 @@
 // 除外の内訳。ルールごとの件数と、そのルールで外れた店の名前を出す。ここからルールをオフにできる。
 // 予算の上限で外した店は検索条件による絞り込みなので、ここには出さない。
-// チェーン店のルールで外れた店には判定の理由を出し、ブランドごとに「チェーンではない」と訂正できる
+// チェーン店のルールで外れた店には判定の理由を出し、ブランドごとに「検索結果に表示する」と訂正できる
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
@@ -38,7 +38,7 @@ export default function ExclusionsScreen() {
   const { rules, setEnabled } = useExclusionRules();
   const { query, breakdown, fetchedCount } = useFilteredSearch(params);
   const { knowledge, setNotChain } = useChainVerdicts();
-  // 「チェーンではない」と訂正した直後に出す、取り消しのバー
+  // 「検索結果に表示する」と訂正した直後に出す、取り消しのバー
   const [corrected, setCorrected] = useState<string | null>(null);
 
   function correct(brand: string) {
@@ -193,7 +193,7 @@ export default function ExclusionsScreen() {
       />
       {corrected ? (
         <UndoBar
-          message={`「${corrected}」をチェーンではないとしました`}
+          message={`「${corrected}」を検索結果に表示するとしました`}
           onUndo={() => {
             setNotChain(corrected, false);
             setCorrected(null);
@@ -205,13 +205,13 @@ export default function ExclusionsScreen() {
   );
 }
 
-/** ブランドを「チェーンではない」と訂正するボタン。店の行のすぐ下に置く */
+/** ブランドを「検索結果に表示する」と訂正するボタン。店の行のすぐ下に置く */
 function CorrectChainButton({ brand, onPress }: { brand: string; onPress: (brand: string) => void }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`「${brand}」はチェーンではない`}
+      accessibilityLabel={`「${brand}」は検索結果に表示する`}
       accessibilityHint="このブランドの店を、チェーン店として外さないようにします"
       onPress={() => onPress(brand)}
       style={({ pressed }) => ({
@@ -222,7 +222,7 @@ function CorrectChainButton({ brand, onPress }: { brand: string; onPress: (brand
         backgroundColor: pressed ? colors.placeholder : undefined,
       })}
     >
-      <ThemedText style={{ color: colors.tint }}>{`「${brand}」はチェーンではない`}</ThemedText>
+      <ThemedText style={{ color: colors.tint }}>{`「${brand}」は検索結果に表示する`}</ThemedText>
     </Pressable>
   );
 }

@@ -1,4 +1,4 @@
-// チェーン除外のルールの編集。しきい値と、「チェーンではない」と訂正したブランドの一覧
+// チェーン除外のルールの編集。しきい値と、「検索結果に表示する」と訂正したブランドの一覧
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -29,7 +29,7 @@ export function ChainRuleForm({
   function toggle(brand: string, notChain: boolean) {
     setNotChain(brand, notChain);
     AccessibilityInfo.announceForAccessibility(
-      notChain ? `${brand}をチェーンではないとしました` : `${brand}の訂正を取り消しました`,
+      notChain ? `${brand}を検索結果に表示するとしました` : `${brand}の訂正を取り消しました`,
     );
   }
 
@@ -62,8 +62,8 @@ export function ChainRuleForm({
       </Section>
 
       <Section
-        title="チェーンではないブランド"
-        footer="除外の内訳で「チェーンではない」を押したブランドです。スイッチを切ると、またチェーン店として判定します。"
+        title="検索結果に表示するブランド"
+        footer="除外の内訳で「検索結果に表示する」を押したブランドです。スイッチを切ると、またチェーン店として判定します。"
       >
         {corrected.length === 0 ? (
           <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
@@ -74,7 +74,7 @@ export function ChainRuleForm({
           <ToggleRow
             key={record.key}
             label={record.brand}
-            accessibilityLabel={`${record.brand}をチェーンではないとする`}
+            accessibilityLabel={`${record.brand}を検索結果に表示するとする`}
             value={record.notChain}
             onValueChange={(v) => toggle(record.brand, v)}
           />
