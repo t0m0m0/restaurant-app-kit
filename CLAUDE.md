@@ -28,7 +28,7 @@
   - 人のレビューで変更を求められていない
   - `develop` と競合していない
   - 画面のファイルを変えた PR は、`docs/a11y/` のレビューの記録も変えている
-- マージの前に `node scripts/merge-gate.mjs <PR番号>` で条件を確かめる。マージの呼び出しはフック(`.claude/hooks/git-guard.mjs`)も同じ条件で止める
+- マージの前に `node scripts/merge-gate.mjs <PR番号>` で条件を確かめる。マージは、出力された head に固定して `gh pr merge <PR番号> --squash --match-head-commit <head>` で行う(自動マージは使わない)。マージの呼び出しはフック(`.claude/hooks/git-guard.mjs`)も同じ条件で止める
 - 指摘や CI の失敗が残っているときはマージせず、直すか、直せない理由を伝える
 - リリースは `develop` から `main` への PR で行う。`main` にマージされると Web 版が本番にデプロイされる(`.github/workflows/deploy.yml`)ので、この PR は作ってよいがマージはしない。マージは私が行う
 

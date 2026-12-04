@@ -158,14 +158,22 @@ export function gather(repo, number) {
   };
 }
 
-/** gh でつまずいたときも「マージしてよい」にはしない */
-export function checkMergeable(repo, number) {
+/**
+ * マージできない理由の一覧と、確かめた head のコミット。gh でつまずいたときも「マージしてよい」にはしない。
+ * マージは、この head に固定して行う(確かめたあとに push された別のコミットをマージしない)
+ */
+export function checkMergeableAt(repo, number) {
   try {
-    return evaluate(gather(repo, number));
+    const g = gather(repo, number);
+    return { reasons: evaluate(g), head: g.pr.head?.sha ?? null };
   } catch (e) {
     const detail = e.stderr ? String(e.stderr).trim() : e.message;
-    return [`PR #${number} の状態を GitHub から読めませんでした: ${detail}`];
+    return { reasons: [`PR #${number} の状態を GitHub から読めませんでした: ${detail}`], head: null };
   }
+}
+
+export function checkMergeable(repo, number) {
+  return checkMergeableAt(repo, number).reasons;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -175,9 +183,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('使い方: node scripts/merge-gate.mjs <PR番号> [owner/repo]');
     process.exit(1);
   }
-  const reasons = checkMergeable(repo, number);
+  const { reasons, head } = checkMergeableAt(repo, number);
   if (reasons.length === 0) {
-    console.log(`merge-gate: ${repo}#${number} はマージの条件を満たしています`);
+    console.log(`merge-gate: ${repo}#${number} はマージの条件を満たしています(head ${head})`);
+    console.log(`マージ: gh pr merge ${number} --squash --match-head-commit ${head}`);
     process.exit(0);
   }
   console.log(`merge-gate: ${repo}#${number} はまだマージできません`);

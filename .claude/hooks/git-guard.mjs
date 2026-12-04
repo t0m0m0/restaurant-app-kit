@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
-import { checkMergeable, defaultRepo } from '../../scripts/merge-gate.mjs';
+import { checkMergeableAt, defaultRepo } from '../../scripts/merge-gate.mjs';
 
 const PROTECTED = new Set(['main', 'develop']);
 const RELEASE_HEAD = 'develop';
@@ -43,13 +43,23 @@ function checkPrTarget(base, head) {
   if (PROTECTED.has(head)) deny(`${head} を head にした PR は作れません。${WORK_BASE} から作業ブランチを切ってください`);
 }
 
-function gate(repo, number, mergeMethod) {
+// sha: マージする head を固定する値(gh pr merge --match-head-commit、REST の sha)。
+// 確かめた head と同じでなければ止める。確かめたあとに push された別のコミットをマージしないため
+function gate(repo, number, mergeMethod, sha) {
   if (mergeMethod !== 'squash') deny('マージは squash で行います(merge_method=squash を付けてください)');
-  const reasons = checkMergeable(repo, number);
+  const { reasons, head } = checkMergeableAt(repo, number);
   if (reasons.length) {
     deny(`PR #${number} はまだマージできません。\n${reasons.map((r) => `- ${r}`).join('\n')}\n直すか、直せない理由を伝えてください`);
   }
+  if (!sha || sha !== head) {
+    deny(
+      `マージする head を、確かめたコミットに固定してください(${sha ? `指定 ${sha}、` : ''}確かめた head ${head})。\n` +
+        `gh pr merge ${number} --squash --match-head-commit ${head}(REST なら sha=${head})`,
+    );
+  }
 }
+
+const AUTO_MERGE_MESSAGE = '自動マージは、あとで条件を確かめていない head がマージされうるので使いません。条件を満たしてから gh pr merge --squash --match-head-commit <head> でマージしてください';
 
 // ---- gh api ----
 const GH_API_VALUE_FLAGS = new Set(['-X', '--method', '-f', '--raw-field', '-F', '--field', '-H', '--header', '--input', '-q', '--jq', '-t', '--template', '--hostname', '-p', '--preview', '--cache']);
@@ -173,11 +183,11 @@ function checkGhApi(args, cwd, stdin, branch) {
 
   let r;
   if ((r = rest.match(/^pulls\/(\d+)\/merge$/))) {
-    return gate(repo, r[1], fields.merge_method);
+    return gate(repo, r[1], fields.merge_method, fields.sha);
   }
   if ((r = rest.match(/^pulls\/(\d+)\/(?:ccr\/)?auto_merge$/))) {
     if (method === 'DELETE') return;
-    return gate(repo, r[1], fields.merge_method);
+    deny(AUTO_MERGE_MESSAGE);
   }
   if (rest === 'pulls' && method === 'POST') {
     return checkPrTarget(fields.base, fields.head);
@@ -213,14 +223,26 @@ function checkGhApi(args, cwd, stdin, branch) {
 }
 
 // ---- gh pr ----
-function flagValue(args, names) {
+/**
+ * names のオプションの値を読む。valueFlags(値を取るオプション)の値は飛ばすので、
+ * --body --base=develop の --base=develop は本文として読む。同じオプションが2つあれば gh と同じく後のものが効く
+ */
+function flagValue(args, names, valueFlags = new Set()) {
+  let value;
   for (let i = 0; i < args.length; i++) {
-    for (const n of names) {
-      if (args[i] === n) return args[i + 1];
-      if (args[i].startsWith(`${n}=`)) return args[i].slice(n.length + 1);
+    const a = args[i];
+    if (names.includes(a)) {
+      value = args[++i];
+      continue;
     }
+    const n = names.find((x) => a.startsWith(x.startsWith('--') ? `${x}=` : x) && a !== x);
+    if (n) {
+      value = a.slice(n.length + (n.startsWith('--') ? 1 : 0));
+      continue;
+    }
+    if (valueFlags.has(a)) i++;
   }
-  return undefined;
+  return value;
 }
 
 /**
@@ -314,13 +336,15 @@ function checkGhPr(sub, args, cwd, repoFlag, branch) {
     if (!number) deny('gh pr merge には PR の番号を付けてください(ブランチ名では指定しない)');
     // マージの方法も、値を除いたオプションから読む(--body --squash の --squash は本文)
     const method = flags.includes('--squash') || flags.includes('-s') ? 'squash' : undefined;
-    return gate(target, number, method);
+    if (flags.includes('--auto')) deny(AUTO_MERGE_MESSAGE);
+    return gate(target, number, method, flagValue(args, ['--match-head-commit'], MERGE_VALUE_FLAGS));
   }
   if (sub === 'create') {
-    return checkPrTarget(flagValue(args, ['--base', '-B']), flagValue(args, ['--head', '-H']) ?? branch);
+    const vf = new Set(GH_VALUE_FLAGS['pr create']);
+    return checkPrTarget(flagValue(args, ['--base', '-B'], vf), flagValue(args, ['--head', '-H'], vf) ?? branch);
   }
   if (sub === 'edit') {
-    const base = flagValue(args, ['--base', '-B']);
+    const base = flagValue(args, ['--base', '-B'], new Set(GH_VALUE_FLAGS['pr edit']));
     if (base && branchName(base) !== WORK_BASE) deny(`PR のマージ先は ${WORK_BASE} にしてください`);
   }
 }
@@ -371,8 +395,12 @@ function checkGitPush(args, current, dir, globalConfig = []) {
   for (const spec of refspecs) checkRefspec(spec, current);
 }
 
+// シェルの変数やコマンド置換。フックからは展開した値がわからない
+const UNEXPANDED = /[$`]/;
+
 function checkRefspec(raw, current) {
   const spec = String(raw).replace(/^\+/, '');
+  if (UNEXPANDED.test(spec)) deny(`push する refspec(${raw})に変数やコマンド置換があり、行き先を確かめられません。ブランチ名を直接書いてください`);
   // refs/heads/*:refs/heads/* や : は、どのブランチが push されるか一つずつ確かめられない
   if (spec.includes('*') || spec === ':' || spec === '') deny(`ワイルドカードや : の refspec(${raw})での push はしません。作業ブランチを名前で push してください`);
   const dest = spec.includes(':') ? spec.slice(spec.indexOf(':') + 1) : spec === 'HEAD' || spec === '@' ? current : spec;
@@ -411,12 +439,12 @@ const NEW_BRANCH_FLAGS = new Set(['-b', '-B', '-c', '-C', '--orphan']);
 /** git checkout / switch の行き先。ブランチを変えないなら undefined、読めなければ UNKNOWN */
 export function switchTarget(sub, args, dir) {
   const i = args.findIndex((a) => NEW_BRANCH_FLAGS.has(a));
-  if (i !== -1) return args[i + 1] ?? UNKNOWN;
+  if (i !== -1) return args[i + 1] == null || UNEXPANDED.test(args[i + 1]) ? UNKNOWN : args[i + 1];
   if (args.includes('--')) return undefined; // git checkout [<ref>] -- <path> はファイルの取り出し
   if (args.includes('--detach') || (sub === 'switch' && args.includes('-d'))) return 'HEAD';
   const pos = args.filter((a) => a === '-' || !a.startsWith('-'));
   if (pos.length === 0) return undefined;
-  if (pos[0] === '-' || pos[0].startsWith('@{')) return UNKNOWN;
+  if (pos[0] === '-' || pos[0].startsWith('@{') || UNEXPANDED.test(pos[0])) return UNKNOWN;
   if (sub === 'checkout') {
     // git checkout <名前> は、名前がコミットを指せばブランチの切り替え、そうでなくパス(ファイルかディレクトリ)があれば取り出し
     let isRef = false;
@@ -536,11 +564,9 @@ function checkMcp(toolName, input, cwd) {
   const repo = input.owner && input.repo ? `${input.owner}/${input.repo}` : defaultRepo(cwd);
   if (name === 'merge_pull_request') {
     const number = input.pullNumber ?? input.pull_number ?? input.number;
-    return gate(repo, number, input.merge_method ?? input.mergeMethod);
+    return gate(repo, number, input.merge_method ?? input.mergeMethod, input.sha ?? input.expected_head_sha);
   }
-  if (name === 'enable_pr_auto_merge' || name === 'enable_auto_merge') {
-    return gate(repo, input.pullNumber ?? input.pull_number, input.merge_method ?? input.mergeMethod);
-  }
+  if (name === 'enable_pr_auto_merge' || name === 'enable_auto_merge') deny(AUTO_MERGE_MESSAGE);
   if (name === 'create_pull_request') return checkPrTarget(input.base, input.head);
   if (name === 'update_pull_request' && input.base && branchName(input.base) !== WORK_BASE) {
     deny(`PR のマージ先は ${WORK_BASE} にしてください`);

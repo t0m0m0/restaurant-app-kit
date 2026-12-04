@@ -118,7 +118,8 @@ export function parseCommand(command) {
   const pushToken = () => {
     if (!has) return;
     if (pendingRedirect) {
-      redirects.push(cur);
+      // >&2 や >&- はファイル記述子の複製と閉じること。>&file はファイルへの書き込み
+      if (!(pendingRedirect === 'dup' && /^(\d+|-)$/.test(cur))) redirects.push(cur);
       pendingRedirect = false;
     } else if (pendingInput) {
       inputs.push(cur);
@@ -274,9 +275,9 @@ export function parseCommand(command) {
       }
       while (s[i + 1] === '>' || s[i + 1] === '|') i++;
       if (s[i + 1] === '&') {
-        // >&2 のようなファイル記述子への複製は書き込み先ではない
+        // >&2 のようなファイル記述子への複製は書き込み先ではない。>&file は書き込み先(pushToken で分ける)
         i++;
-        while (i + 1 < s.length && /\d/.test(s[i + 1])) i++;
+        pendingRedirect = 'dup';
         continue;
       }
       pendingRedirect = true;
