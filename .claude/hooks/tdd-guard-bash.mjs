@@ -163,6 +163,49 @@ function gitRewritesProtected(sub, args, cwd) {
   return false;
 }
 
+const CHECKOUT_VALUE_FLAGS = new Set(['-b', '-B', '--orphan', '--pathspec-from-file', '--conflict', '-s', '--source']);
+const valuePositionals = (args) => {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (CHECKOUT_VALUE_FLAGS.has(args[i])) {
+      i++;
+      continue;
+    }
+    if (!args[i].startsWith('-')) out.push(args[i]);
+  }
+  return out;
+};
+const isCommit = (cwd, ref) => gitOut(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) != null;
+
+/**
+ * git checkout / restore が作業ツリーに書き戻すもの。{ source(なければインデックス), paths }。
+ * 作業ツリーを書かない形(ブランチの切り替え、restore --staged だけ)は null
+ */
+function restoreTarget(sub, args, pfPaths, cwd) {
+  const has = (...n) => args.some((a) => n.includes(a));
+  const dd = args.indexOf('--');
+  if (sub === 'restore') {
+    if (has('--staged', '-S') && !has('--worktree', '-W')) return null;
+    const si = args.findIndex((a) => a === '-s' || a === '--source');
+    const sEq = args.find((a) => a.startsWith('--source=') || /^-s./.test(a));
+    const source = si !== -1 ? args[si + 1] : sEq ? sEq.replace(/^--source=|^-s/, '') : null;
+    const paths = [...(dd === -1 ? valuePositionals(args) : args.slice(dd + 1)), ...pfPaths];
+    return paths.length ? { source, paths } : null;
+  }
+  if (has('-b', '-B', '--orphan')) return null;
+  if (dd !== -1) {
+    const before = valuePositionals(args.slice(0, dd));
+    return { source: before[0] ?? null, paths: [...args.slice(dd + 1), ...pfPaths] };
+  }
+  const pos = valuePositionals(args);
+  if (pos.length && isCommit(cwd, pos[0])) {
+    const paths = [...pos.slice(1), ...pfPaths];
+    return paths.length ? { source: pos[0], paths } : null; // ref だけならブランチの切り替え
+  }
+  const paths = [...pos, ...pfPaths];
+  return paths.length ? { source: null, paths } : null;
+}
+
 function touchesProtected(arg, cwd) {
   if (isProtected(arg)) return true;
   let paths = [arg];
@@ -279,6 +322,7 @@ function checkSegment(seg, cwd) {
     const dd = args.indexOf('--');
     const paths = dd === -1 ? positionals(args.filter((a, k) => args[k - 1] !== '--pathspec-from-file')) : args.slice(dd + 1);
     // --pathspec-from-file のパスも読む(- は標準入力)。読めなければ守るファイルを含むとみなす
+    const pfPaths = [];
     const pfIdx = args.findIndex((a) => a === '--pathspec-from-file' || a.startsWith('--pathspec-from-file='));
     if (pfIdx !== -1) {
       const pf = args[pfIdx].includes('=') ? args[pfIdx].slice(args[pfIdx].indexOf('=') + 1) : args[pfIdx + 1];
@@ -302,15 +346,19 @@ function checkSegment(seg, cwd) {
       if (text == null) {
         if (['rm', 'mv', 'checkout', 'restore'].includes(g.sub)) deny(`git ${g.sub} --pathspec-from-file のパスを読めない`);
       } else {
-        paths.push(...text.split(args.includes('--pathspec-file-nul') ? '\0' : /\r?\n/).filter(Boolean));
+        pfPaths.push(...text.split(args.includes('--pathspec-file-nul') ? '\0' : /\r?\n/).filter(Boolean));
+        paths.push(...pfPaths);
       }
     }
     if (['rm', 'mv'].includes(g.sub) && paths.some((p) => touchesProtected(p, cwd))) deny(`git ${g.sub}`);
     if (['checkout', 'restore'].includes(g.sub)) {
       if (paths.some(isProtected)) deny(`git ${g.sub} でテストファイルを差し替える`);
-      // 別のコミットから、テストを含むディレクトリごと取り出すのも止める
-      const fromRef = args.some((a) => a === '--source' || a.startsWith('--source=') || a === '-s') || (dd > 0 && positionals(args.slice(0, dd)).length > 0);
-      if (fromRef && paths.some((p) => p === '.' || /[*?]/.test(p) || !path.extname(p))) deny(`git ${g.sub} で別のコミットからディレクトリごと取り出す`);
+      // ディレクトリやグロブで取り出すとき、書き換わるファイルを git に出させて確かめる
+      const target = restoreTarget(g.sub, args, pfPaths, cwd);
+      if (target) {
+        const diff = ['diff', '--name-only', ...(target.source ? [target.source] : []), '--', ...target.paths];
+        if (listsProtected(cwd, diff)) deny(`git ${g.sub} でテストファイルを差し替える(ディレクトリやグロブの中のテスト)`);
+      }
     }
     if (gitRewritesProtected(g.sub, args, cwd)) deny(`git ${g.sub} でテストファイルを書き換える`);
     if (g.sub === 'apply' || g.sub === 'am') {

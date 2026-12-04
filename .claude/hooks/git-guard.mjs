@@ -411,6 +411,11 @@ function check(command, startCwd) {
       }
       checkGhApi(gh.afterGroup, cwd, stdin, branchOf(cwd));
     }
+    if (gh.group === 'repo' && gh.sub === 'edit') {
+      // マージの方法、既定のブランチ、マージ後のブランチ削除などの設定は人が変える
+      const SETTING_FLAGS = /^--(enable-(squash|merge|rebase)-(merge|commit)|enable-merge-commit|enable-auto-merge|delete-branch-on-merge|default-branch|allow-update-branch|enable-rebase-merge|enable-squash-merge)(=|$)/;
+      if (gh.args.some((a) => SETTING_FLAGS.test(a))) deny('リポジトリの既定のブランチやマージの設定は人が変えます');
+    }
     if (gh.group === 'pr') {
       const b = branchOf(cwd);
       checkGhPr(gh.sub, gh.args, cwd, gh.repo, b === UNKNOWN ? null : b);
