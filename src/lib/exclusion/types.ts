@@ -8,7 +8,7 @@ export type KeywordRule = { id: string; type: 'keyword'; value: string; enabled:
 export type ShopIdRule = { id: string; type: 'shop_id'; value: string; label: string; enabled: boolean };
 
 /** チェーン店を除外する(判定はフェーズ3) */
-export type ChainRule = { id: string; type: 'chain'; threshold: number; enabled: boolean };
+export type ChainRule = { id: string; type: 'chain'; enabled: boolean };
 
 export type ExclusionRule = KeywordRule | ShopIdRule | ChainRule;
 
@@ -17,7 +17,7 @@ export type ExclusionRule = KeywordRule | ShopIdRule | ChainRule;
  * - isChain: チェーン判定(フェーズ3)。渡さなければ chain ルールでは何も外さない
  */
 export type ExclusionContext = {
-  isChain?: (shop: Shop, threshold: number) => boolean;
+  isChain?: (shop: Shop) => boolean;
 };
 
 export type ExcludedShop = { shop: Shop; ruleIds: string[] };

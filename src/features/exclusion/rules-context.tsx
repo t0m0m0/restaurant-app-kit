@@ -77,13 +77,15 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
       }
       if (!cancelled) {
         // 読み込みの前に受けた変更を、読み込んだルールに当て直す
-        const merged = pending.current.reduce((rs, update) => update(rs), saved);
+        // キーワードと店のルールにオンオフはない。以前にオフにしたまま残っているものは使われていなかったので、捨てる
+        const active = saved.filter((r) => r.type === 'chain' || r.enabled);
+        const merged = pending.current.reduce((rs, update) => update(rs), active);
         const hadPending = pending.current.length > 0;
         pending.current = [];
         loadedRef.current = true;
         setRules(merged);
         setLoaded(true);
-        if (hadPending && opened) {
+        if ((hadPending || active.length !== saved.length) && opened) {
           // persist は db.current を待つので、この関数が返したあとに保存される
           persist(merged);
         }

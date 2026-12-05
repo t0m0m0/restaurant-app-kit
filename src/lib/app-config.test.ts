@@ -64,6 +64,20 @@ describe('parseAppConfig', () => {
     expect(config.affiliate.affiliateId).toBeUndefined();
     expect(config.affiliate.disclosureText).toBeUndefined();
   });
+
+  test('vos が文字列なら使う', () => {
+    const value = { affiliate: { ...ON.affiliate, vos: 'nhppvccp99002' } };
+
+    expect(parseAppConfig(value).affiliate.vos).toBe('nhppvccp99002');
+  });
+
+  test('文字列でない vos は捨てる', () => {
+    for (const vos of [123, null, { v: 'x' }, ['nhppvccp99002']]) {
+      const config = parseAppConfig({ affiliate: { ...ON.affiliate, vos } });
+      expect(config.affiliate.enabled).toBe(true);
+      expect(config.affiliate.vos).toBeUndefined();
+    }
+  });
 });
 
 describe('fetchAppConfig: 取得に失敗したらアフィリエイトオフとして扱う', () => {

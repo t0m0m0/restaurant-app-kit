@@ -1,3 +1,6 @@
+// ボタン(Material 3 の Common button)。見た目は React Native Paper の Button にそろえ、作りは Pressable にしている。
+// Paper の Button は文言を1行に固定するので、文字を大きくしたときに「ホットペッパーで予約する」が切れるため。
+// primary は塗り(Filled)、secondary は控えめな塗り(Tonal)、destructive は枠線とエラーの色(Outlined)
 import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
 import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
@@ -9,11 +12,15 @@ type Variant = 'primary' | 'secondary' | 'destructive';
 function variantColors(colors: Colors, variant: Variant) {
   switch (variant) {
     case 'primary':
-      return { backgroundColor: colors.tint, color: colors.onTint };
+      return { backgroundColor: colors.tint, color: colors.onTint, borderColor: 'transparent' };
     case 'secondary':
-      return { backgroundColor: colors.groupedRow, color: colors.tint };
+      return {
+        backgroundColor: colors.secondaryContainer,
+        color: colors.onSecondaryContainer,
+        borderColor: 'transparent',
+      };
     case 'destructive':
-      return { backgroundColor: colors.groupedRow, color: colors.error };
+      return { backgroundColor: 'transparent', color: colors.error, borderColor: colors.outline };
   }
 }
 
@@ -46,15 +53,17 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         {
+          // 文字が大きいときに折り返せるよう、高さは固定せず最小の高さだけ決める
           minHeight: minTouchSize,
           paddingVertical: spacing.sm,
-          paddingHorizontal: spacing.md,
-          borderRadius: radius.md,
-          borderCurve: 'continuous',
+          paddingHorizontal: spacing.lg,
+          borderRadius: radius.full,
+          borderWidth: 1,
+          borderColor: colors.borderColor,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: colors.backgroundColor,
-          opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
+          opacity: disabled ? 0.38 : pressed ? 0.8 : 1,
         },
         style,
       ]}
