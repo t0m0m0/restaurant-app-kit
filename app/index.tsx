@@ -132,6 +132,15 @@ export default function SearchScreen() {
           gap: spacing.lg,
         }}
       >
+        <Section title="除外">
+          <NavigationRow
+            label="除外ルール"
+            value={rulesSummary}
+            accessibilityHint="除外ルールの管理画面を開きます"
+            onPress={() => router.push('/rules')}
+          />
+        </Section>
+
         <Section title="場所" radioGroup>
           <ChoiceRow
             label="現在地の近く"
@@ -235,15 +244,6 @@ export default function SearchScreen() {
             />
           ) : null}
         </View>
-
-        <Section title="除外">
-          <NavigationRow
-            label="除外ルール"
-            value={rulesSummary}
-            accessibilityHint="除外ルールの管理画面を開きます"
-            onPress={() => router.push('/rules')}
-          />
-        </Section>
 
         <View style={{ gap: spacing.sm }}>
           <Button
