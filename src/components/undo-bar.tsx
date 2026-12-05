@@ -1,20 +1,21 @@
-// 操作の直後に出す「取り消す」のバー。時間では消さない(読み上げや操作に時間がかかる人のため)。
-// 閉じるボタンか、次の操作で消える
+// 操作の直後に出す「取り消す」のバー。React Native Paper の Snackbar を使う。
+// 時間では消さない(読み上げや操作に時間がかかる人のため)。閉じるボタンか、次の操作で消える。
+// Paper の action と閉じるアイコンは高さが 38 と 40 で、タップ領域の 48 に届かないので、中身はこちらで組む
 import { useEffect } from 'react';
-import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
+import { Button, IconButton, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   minTouchSize,
-  radius,
+  palette,
   readableWidth,
   spacing,
   stackBelowWidth,
+  type,
   useColors,
 } from '@/theme';
 
-import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 
 export function UndoBar({
@@ -28,12 +29,11 @@ export function UndoBar({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  // 文字が大きいときは、文言を1行目、ボタンを2行目に置く。
-  // 横に並べたままだと文言の欄が細くなり、1文字ずつ折り返してバーが画面の上まで伸びる
   const { width, fontScale } = useWindowDimensions();
+  // 文字が大きいときは、文言を1行目、ボタンを2行目に置く
   const stacked = width / fontScale < stackBelowWidth;
   // 広い画面では、一覧と同じ幅(readableWidth)の中に置く
-  const sideInset = Math.max(spacing.md, (width - readableWidth) / 2 + spacing.md);
+  const sideInset = Math.max(0, (width - readableWidth) / 2);
 
   // iOS は accessibilityLiveRegion が効かないので、出たことを読み上げる
   useEffect(() => {
@@ -41,67 +41,53 @@ export function UndoBar({
   }, [message]);
 
   return (
-    <Animated.View
-      entering={FadeIn.duration(150)}
-      exiting={FadeOut.duration(150)}
+    <Snackbar
+      visible
+      duration={Number.POSITIVE_INFINITY}
+      onDismiss={onClose}
       accessibilityLiveRegion="polite"
-      style={{
-        position: 'absolute',
+      wrapperStyle={{
         left: sideInset,
         right: sideInset,
-        bottom: insets.bottom + spacing.md,
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'stretch' : 'center',
-        columnGap: spacing.sm,
-        paddingLeft: spacing.md,
-        paddingVertical: spacing.xs,
-        borderRadius: radius.md,
-        borderCurve: 'continuous',
-        backgroundColor: colors.groupedRow,
-        borderWidth: 1,
-        borderColor: colors.separator,
-        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.18)',
+        bottom: insets.bottom + spacing.sm,
       }}
+      contentStyle={{ marginLeft: spacing.md, marginRight: spacing.xs, marginVertical: spacing.xs }}
     >
-      <ThemedText
-        style={[
-          { paddingVertical: spacing.sm },
-          stacked ? { paddingRight: spacing.md } : { flex: 1 },
-        ]}
+      <View
+        style={{
+          flexDirection: stacked ? 'column' : 'row',
+          alignItems: stacked ? 'stretch' : 'center',
+          columnGap: spacing.xs,
+        }}
       >
-        {message}
-      </ThemedText>
-      <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="取り消す"
-          onPress={onUndo}
-          style={({ pressed }) => ({
-            minHeight: minTouchSize,
-            justifyContent: 'center',
-            paddingHorizontal: spacing.sm,
-            opacity: pressed ? 0.6 : 1,
-          })}
+        <ThemedText
+          style={[
+            type.subhead,
+            { color: colors.inverseOnSurface, paddingVertical: spacing.sm },
+            stacked ? null : { flex: 1 },
+          ]}
         >
-          <ThemedText variant="headline" style={{ color: colors.tint }}>
+          {message}
+        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' }}>
+          <Button
+            mode="text"
+            textColor={palette['inverse-tint']}
+            onPress={onUndo}
+            accessibilityLabel="取り消す"
+            contentStyle={{ minHeight: minTouchSize }}
+          >
             取り消す
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="閉じる"
-          onPress={onClose}
-          style={({ pressed }) => ({
-            minHeight: minTouchSize,
-            minWidth: minTouchSize,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <Icon name="close" />
-        </Pressable>
+          </Button>
+          <IconButton
+            icon="close"
+            iconColor={palette['inverse-on-surface']}
+            accessibilityLabel="閉じる"
+            onPress={onClose}
+            style={{ width: minTouchSize, height: minTouchSize, margin: 0 }}
+          />
+        </View>
       </View>
-    </Animated.View>
+    </Snackbar>
   );
 }

@@ -1,21 +1,17 @@
-import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+// ボタン。React Native Paper の Button(Material 3)を使う。
+// primary は塗り(contained)、secondary は控えめな塗り(contained-tonal)、destructive は枠線とエラーの色
+import type { StyleProp, ViewStyle } from 'react-native';
+import { Button as PaperButton } from 'react-native-paper';
 
-import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
-
-import { ThemedText } from './themed-text';
+import { minTouchSize, spacing, type, useColors } from '@/theme';
 
 type Variant = 'primary' | 'secondary' | 'destructive';
 
-function variantColors(colors: Colors, variant: Variant) {
-  switch (variant) {
-    case 'primary':
-      return { backgroundColor: colors.tint, color: colors.onTint };
-    case 'secondary':
-      return { backgroundColor: colors.groupedRow, color: colors.tint };
-    case 'destructive':
-      return { backgroundColor: colors.groupedRow, color: colors.error };
-  }
-}
+const MODE = {
+  primary: 'contained',
+  secondary: 'contained-tonal',
+  destructive: 'outlined',
+} as const;
 
 export function Button({
   title,
@@ -34,38 +30,24 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 }) {
-  const colors = variantColors(useColors(), variant);
+  const colors = useColors();
   const inactive = disabled || loading;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PaperButton
+      mode={MODE[variant]}
+      loading={loading}
+      disabled={inactive}
+      onPress={onPress}
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [
-        {
-          minHeight: minTouchSize,
-          paddingVertical: spacing.sm,
-          paddingHorizontal: spacing.md,
-          borderRadius: radius.md,
-          borderCurve: 'continuous',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.backgroundColor,
-          opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-        },
-        style,
-      ]}
+      textColor={variant === 'destructive' ? String(colors.error) : undefined}
+      // 文字が大きいときに折り返せるよう、高さは固定せず最小の高さだけ決める
+      contentStyle={{ minHeight: minTouchSize, paddingVertical: spacing.xs }}
+      labelStyle={{ ...type.headline, marginVertical: spacing.sm, textAlign: 'center' }}
+      style={style}
     >
-      {loading ? (
-        <ActivityIndicator color={colors.color} />
-      ) : (
-        <ThemedText variant="headline" style={{ color: colors.color, textAlign: 'center' }}>
-          {title}
-        </ThemedText>
-      )}
-    </Pressable>
+      {title}
+    </PaperButton>
   );
 }

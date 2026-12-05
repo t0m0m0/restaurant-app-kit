@@ -26,6 +26,8 @@ export const type = {
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  /** 区切りの見出し(Material 3 の title-small)。色は tint */
+  sectionTitle: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;
@@ -37,4 +39,5 @@ export const textColor = {
   body: 'label',
   subhead: 'secondaryLabel',
   footnote: 'secondaryLabel',
+  sectionTitle: 'tint',
 } as const satisfies Record<TypeVariant, keyof Colors>;

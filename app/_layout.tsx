@@ -6,6 +6,7 @@ import { ThemeProvider } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { Appearance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { PaperProvider } from 'react-native-paper';
 
 import { SITE_NAME } from '@/components/site-name';
 import { WebHeaderTitle } from '@/components/web-document-title';
@@ -13,7 +14,14 @@ import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
-import { WebColorStyle, fonts, headingFontName, navigationTheme, useColors } from '@/theme';
+import {
+  WebColorStyle,
+  fonts,
+  headingFontName,
+  navigationTheme,
+  paperTheme,
+  useColors,
+} from '@/theme';
 
 if (process.env.EXPO_OS !== 'web') {
   Appearance.setColorScheme('light');
@@ -54,55 +62,57 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={navigationTheme}>
-        <WebColorStyle />
-        <QueryClientProvider client={queryClient}>
-          <ExclusionRulesProvider>
-            <ChainVerdictsProvider>
-              <SearchConditionsProvider>
-                <Stack
-                  screenOptions={{
-                    headerBackButtonDisplayMode: 'minimal',
-                    headerTitleStyle: headingStyle,
-                    headerLargeTitleStyle: headingStyle,
-                    contentStyle: { backgroundColor: colors.background },
-                    // Web ではヘッダーのタイトルをページの title にも使う
-                    headerTitle:
-                      process.env.EXPO_OS === 'web'
-                        ? (props) => <WebHeaderTitle {...props} />
-                        : undefined,
-                  }}
-                >
-                  <Stack.Screen
-                    name="index"
-                    options={{
-                      title: SITE_NAME,
-                      // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
-                      headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
+      <PaperProvider theme={paperTheme}>
+        <ThemeProvider value={navigationTheme}>
+          <WebColorStyle />
+          <QueryClientProvider client={queryClient}>
+            <ExclusionRulesProvider>
+              <ChainVerdictsProvider>
+                <SearchConditionsProvider>
+                  <Stack
+                    screenOptions={{
+                      headerBackButtonDisplayMode: 'minimal',
+                      headerTitleStyle: headingStyle,
+                      headerLargeTitleStyle: headingStyle,
+                      contentStyle: { backgroundColor: colors.background },
+                      // Web ではヘッダーのタイトルをページの title にも使う
+                      headerTitle:
+                        process.env.EXPO_OS === 'web'
+                          ? (props) => <WebHeaderTitle {...props} />
+                          : undefined,
                     }}
-                  />
-                  <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
-                  <Stack.Screen name="filters/[kind]" options={{ title: '絞り込み' }} />
-                  <Stack.Screen name="filters/flags" options={{ title: 'こだわり' }} />
-                  <Stack.Screen name="results" options={{ title: '検索結果' }} />
-                  <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
-                  <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
-                  <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
-                  <Stack.Screen name="rules/keywords" options={{ title: '除外するキーワード' }} />
-                  <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
-                  <Stack.Screen name="rules/brand-dictionary" options={{ title: 'ブランド辞書' }} />
-                  <Stack.Screen name="about" options={{ title: 'このアプリについて' }} />
-                  <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
-                  <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
-                  <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
-                  <Stack.Screen name="support" options={{ title: '問い合わせ' }} />
-                  <Stack.Screen name="+not-found" options={{ title: 'ページが見つかりません' }} />
-                </Stack>
-              </SearchConditionsProvider>
-            </ChainVerdictsProvider>
-          </ExclusionRulesProvider>
-        </QueryClientProvider>
-      </ThemeProvider>
+                  >
+                    <Stack.Screen
+                      name="index"
+                      options={{
+                        title: SITE_NAME,
+                        // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
+                        headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
+                      }}
+                    />
+                    <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
+                    <Stack.Screen name="filters/[kind]" options={{ title: '絞り込み' }} />
+                    <Stack.Screen name="filters/flags" options={{ title: 'こだわり' }} />
+                    <Stack.Screen name="results" options={{ title: '検索結果' }} />
+                    <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
+                    <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
+                    <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
+                    <Stack.Screen name="rules/keywords" options={{ title: '除外するキーワード' }} />
+                    <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
+                    <Stack.Screen name="rules/brand-dictionary" options={{ title: 'ブランド辞書' }} />
+                    <Stack.Screen name="about" options={{ title: 'このアプリについて' }} />
+                    <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
+                    <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
+                    <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
+                    <Stack.Screen name="support" options={{ title: '問い合わせ' }} />
+                    <Stack.Screen name="+not-found" options={{ title: 'ページが見つかりません' }} />
+                  </Stack>
+                </SearchConditionsProvider>
+              </ChainVerdictsProvider>
+            </ExclusionRulesProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </PaperProvider>
     </GestureHandlerRootView>
   );
 }

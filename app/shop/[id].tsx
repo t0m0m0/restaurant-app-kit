@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Card, Chip, Divider, Icon as PaperIcon } from 'react-native-paper';
 
 import { Button } from '@/components/button';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
@@ -20,6 +21,7 @@ import { sendReserveTap } from '@/lib/analytics';
 import { affiliateDisclosure, buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
 import {
+  palette,
   radius,
   readableContent,
   spacing,
@@ -29,14 +31,35 @@ import {
   wideReadableWidth,
 } from '@/theme';
 
-function InfoItem({ label, value }: { label: string; value?: string }) {
+const INFO_ICONS = {
+  ジャンル: 'silverware-fork-knife',
+  '予算(ディナー)': 'cash',
+  アクセス: 'walk',
+  住所: 'map-marker-outline',
+  営業時間: 'clock-outline',
+  定休日: 'calendar-remove-outline',
+} as const;
+
+/** 店の情報の1行。Material 3 のリストの行のように、左にアイコン、上に項目名、下に値を置く */
+function InfoItem({ label, value }: { label: keyof typeof INFO_ICONS; value?: string }) {
   if (!value) return null;
   return (
-    <View style={{ gap: spacing.xs }}>
-      <ThemedText variant="subhead" accessibilityRole="header">
-        {label}
-      </ThemedText>
-      <ThemedText selectable>{value}</ThemedText>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: spacing.md,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm + spacing.xs,
+      }}
+    >
+      <PaperIcon source={INFO_ICONS[label]} size={24} color={palette['secondary-label']} />
+      <View style={{ flex: 1, gap: spacing.xs }}>
+        <ThemedText variant="footnote" accessibilityRole="header">
+          {label}
+        </ThemedText>
+        <ThemedText selectable>{value}</ThemedText>
+      </View>
     </View>
   );
 }
@@ -179,7 +202,7 @@ export default function ShopScreen() {
                   // タブレットの幅で1段のときや、拡大したとき、横向きのときに、
                   // 写真が画面を占めてボタンが下に追いやられないようにする
                   maxHeight: Math.min(400, height / 2),
-                  borderRadius: radius.md,
+                  borderRadius: radius.lg,
                   backgroundColor: colors.placeholder,
                 }}
                 contentFit="cover"
@@ -195,6 +218,16 @@ export default function ShopScreen() {
             <ThemedText variant="title" accessibilityRole="header" selectable>
               {shop.name}
             </ThemedText>
+            {genre ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                {[shop.genre.name, shop.subGenre?.name].filter(Boolean).map((name) => (
+                  // 見た目だけのラベル。押せないので、読み上げでは文字として読ませる
+                  <Chip key={name} compact icon="silverware-fork-knife" accessibilityRole="text">
+                    {name}
+                  </Chip>
+                ))}
+              </View>
+            ) : null}
             {shop.catch ? <ThemedText selectable>{shop.catch}</ThemedText> : null}
           </View>
 
@@ -233,23 +266,25 @@ export default function ShopScreen() {
         </View>
 
         {/* 右の段(1段のときは下): 店の情報 */}
-        <View
-          style={{
-            flex: twoColumns ? 1 : undefined,
-            gap: spacing.md,
-            padding: spacing.md,
-            backgroundColor: colors.groupedRow,
-            borderRadius: radius.md,
-            borderCurve: 'continuous',
-          }}
-        >
-          <InfoItem label="ジャンル" value={genre || undefined} />
-          <InfoItem label="予算(ディナー)" value={budgetText(shop)} />
-          <InfoItem label="アクセス" value={shop.access} />
-          <InfoItem label="住所" value={shop.address} />
-          <InfoItem label="営業時間" value={shop.open} />
-          <InfoItem label="定休日" value={shop.close} />
-        </View>
+        <Card mode="contained" style={{ flex: twoColumns ? 1 : undefined, overflow: 'hidden' }}>
+          {(
+            [
+              ['ジャンル', genre || undefined],
+              ['予算(ディナー)', budgetText(shop)],
+              ['アクセス', shop.access],
+              ['住所', shop.address],
+              ['営業時間', shop.open],
+              ['定休日', shop.close],
+            ] as const
+          )
+            .filter(([, value]) => value)
+            .map(([label, value], i) => (
+              <View key={label}>
+                {i > 0 ? <Divider style={{ marginLeft: spacing.md + 24 + spacing.md }} /> : null}
+                <InfoItem label={label} value={value} />
+              </View>
+            ))}
+        </Card>
       </View>
 
       <CreditFooter withPhotoCredit={false} />
