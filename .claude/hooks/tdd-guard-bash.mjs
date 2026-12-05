@@ -18,8 +18,9 @@ let CWD = process.cwd();
 // export GIT_WORK_TREE=... など、あとの git すべてに効く作業ツリーの選び方がコマンドにあるか
 let EXPORTS_SELECTOR = false;
 const isProtected = (p) => {
-  // 展開できない変数やコマンド置換が残るパスは、どこを指すかわからないので守る対象とみなす
-  if (/[$`]/.test(String(p))) return true;
+  // 展開できない変数やコマンド置換が残るパスは、どこを指すかわからないので守る対象とみなす。
+  // ただし、その前までがプロジェクトの外を指す絶対パスなら通す(/tmp/.../out-$name.csv など)
+  if (/[$`]/.test(String(p))) return !literalPrefixOutsideProject(String(p));
   // 同じコマンドの中の cd の行き先がわからないときは、相対パスを守る対象とみなす(止める側に倒す)
   if (CWD == null) return !path.isAbsolute(String(p)) || isProtectedAbs(String(p));
   return isProtectedAbs(path.resolve(CWD, String(p)));
@@ -37,6 +38,29 @@ const relProtected = (root, abs) => {
   const rel = path.relative(root, abs).split(path.sep).join('/');
   return !(rel.startsWith('..') || path.isAbsolute(rel)) && PROTECTED.test(rel);
 };
+/**
+ * 変数やコマンド置換を含むパスについて、最初の $ や ` より前(展開しなくてもわかる部分)が、
+ * プロジェクトの外のディレクトリを指すか。
+ * - 前の部分が絶対パスで、.. を含まないこと
+ * - その部分のディレクトリが、プロジェクトの中でも、プロジェクトを含む親(/home/user など)でもないこと。
+ *   親だと、変数の中身しだいでプロジェクトの中を指せるため。シンボリックリンクをたどった行き先でも見る
+ * 変数の中身に .. が入ればプロジェクトの中に戻れるが、それはわざと回避するときだけなので許す
+ */
+function literalPrefixOutsideProject(p) {
+  const prefix = p.slice(0, p.search(/[$`]/));
+  if (!path.isAbsolute(prefix) || prefix.split('/').includes('..')) return false;
+  // 「/tmp/out-$x」なら /tmp、「/tmp/dir/$x」なら /tmp/dir。末尾の語の途中で切れていれば、その語は含めない
+  const dir = prefix.endsWith('/') ? path.resolve(prefix) : path.dirname(path.resolve(prefix));
+  const related = (a, b) => {
+    const rel = path.relative(a, b);
+    return rel === '' || !(rel.startsWith('..') || path.isAbsolute(rel));
+  };
+  const overlaps = (d, root) => related(root, d) || related(d, root);
+  const roots = [PROJECT, realTarget(PROJECT)];
+  const dirs = [dir, realTarget(dir)];
+  return !dirs.some((d) => roots.some((root) => overlaps(d, root)));
+}
+
 // 書いた名前と、シンボリックリンクをたどった行き先(親のディレクトリのリンクも)の両方で見る
 const isProtectedAbs = (abs) => {
   if (relProtected(PROJECT, abs)) return true;
