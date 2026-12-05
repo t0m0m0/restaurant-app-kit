@@ -141,7 +141,7 @@ export default function BrandDictionaryScreen() {
         <Section>
           <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
             <ThemedText variant="subhead" selectable>
-              「{query.trim()}」を含むブランドは辞書にありません。辞書にない店も、全国で同じ名前の店の数がしきい値以上ならチェーン店として外します。
+              「{query.trim()}」を含むブランドは辞書にありません。
             </ThemedText>
           </View>
         </Section>

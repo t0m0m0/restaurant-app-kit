@@ -130,13 +130,6 @@ function mockResponse(url) {
     const list = SMALL[p.get('middle_area')] || [];
     return results({ results_available: list.length, results_returned: String(list.length), results_start: 1, small_area: list });
   }
-  if (url.pathname.includes('/gourmet/') && p.has('name')) {
-    // ブランド名での件数確認(/api/brand-count)。店名に name を含む架空の店を数える
-    const name = p.get('name');
-    let available = 0;
-    for (let i = 0; i < TOTAL; i++) if (shopName(i).includes(name)) available++;
-    return results({ results_available: available, results_returned: '0', results_start: 1 });
-  }
   if (url.pathname.includes('/gourmet/') && p.has('id')) {
     // 店舗IDで1件(/api/shop。フェーズ5)。架空の店の ID は J9 + 通し番号。ほかの ID は該当なし
     const match = /^J9(\d{8})$/.exec(p.get('id'));

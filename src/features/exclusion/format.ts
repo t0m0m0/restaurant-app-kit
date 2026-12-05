@@ -27,8 +27,8 @@ export function ruleKind(rule: ExclusionRule): string {
 }
 
 /** チェーン除外のルールの中身の要約 */
-export function chainRuleSummary(rule: Extract<ExclusionRule, { type: 'chain' }>): string {
-  return `辞書のブランドと、全国に${rule.threshold}店以上あるブランド`;
+export function chainRuleSummary(_rule: Extract<ExclusionRule, { type: 'chain' }>): string {
+  return 'チェーン店の一覧にあるブランド';
 }
 
 /** チェーンの判定の理由。除外の内訳で、店ごとに出す */
@@ -36,8 +36,6 @@ export function chainReason(judgement: ChainJudgement): string | undefined {
   switch (judgement.reason) {
     case 'dictionary':
       return 'チェーン店の一覧にあります';
-    case 'count':
-      return `全国に${judgement.count.toLocaleString('ja-JP')}店あります`;
     default:
       return undefined;
   }
