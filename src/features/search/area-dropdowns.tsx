@@ -30,7 +30,7 @@ export function AreaDropdowns() {
   }
 
   return (
-    <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
+    <Section title="エリア">
       <AreaDropdown
         level="large"
         selected={largeArea}

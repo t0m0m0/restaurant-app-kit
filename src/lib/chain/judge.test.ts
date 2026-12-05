@@ -59,6 +59,26 @@ describe('judgeBrand: ユーザーの訂正', () => {
 
     expect(judgeBrand('鳥貴族', k).isChain).toBe(true);
   });
+
+  test('辞書のブランドを訂正すると、それに前方一致する名前(空白区切り)にも効く', () => {
+    const k = knowledge({ dictionary: ['プロント'], notChain: ['プロント'] });
+
+    expect(judgeBrand('プロント イルバール PRONTO IL BAR', k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
+  test('辞書に長いブランドもあれば、いちばん長く一致するブランドの設定で決める', () => {
+    const k = knowledge({ dictionary: ['IKEA', 'IKEA Bistro'], notChain: ['IKEA'] });
+
+    expect(judgeBrand('IKEA Bistro', k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Bistro Tokyo', k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Tokyo', k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
+  test('辞書にない語の訂正は、その語で始まる名前には効かない', () => {
+    const k = knowledge({ dictionary: ['プロント イルバール'], notChain: ['プロント'] });
+
+    expect(judgeBrand('プロント イルバール', k).isChain).toBe(true);
+  });
 });
 
 describe('judgeShop と createIsChain', () => {

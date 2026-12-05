@@ -1,14 +1,12 @@
-// 除外ルールの一覧に置く、チェーン店の除外の設定。オンオフ、「検索結果に表示する」と訂正したブランド。
+// 除外ルールの一覧に置く、チェーン店の除外の設定。オンオフ、チェーン店(ブランド)の一覧への入口。
 // チェーン除外のルールは削除せず、止めるときはオフにする
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
 
 import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { chainRuleSummary } from '@/features/exclusion/format';
 import type { ChainRule } from '@/lib/exclusion';
-import { spacing, useColors } from '@/theme';
+import { useColors } from '@/theme';
 
 import { useChainVerdicts } from './chain-context';
 import { BRAND_NAMES } from './dictionary';
@@ -23,25 +21,7 @@ export function ChainRuleSections({
 }) {
   const router = useRouter();
   const colors = useColors();
-  const { records, setNotChain, saveFailed } = useChainVerdicts();
-  // この画面で訂正を取り消したブランドも、戻せるように一覧に残す
-  const [shownKeys, setShownKeys] = useState<string[]>([]);
-  useEffect(() => {
-    setShownKeys((current) => {
-      const keys = records.filter((r) => r.notChain && !current.includes(r.key)).map((r) => r.key);
-      return keys.length === 0 ? current : [...current, ...keys];
-    });
-  }, [records]);
-  const corrected = records
-    .filter((r) => r.notChain || shownKeys.includes(r.key))
-    .sort((a, b) => a.brand.localeCompare(b.brand, 'ja'));
-
-  function toggle(brand: string, notChain: boolean) {
-    setNotChain(brand, notChain);
-    AccessibilityInfo.announceForAccessibility(
-      notChain ? `${brand}を検索結果に表示するとしました` : `${brand}の訂正を取り消しました`,
-    );
-  }
+  const { saveFailed } = useChainVerdicts();
 
   return (
     <>
@@ -52,7 +32,7 @@ export function ChainRuleSections({
       ) : null}
       <Section
         title="チェーン店"
-        footer={rule ? undefined : 'ブランド辞書にある店を外します。'}
+        footer={rule ? undefined : 'チェーン店の一覧にある店を外します。'}
       >
         <ToggleRow
           label="チェーン店を除外する"
@@ -61,34 +41,12 @@ export function ChainRuleSections({
           onValueChange={onEnabledChange}
         />
         <NavigationRow
-          label="ブランド辞書"
+          label="チェーン店の一覧"
           value={`${BRAND_NAMES.length}ブランド`}
           accessibilityHint="チェーン店とするブランドの一覧を開きます"
           onPress={() => router.push('/rules/brand-dictionary')}
         />
       </Section>
-
-      {rule ? (
-        <Section title="検索結果に表示するブランド">
-          {corrected.length === 0 ? (
-            <View
-              style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}
-            >
-              <ThemedText variant="subhead">まだありません</ThemedText>
-            </View>
-          ) : null}
-          {corrected.map((record) => (
-            <ToggleRow
-              key={record.key}
-              label={record.brand}
-              accessibilityLabel={`${record.brand}を検索結果に表示するとする`}
-              value={record.notChain}
-              onValueChange={(v) => toggle(record.brand, v)}
-            />
-          ))}
-        </Section>
-      ) : null}
-
     </>
   );
 }

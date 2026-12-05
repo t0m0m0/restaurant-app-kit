@@ -1,4 +1,4 @@
-// 除外の内訳。ルールごとの件数と、そのルールで外れた店の名前を出す。ここからルールをオフにできる。
+// 除外の内訳。ルールごとの件数と、そのルールで外れた店の名前を出す。ここから、チェーン店のルールはオンオフ、キーワードと店のルールは削除ができる。
 // 予算の上限で外した店は検索条件による絞り込みなので、ここには出さない。
 // チェーン店のルールで外れた店には判定の理由を出し、ブランドごとに「検索結果に表示する」と訂正できる
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,17 +7,18 @@ import { Pressable, SectionList, View } from 'react-native';
 
 import { CreditFooter } from '@/components/hotpepper-credit';
 import { Icon } from '@/components/icon';
-import { ToggleRow } from '@/components/grouped-list';
+import { DeleteRow, ToggleRow } from '@/components/grouped-list';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { UndoBar } from '@/components/undo-bar';
 import { useChainVerdicts } from '@/features/chain/chain-context';
 import { errorMessage } from '@/features/search/api';
+import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
 import { chainReason, ruleKind, ruleTitle } from '@/features/exclusion/format';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use-filtered-search';
 import { extractBrand, judgeShop } from '@/lib/chain';
-import type { ExclusionRule } from '@/lib/exclusion';
+import type { ExclusionRule, KeywordRule, ShopIdRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
 import {
   minTouchSize,
@@ -35,7 +36,7 @@ export default function ExclusionsScreen() {
   const router = useRouter();
   const colors = useColors();
   const params = useLocalSearchParams<SearchRouteParams>();
-  const { rules, setEnabled } = useExclusionRules();
+  const { rules, setEnabled, removeRule } = useExclusionRules();
   const { query, breakdown, fetchedCount } = useFilteredSearch(params);
   const { knowledge, setNotChain } = useChainVerdicts();
   // 「検索結果に表示する」と訂正した直後に出す、取り消しのバー
@@ -45,7 +46,7 @@ export default function ExclusionsScreen() {
     setNotChain(brand, true);
     setCorrected(brand);
   }
-  // この画面でオフにしたルールも、オンに戻せるように残しておく
+  // この画面でオフにしたチェーン店のルールも、オンに戻せるように残しておく
   const [shownIds, setShownIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function ExclusionsScreen() {
     );
   }
 
-  // ルールの順に並べる。表示し始めたあとにオフにしたルールは0件で残す
+  // ルールの順に並べる。表示し始めたあとにオフにしたルールは0件で残す。削除したルールは消える
   const sections: SectionData[] = rules
     .filter((rule) => shownIds.includes(rule.id))
     .map((rule) => {
@@ -128,15 +129,23 @@ export default function ExclusionsScreen() {
                 {`${ruleTitle(section.rule)}(${section.count}件)`}
               </ThemedText>
             </View>
-            <ToggleRow
-              label="このルールを使う"
-              accessibilityLabel={`${ruleTitle(section.rule)}を使う`}
-              detail={
-                section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また外します。'
-              }
-              value={section.rule.enabled}
-              onValueChange={(v) => setEnabled(section.rule.id, v)}
-            />
+            {section.rule.type === 'chain' ? (
+              <ToggleRow
+                label="このルールを使う"
+                accessibilityLabel={`${ruleTitle(section.rule)}を使う`}
+                detail={
+                  section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また外します。'
+                }
+                value={section.rule.enabled}
+                onValueChange={(v) => setEnabled(section.rule.id, v)}
+              />
+            ) : (
+              <DeleteRow
+                label="このルールを削除"
+                deleteLabel={`${ruleTitle(section.rule)}を削除`}
+                onDelete={() => confirmRemoveRule(section.rule as KeywordRule | ShopIdRule, removeRule)}
+              />
+            )}
             {section.data.length > 0 ? (
               <View
                 style={{ height: 1, marginLeft: spacing.md, backgroundColor: colors.separator }}
