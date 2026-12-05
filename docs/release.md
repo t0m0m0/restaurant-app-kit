@@ -119,11 +119,12 @@ npx eas-cli@latest env:create --name PREVIEW_BASIC_AUTH --environment preview --
 - コメントは PR に1つだけ。本文の隠しマーカー(`<!-- pr-preview -->`)で見つけて、push のたびに同じコメントを更新する。増えない
 - 認証は develop の Web 版と同じ。`PREVIEW_BASIC_AUTH` のユーザー名とパスワードで開く。置いたデプロイが認証なしで 401 を返さなければ、別名を付けずにそのデプロイを消してジョブを失敗にする(登録漏れのとき)
 - 環境変数(`HOTPEPPER_API_KEY`、`PREVIEW_BASIC_AUTH`)は EAS の `preview` 環境のものを使う。ワークフローやログには値を出さない。上の「develop の Web 版」で登録済みなら、足すものはない
-- `main` に向けたリリースの PR と、fork からの PR では動かさない。fork の PR には `EXPO_TOKEN` を渡さないため、ワークフローの条件(`head.repo.full_name` が同じリポジトリ)でも止めている
+- base が `develop` 以外の PR(`main` に向けたリリースの PR など)と、fork からの PR には置かない。ただし閉じる処理だけは base を問わず動かす(置いたあとに base を付け替えた PR も片付けるため。コメントがなければ何もしない)。fork の PR には `EXPO_TOKEN` を渡さないため、ワークフローの条件(`head.repo.full_name` が同じリポジトリ)でも止めている
 - 必要な secret は `EXPO_TOKEN`(本番のデプロイと同じ)だけ。`GITHUB_TOKEN` の権限(`pull-requests: write`)はワークフローで指定する
 
 #### 後始末のしくみ
 
+- 確かめた新しいデプロイに別名を付けられなかったときは、そのデプロイを消す(ID がコメントに載らず、誰も消せなくなるため)
 - push のたびに、別名を新しいデプロイに付け替えたあと、前のデプロイを消す。デプロイの ID は、コメントの隠しマーカー(`<!-- pr-preview-deployment:<ID> -->`)に入れてある。前のデプロイを消せなかったときは、その ID もカンマ区切りでマーカーに残し、次の push や PR を閉じるときに消し直す
 - PR を閉じると(マージでも、マージしないで閉じても)、別名 `pr-<PR番号>` と、いまのデプロイを消し、コメントを「消しました」に書き換える。開き直すと置き直す
 - 閉じる処理は、動いているデプロイが終わるのを待ってから走る(PR ごとに順に流す)

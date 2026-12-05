@@ -6,10 +6,11 @@ name: Preview PR
 # PR が閉じたら、その PR の別名とデプロイを消す。
 # deploy-develop.yml と同じく、preview 環境の変数(HOTPEPPER_API_KEY、PREVIEW_BASIC_AUTH)でデプロイし、
 # 認証なしで 401 が返ることを確かめてから別名を付ける。返らなければそのデプロイを消して失敗にする。
+# base が develop 以外の PR(リリースの main 向けなど)は置かない。ただし閉じる処理は、base を付け替えられた PR のために base を問わず動かし、
+# コメントがなければ何もしない。
 # fork からの PR は動かさない(EXPO_TOKEN を渡さないため。fork の PR にはそもそも secret が渡らない)。
 on:
   pull_request:
-    branches: [develop]
     types: [opened, synchronize, reopened, closed]
 
 permissions:
@@ -28,7 +29,7 @@ env:
 
 jobs:
   deploy:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action != 'closed' && github.event.pull_request.base.ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -91,13 +92,6 @@ jobs:
             echo "$path: 401"
           done
 
-      # 確かめ終わっていないデプロイは、失敗でも手での取り消しでも消す(cancelled() は failure() に含まれない)
-      - name: Delete the unverified deployment
-        if: (failure() || cancelled()) && steps.deploy.outputs.id != '' && steps.verify.outcome != 'success'
-        env:
-          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
-        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
-
       - name: Point the pr alias to this deployment
         id: alias
         env:
@@ -106,6 +100,14 @@ jobs:
           eas deploy:alias --alias "pr-$PR_NUMBER" --id "$DEPLOY_ID" --non-interactive --json > alias.json
           url=$(jq -r '.aliases[0].url // empty' alias.json)
           echo "url=${url:-https://jimoto-meshi--pr-$PR_NUMBER.expo.app}" >> "$GITHUB_OUTPUT"
+
+      # 確かめ終わっていないデプロイと、別名を付けられなかったデプロイは、失敗でも手での取り消しでも消す
+      # (cancelled() は failure() に含まれない)。どちらも ID がコメントに載らないので、残すと誰も消せない
+      - name: Delete the deployment that was not published
+        if: (failure() || cancelled()) && steps.deploy.outputs.id != '' && steps.alias.outcome != 'success'
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
 
       # 別名が新しいデプロイを指したので、前の push のデプロイは要らない(IDはカンマ区切りで複数ありうる)。
       # 消せなかった ID は、コメントのマーカーに残して次の push や閉じるときに消し直す。失敗にはしない
@@ -161,25 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # head ではなく base(develop)を取る。閉じたあとの head やマージ用の ref は、消えていることがある
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.base.ref }}
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      # eas deploy:delete などは app.json のプラグインを読み込むので、依存が入っていないと動かない
-      - name: Install dependencies
-        run: npm ci
-
-      - uses: expo/expo-github-action@v8
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-
+      # 先にコメントを探す。置いたことのない PR(base が develop 以外のリリースの PR など)は、ここから先を全部飛ばす
       - name: Find the preview comment
         id: comment
         run: |
@@ -190,9 +174,33 @@ jobs:
             echo "deployment=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_,-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
           fi
 
+      # head ではなく base(develop)を取る。閉じたあとの head やマージ用の ref は、消えていることがある
+      - uses: actions/checkout@v5
+        if: steps.comment.outputs.id != ''
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: actions/setup-node@v5
+        if: steps.comment.outputs.id != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      # eas deploy:delete などは app.json のプラグインを読み込むので、依存が入っていないと動かない
+      - name: Install dependencies
+        if: steps.comment.outputs.id != ''
+        run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        if: steps.comment.outputs.id != ''
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
       # 別名を先に消す。まだ置いていない PR(コメントも別名もない)でも失敗にしない
       - name: Delete the alias
         id: delete_alias
+        if: steps.comment.outputs.id != ''
         continue-on-error: true
         run: eas deploy:alias:delete "pr-$PR_NUMBER" --non-interactive
 
