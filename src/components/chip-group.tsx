@@ -37,6 +37,8 @@ export function ChipGroup<T>({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        // 入れ子の ScrollView は外側の設定を受け継がない。キーボードが開いていても、1回のタップでチップを選べるようにする
+        keyboardShouldPersistTaps="handled"
         accessibilityRole="radiogroup"
         accessibilityLabel={title}
         contentContainerStyle={{
