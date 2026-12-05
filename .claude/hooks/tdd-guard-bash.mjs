@@ -3,7 +3,7 @@
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, globSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { GIT_READ_ONLY, gitArgs, hasUnquotedExpansion, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
@@ -42,89 +42,74 @@ const relProtected = (root, abs) => {
 };
 /**
  * 変数やコマンド置換を含むパスについて、最初の $ や ` より前(展開しなくてもわかる部分)が、
- * プロジェクトの外のディレクトリを指すか。
- * - 前の部分が絶対パスで、.. も、グロブや波かっこなど実行時に展開される記号も含まないこと
- * - その部分のディレクトリが、プロジェクトの中でも、プロジェクトを含む親(/home/user など)でもないこと。
- *   親だと、変数の中身しだいでプロジェクトの中を指せるため。シンボリックリンクをたどった行き先でも見る
+ * プロジェクトの外のディレクトリを指し、変数がどんな値でも(.. を除いて)プロジェクトに入れないか。
  * - コマンドのどこにも、引用符の外の変数やコマンド置換がないこと(値の空白で語が分かれるため)
  * - 展開が $NAME、${NAME}、コマンド置換だけであること("$@" などは引用符の中でも複数の語になる)
- * - 前の部分のディレクトリとその親がリンクなら、行き先(まだないものも)がプロジェクトにかからないこと
- * - その部分のディレクトリの下に、プロジェクトかプロジェクトを含む親を指すシンボリックリンクがないこと。
- *   変数がそのリンクを選べば、.. を使わなくてもプロジェクトの中に書けるため。調べきれないほど多ければ止める
+ * - 前の部分が絶対パスで、.. も、グロブや波かっこなど実行時に展開される記号も含まないこと
+ * - その部分のディレクトリを realpath で解決した先が、プロジェクトの中でも、プロジェクトを含む親でもないこと。
+ *   まだないディレクトリは、あるところまでさかのぼって解決する。行き先のないリンクがあれば止める
+ * - そのディレクトリの下に、シンボリックリンクが1つもないこと。変数がリンクを選べば、.. を使わなくても
+ *   どこへでも行けるため。リンクの行き先は調べない(行き先の解決を自前で正しくやるのは難しい)。
+ *   調べきれないほど多い、深い、読めないときも止める
  * 変数の中身に .. が入ればプロジェクトの中に戻れるが、それはわざと回避するときだけなので許す
  */
 function literalPrefixOutsideProject(p) {
-  // 引用符の外の展開は値の空白で語が分かれ、2つ目以降の語(プロジェクトの中を指す相対パスなど)を見られない
   if (UNQUOTED_EXPANSION) return false;
-  // 展開の形は $NAME、${NAME}、コマンド置換(パーサーが $(...) に置き換える)だけを認める。
-  // "$@" や "${arr[@]}" は引用符の中でも複数の語になり、${x:-...} や $1 なども中身を見ないので止める
   const rest = p.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\(\.\.\.\)/g, '');
   if (/[$`]/.test(rest)) return false;
   const prefix = p.slice(0, p.search(/[$`]/));
   if (!path.isAbsolute(prefix) || prefix.split('/').includes('..')) return false;
-  // グロブや波かっこ、エスケープや引用符が残っていれば、実行時に展開されるので確定したパスと見なさない
   if (/[*?[\]{}\\'"~]/.test(prefix)) return false;
   // 「/tmp/out-$x」なら /tmp、「/tmp/dir/$x」なら /tmp/dir。末尾の語の途中で切れていれば、その語は含めない
   const dir = prefix.endsWith('/') ? path.resolve(prefix) : path.dirname(path.resolve(prefix));
+  const real = realDir(dir);
+  if (real == null) return false;
   const related = (a, b) => {
     const rel = path.relative(a, b);
     return rel === '' || !(rel.startsWith('..') || path.isAbsolute(rel));
   };
-  const overlaps = (d, root) => related(root, d) || related(d, root);
-  const roots = [PROJECT, realTarget(PROJECT)];
-  const dirs = [dir, realTarget(dir)];
-  if (dirs.some((d) => roots.some((root) => overlaps(d, root)))) return false;
-  // 前の部分のディレクトリやその親がリンクなら、連なりの行き先も見る。行き先がまだないリンクは
-  // realpath で解決できないので、ここで見ないとプロジェクトの中にできるディレクトリを見落とす
-  for (let d = dir; ; d = path.dirname(d)) {
-    const targets = followLinks(d);
-    if (targets == null || targets.some((t) => roots.some((root) => overlaps(t, root)))) return false;
-    if (path.dirname(d) === d) break;
+  const roots = [PROJECT];
+  try {
+    roots.push(realpathSync(PROJECT));
+  } catch {
+    // プロジェクトが読めなければ、書いたパスだけで見る
   }
-  return !hasLinkInto(realTarget(dir), (target) => roots.some((root) => overlaps(target, root)));
+  if (roots.some((root) => related(root, real) || related(real, root))) return false;
+  return !hasAnyLink(real);
+}
+
+/**
+ * ディレクトリを realpath で解決する。まだないときは、ある親までさかのぼって解決し、残りをつなぐ。
+ * 途中に行き先のないリンクがある、読めないときは null
+ */
+function realDir(dir) {
+  let existing = dir;
+  const missing = [];
+  for (;;) {
+    try {
+      lstatSync(existing);
+      break;
+    } catch (e) {
+      if (e?.code !== 'ENOENT' || path.dirname(existing) === existing) return null;
+      missing.unshift(path.basename(existing));
+      existing = path.dirname(existing);
+    }
+  }
+  try {
+    return path.join(realpathSync(existing), ...missing);
+  } catch {
+    return null;
+  }
 }
 
 const LINK_SCAN_MAX_ENTRIES = 5000;
-const LINK_CHAIN_MAX = 40;
-
-/**
- * シンボリックリンク p の連なりをたどり、途中の行き先(親のディレクトリのリンクはたどった実パス)をすべて返す。
- * 行き先がリンクでなくなるか、なくなったところで終わる。長すぎる、読めないときは null
- */
-function followLinks(p) {
-  const targets = [];
-  let cur = p;
-  for (let n = 0; n < LINK_CHAIN_MAX; n++) {
-    let link;
-    try {
-      link = readlinkSync(cur);
-    } catch (e) {
-      // リンクでない(EINVAL)か、ない(ENOENT)。ここで終わり
-      return e?.code === 'EINVAL' || e?.code === 'ENOENT' ? targets : null;
-    }
-    // 行き先の親のディレクトリはリンクをたどる。最後の名前は、リンクなら次の回でたどる
-    const next = path.join(realTarget(path.dirname(path.resolve(path.dirname(cur), link))), path.basename(link));
-    targets.push(next, realTarget(next));
-    cur = next;
-  }
-  return null;
-}
 const LINK_SCAN_MAX_DEPTH = 8;
 
-/**
- * dir の下に、行き先が isBad に当たるシンボリックリンクがあるか。
- * ディレクトリを指すリンクは、行き先の中も同じように調べる(外のディレクトリを経由してプロジェクトを指すリンクのため)。
- * 一度調べたディレクトリ(実パス)は飛ばすので、リンクが循環していても終わる。
- * 項目が多すぎる、深すぎる、読めないときは、確かめられないので true
- */
-function hasLinkInto(dir, isBad) {
+/** dir の下にシンボリックリンクがあるか。項目が多すぎる、深すぎる、読めないときは、確かめられないので true */
+function hasAnyLink(dir) {
   let seen = 0;
-  const visited = new Set();
   const walk = (d, depth) => {
     if (depth > LINK_SCAN_MAX_DEPTH) return true;
-    const real = realTarget(d);
-    if (visited.has(real)) return false;
-    visited.add(real);
     let entries;
     try {
       entries = readdirSync(d, { withFileTypes: true });
@@ -134,17 +119,8 @@ function hasLinkInto(dir, isBad) {
     }
     for (const e of entries) {
       if (++seen > LINK_SCAN_MAX_ENTRIES) return true;
-      const p = path.join(d, e.name);
-      if (e.isSymbolicLink()) {
-        // リンクの連なりを1つずつたどり、途中の行き先もすべて見る。行き先がまだないリンク
-        // (書けば行き先に作られる)は、realpath では行き先がわからないので、リンクに書かれた行き先で見る
-        const targets = followLinks(p);
-        if (targets == null || targets.some(isBad)) return true;
-        const last = targets[targets.length - 1];
-        if (isDir(last) && walk(last, depth + 1)) return true;
-      } else if (e.isDirectory() && walk(p, depth + 1)) {
-        return true;
-      }
+      if (e.isSymbolicLink()) return true;
+      if (e.isDirectory() && walk(path.join(d, e.name), depth + 1)) return true;
     }
     return false;
   };
