@@ -1,0 +1,199 @@
+name: Preview PR
+
+# develop 向けの PR ごとに、Web 版と API Routes を EAS Hosting の preview 環境に置き、
+# 別名 pr-<番号>(https://jimoto-meshi--pr-<番号>.expo.app)を付けて、URL を PR のコメントに書く。
+# コメントは1つだけ。push のたびに同じコメントを更新する(本文の隠しマーカー <!-- pr-preview --> で見つける)。
+# PR が閉じたら、その PR の別名とデプロイを消す。
+# deploy-develop.yml と同じく、preview 環境の変数(HOTPEPPER_API_KEY、PREVIEW_BASIC_AUTH)でデプロイし、
+# 認証なしで 401 が返ることを確かめてから別名を付ける。返らなければそのデプロイを消して失敗にする。
+# fork からの PR は動かさない(EXPO_TOKEN を渡さないため。fork の PR にはそもそも secret が渡らない)。
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# PR ごとに順に流す。途中で止めると、確かめる前のデプロイが消されずに残りうる。
+# 閉じる処理は、動いているデプロイが終わってから走る
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  deploy:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # EXPO_TOKEN は本番のデプロイと同じ secret(docs/release.md)
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Export web
+        run: npx expo export -p web
+
+      # 前のデプロイの ID はコメントの隠しマーカーに入れてある。別名を付け替えたあとに消す
+      - name: Find the preview comment
+        id: comment
+        run: |
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pr-preview -->"))) | {id, body}' | head -n 1)
+          if [ -n "$found" ]; then
+            echo "id=$(jq -r '.id' <<< "$found")" >> "$GITHUB_OUTPUT"
+            echo "previous=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # --prod を付けないので本番には出ない。preview 環境の変数がサーバーに渡る
+      - name: Deploy to preview
+        id: deploy
+        run: |
+          eas deploy --environment preview --non-interactive --json > deploy.json
+          echo "id=$(jq -r '.identifier' deploy.json)" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r '.url' deploy.json)" >> "$GITHUB_OUTPUT"
+
+      # 認証なしで開けたら(PREVIEW_BASIC_AUTH の登録漏れなど)、別名を付けずに止める
+      - name: Check that the deployment requires a password
+        id: verify
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          for path in / /api/config; do
+            code=""
+            # 置いた直後は行き渡るまで少しかかることがあるので、401 以外は何度か待って確かめる
+            for attempt in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$DEPLOY_URL$path")
+              [ "$code" = "401" ] && break
+              sleep 5
+            done
+            if [ "$code" != "401" ]; then
+              echo "::error::認証なしの $path が $code でした(401 のはず)。EAS の preview 環境に PREVIEW_BASIC_AUTH(ユーザー名:パスワード)が登録されているか確かめてください(docs/release.md)"
+              exit 1
+            fi
+            echo "$path: 401"
+          done
+
+      # 確かめ終わっていないデプロイは、失敗でも手での取り消しでも消す(cancelled() は failure() に含まれない)
+      - name: Delete the unverified deployment
+        if: (failure() || cancelled()) && steps.deploy.outputs.id != '' && steps.verify.outcome != 'success'
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
+
+      - name: Point the pr alias to this deployment
+        id: alias
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: |
+          eas deploy:alias --alias "pr-$PR_NUMBER" --id "$DEPLOY_ID" --non-interactive --json > alias.json
+          url=$(jq -r '.aliases[0].url // empty' alias.json)
+          echo "url=${url:-https://jimoto-meshi--pr-$PR_NUMBER.expo.app}" >> "$GITHUB_OUTPUT"
+
+      # 別名が新しいデプロイを指したので、前の push のデプロイは要らない。消せなくても失敗にしない
+      - name: Delete the previous deployment
+        if: steps.comment.outputs.previous != '' && steps.comment.outputs.previous != steps.deploy.outputs.id
+        continue-on-error: true
+        env:
+          PREVIOUS_ID: ${{ steps.comment.outputs.previous }}
+        run: eas deploy:delete "$PREVIOUS_ID" --non-interactive
+
+      - name: Write the preview URL to the PR comment
+        env:
+          PREVIEW_URL: ${{ steps.alias.outputs.url }}
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+          COMMENT_ID: ${{ steps.comment.outputs.id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "<!-- pr-preview -->"
+            echo "<!-- pr-preview-deployment:$DEPLOY_ID -->"
+            echo "## プレビュー"
+            echo
+            echo "Web 版: $PREVIEW_URL"
+            echo
+            echo "- コミット: \`${HEAD_SHA:0:7}\`"
+            echo "- Basic 認証がかかっています(EAS の preview 環境の \`PREVIEW_BASIC_AUTH\` のユーザー名とパスワード)"
+            echo "- push のたびにこのコメントと同じ URL を置き直します。PR を閉じるとデプロイと別名を消します"
+            echo
+            echo "---"
+            echo "_Generated by [Claude Code](https://claude.ai/code)_"
+          } > comment.md
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" -F body=@comment.md > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+          fi
+          echo "プレビュー: $PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  # PR が閉じたら(マージでも、マージしないで閉じても)、別名とデプロイを消す
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # head ではなく base(develop)を取る。閉じたあとの head やマージ用の ref は、消えていることがある。
+      # EAS のプロジェクトの ID を app.json から読むだけなので、依存は入れない
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Find the preview comment
+        id: comment
+        run: |
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pr-preview -->"))) | {id, body}' | head -n 1)
+          if [ -n "$found" ]; then
+            echo "id=$(jq -r '.id' <<< "$found")" >> "$GITHUB_OUTPUT"
+            echo "deployment=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 別名を先に消す。まだ置いていない PR(コメントも別名もない)でも失敗にしない
+      - name: Delete the alias
+        continue-on-error: true
+        run: eas deploy:alias:delete "pr-$PR_NUMBER" --non-interactive
+
+      - name: Delete the deployment
+        if: steps.comment.outputs.deployment != ''
+        continue-on-error: true
+        env:
+          DEPLOY_ID: ${{ steps.comment.outputs.deployment }}
+        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
+
+      - name: Update the PR comment
+        if: steps.comment.outputs.id != ''
+        env:
+          COMMENT_ID: ${{ steps.comment.outputs.id }}
+        run: |
+          {
+            echo "<!-- pr-preview -->"
+            echo "## プレビュー"
+            echo
+            echo "この PR を閉じたので、プレビューのデプロイと別名 \`pr-$PR_NUMBER\` を消しました。開き直すと置き直します。"
+            echo
+            echo "---"
+            echo "_Generated by [Claude Code](https://claude.ai/code)_"
+          } > comment.md
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" -F body=@comment.md > /dev/null
