@@ -47,6 +47,8 @@ const relProtected = (root, abs) => {
  * - その部分のディレクトリが、プロジェクトの中でも、プロジェクトを含む親(/home/user など)でもないこと。
  *   親だと、変数の中身しだいでプロジェクトの中を指せるため。シンボリックリンクをたどった行き先でも見る
  * - コマンドのどこにも、引用符の外の変数やコマンド置換がないこと(値の空白で語が分かれるため)
+ * - 展開が $NAME、${NAME}、コマンド置換だけであること("$@" などは引用符の中でも複数の語になる)
+ * - 前の部分のディレクトリとその親がリンクなら、行き先(まだないものも)がプロジェクトにかからないこと
  * - その部分のディレクトリの下に、プロジェクトかプロジェクトを含む親を指すシンボリックリンクがないこと。
  *   変数がそのリンクを選べば、.. を使わなくてもプロジェクトの中に書けるため。調べきれないほど多ければ止める
  * 変数の中身に .. が入ればプロジェクトの中に戻れるが、それはわざと回避するときだけなので許す
@@ -54,6 +56,10 @@ const relProtected = (root, abs) => {
 function literalPrefixOutsideProject(p) {
   // 引用符の外の展開は値の空白で語が分かれ、2つ目以降の語(プロジェクトの中を指す相対パスなど)を見られない
   if (UNQUOTED_EXPANSION) return false;
+  // 展開の形は $NAME、${NAME}、コマンド置換(パーサーが $(...) に置き換える)だけを認める。
+  // "$@" や "${arr[@]}" は引用符の中でも複数の語になり、${x:-...} や $1 なども中身を見ないので止める
+  const rest = p.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\(\.\.\.\)/g, '');
+  if (/[$`]/.test(rest)) return false;
   const prefix = p.slice(0, p.search(/[$`]/));
   if (!path.isAbsolute(prefix) || prefix.split('/').includes('..')) return false;
   // グロブや波かっこ、エスケープや引用符が残っていれば、実行時に展開されるので確定したパスと見なさない
@@ -68,6 +74,13 @@ function literalPrefixOutsideProject(p) {
   const roots = [PROJECT, realTarget(PROJECT)];
   const dirs = [dir, realTarget(dir)];
   if (dirs.some((d) => roots.some((root) => overlaps(d, root)))) return false;
+  // 前の部分のディレクトリやその親がリンクなら、連なりの行き先も見る。行き先がまだないリンクは
+  // realpath で解決できないので、ここで見ないとプロジェクトの中にできるディレクトリを見落とす
+  for (let d = dir; ; d = path.dirname(d)) {
+    const targets = followLinks(d);
+    if (targets == null || targets.some((t) => roots.some((root) => overlaps(t, root)))) return false;
+    if (path.dirname(d) === d) break;
+  }
   return !hasLinkInto(realTarget(dir), (target) => roots.some((root) => overlaps(target, root)));
 }
 
