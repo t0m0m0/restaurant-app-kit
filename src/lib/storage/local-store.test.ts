@@ -191,8 +191,8 @@ describe('Web 版の保存: チェーン判定の結果(訂正)', () => {
     );
 
     expect(loadBrandRecordsFrom(storage)).toEqual([
-      { key: brandKey('鳥貴族'), brand: '鳥貴族', notChain: true },
       { key: 'b', brand: '個人店', notChain: true },
+      { key: brandKey('鳥貴族'), brand: '鳥貴族', notChain: true },
     ]);
   });
 
