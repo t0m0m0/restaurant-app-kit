@@ -191,9 +191,9 @@ export default function ResultsScreen() {
   const { width, fontScale } = useWindowDimensions();
   const separatorInset =
     width / fontScale < stackBelowWidth ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
-  const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
-  // 取り消すときに、作ったルールは消し、前からあったルールはオフに戻す
-  const [undo, setUndo] = useState<{ ruleId: string; name: string; created: boolean } | null>(null);
+  const { rules, addRule, removeRule } = useExclusionRules();
+  // 取り消すときに、作ったルールを消す
+  const [undo, setUndo] = useState<{ ruleId: string; name: string } | null>(null);
 
   const {
     query,
@@ -223,14 +223,10 @@ export default function ResultsScreen() {
 
   function exclude(shop: Shop) {
     const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
-    if (existing) {
-      setEnabled(existing.id, true);
-      setUndo({ ruleId: existing.id, name: shop.name, created: false });
-      return;
-    }
+    if (existing) return;
     const rule = createShopIdRule(newRuleId(), shop);
     addRule(rule);
-    setUndo({ ruleId: rule.id, name: shop.name, created: true });
+    setUndo({ ruleId: rule.id, name: shop.name });
   }
 
   /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でルールを外せる */
@@ -421,8 +417,7 @@ export default function ResultsScreen() {
         <UndoBar
           message={`「${undo.name}」を除外しました`}
           onUndo={() => {
-            if (undo.created) removeRule(undo.ruleId);
-            else setEnabled(undo.ruleId, false);
+            removeRule(undo.ruleId);
             setUndo(null);
           }}
           onClose={() => setUndo(null)}
