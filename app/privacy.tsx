@@ -1,10 +1,12 @@
 // プライバシーポリシー。「このアプリについて」から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
 // 書いてあることは、アプリの実際の動きに合わせる(送るもの: src/features/search、src/lib/analytics.ts、
-// 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム)。
+// 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム、
+// アフィリエイトの事業者: src/components/affiliate-provider.ts)。
 // 動きを変えたら、ここも直す。
 // 店舗データは出さないのでクレジットは出さない
 import { ScrollView, View } from 'react-native';
 
+import { AFFILIATE_PROVIDER_NAME } from '@/components/affiliate-provider';
 import { CONTACT_FORM_URL } from '@/components/contact';
 import { ContactFormButton } from '@/components/contact-form-button';
 import { Section } from '@/components/grouped-list';
@@ -13,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
-const EFFECTIVE_DATE = '2026年12月4日';
+const EFFECTIVE_DATE = '2026年12月5日';
 
 export default function PrivacyScreen() {
   const bottomInset = useScrollBottomInset();
@@ -83,7 +85,7 @@ export default function PrivacyScreen() {
         <Paragraphs
           items={[
             '店の写真は、ホットペッパーグルメの画像サーバーから端末が直接読み込みます。',
-            '「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。',
+            `「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。`,
             '移った先での情報の扱いは、それぞれのサービスのプライバシーポリシーによります。',
           ]}
         />

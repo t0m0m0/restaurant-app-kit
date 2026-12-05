@@ -26,12 +26,13 @@ export const DEFAULT_DISCLOSURE_TEXT =
 
 /**
  * ASPのリンクへの変換。店舗URLと設定から、ASPのURLを作る。作れなければ undefined。
- * ASPが決まったら、そのASPの形式に合わせた実装に差し替える
+ * 置き換えで表せない形式のASPに変えるときは、そのASPに合わせた実装に差し替える
  */
 export type AffiliateLinkConverter = (shopUrl: string, affiliate: AffiliateConfig) => string | undefined;
 
 /**
- * ASPが決まるまでのダミー実装。linkFormat の {url} と {affiliateId} を埋めるだけ。
+ * linkFormat の {url} と {affiliateId} を埋める。バリューコマースのディープリンク
+ * (https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=<プログラムID>&vc_url={url})もこれで作る。
  * 店舗ページに着かない形式({url} がない)と、https でないURLは作らない
  */
 export const templateLinkConverter: AffiliateLinkConverter = (shopUrl, affiliate) => {
