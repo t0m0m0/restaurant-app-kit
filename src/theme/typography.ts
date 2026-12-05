@@ -1,7 +1,7 @@
 // 文字のスタイル。Apple のテキストスタイルに合わせた大きさにする。
 // 端末の文字サイズ設定に追従させるため、allowFontScaling は切らない
 //
-// 色は useColors() で今のライト/ダークに合わせて取るので、ここには色の名前だけを置く
+// 色は useColors() で取るので、ここには色の名前だけを置く
 //
 // 見出し(画面のタイトルと店名)だけ、Zen Kaku Gothic New の Black を使う。本文は OS の書体のまま。
 // 書体のファイルは1ウェイトだけなので fontWeight は付けない(付けると OS が太さを作ったり、OS の書体に戻ったりする)
@@ -26,6 +26,8 @@ export const type = {
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  /** 区切りの見出し(Material 3 の title-small)。色は tint */
+  sectionTitle: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;
@@ -37,4 +39,5 @@ export const textColor = {
   body: 'label',
   subhead: 'secondaryLabel',
   footnote: 'secondaryLabel',
+  sectionTitle: 'tint',
 } as const satisfies Record<TypeVariant, keyof Colors>;

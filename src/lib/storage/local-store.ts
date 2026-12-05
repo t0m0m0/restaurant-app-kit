@@ -5,7 +5,7 @@ import { brandKey } from '../chain/judge';
 import type { ExclusionRule } from '../exclusion/types';
 
 import type { BrandRecord } from './chain-store';
-import { toRule } from './rules-store';
+import { toRules } from './rules-store';
 
 /** このモジュールが使う localStorage のメソッド */
 export interface KeyValueStorage {
@@ -30,9 +30,7 @@ function readArray(storage: KeyValueStorage, key: string): unknown[] {
 
 /** 保存したルールを、保存したときの順で読み込む。読めない項目は飛ばす */
 export function loadRulesFrom(storage: KeyValueStorage): ExclusionRule[] {
-  return readArray(storage, RULES_KEY)
-    .map(toRule)
-    .filter((r): r is ExclusionRule => r !== undefined);
+  return readArray(storage, RULES_KEY).flatMap(toRules);
 }
 
 /** ルールの一覧をまるごと保存する。前に保存したルールのうち、rules にないものは消える */
@@ -47,10 +45,8 @@ function toBrandRecord(value: unknown): BrandRecord | undefined {
   if (typeof r.key !== 'string' || typeof r.brand !== 'string' || typeof r.notChain !== 'boolean') {
     return undefined;
   }
-  const record: BrandRecord = { key: r.key, brand: r.brand, notChain: r.notChain };
-  if (typeof r.count === 'number') record.count = r.count;
-  if (typeof r.checkedAt === 'number') record.checkedAt = r.checkedAt;
-  return record;
+  // 以前の版が保存した件数と、訂正のない記録は使わない
+  return r.notChain ? { key: r.key, brand: r.brand, notChain: true } : undefined;
 }
 
 /** 保存した判定結果を、ブランド名(key)の順で読み込む。読めない項目は飛ばす */
@@ -61,33 +57,10 @@ export function loadBrandRecordsFrom(storage: KeyValueStorage): BrandRecord[] {
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-/** ブランドの判定結果を1件書き換える。なければ足す */
-function upsertBrand(
-  storage: KeyValueStorage,
-  brand: string,
-  change: (current: BrandRecord) => BrandRecord,
-): void {
-  const key = brandKey(brand);
-  const records = loadBrandRecordsFrom(storage);
-  const index = records.findIndex((r) => r.key === key);
-  const current = index === -1 ? { key, brand, notChain: false } : records[index];
-  const next = change({ ...current, brand });
-  if (index === -1) records.push(next);
-  else records[index] = next;
-  storage.setItem(BRANDS_KEY, JSON.stringify(records));
-}
-
-/** 件数を保存する。ユーザーの訂正は変えない */
-export function saveBrandCountTo(
-  storage: KeyValueStorage,
-  brand: string,
-  count: number,
-  checkedAt: number,
-): void {
-  upsertBrand(storage, brand, (r) => ({ ...r, count, checkedAt }));
-}
-
-/** 「チェーンではない」の訂正をする(true)か取り消す(false)。件数は変えない */
+/** 「検索結果に表示する」の訂正をする(true)か取り消す(false) */
 export function setNotChainIn(storage: KeyValueStorage, brand: string, notChain: boolean): void {
-  upsertBrand(storage, brand, (r) => ({ ...r, notChain }));
+  const key = brandKey(brand);
+  const records = loadBrandRecordsFrom(storage).filter((r) => r.key !== key);
+  if (notChain) records.push({ key, brand, notChain: true });
+  storage.setItem(BRANDS_KEY, JSON.stringify(records));
 }

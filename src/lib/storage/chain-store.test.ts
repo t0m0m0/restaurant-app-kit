@@ -5,7 +5,6 @@ import { brandKey, createBrandDictionary, judgeBrand } from '../chain/judge';
 import {
   initChainStore,
   loadBrandRecords,
-  saveBrandCount,
   setNotChain,
   toChainKnowledge,
   type BrandRecord,
@@ -42,36 +41,12 @@ afterEach(() => {
   raw.close();
 });
 
-describe('判定結果の保存と読み込み', () => {
+describe('訂正の保存と読み込み', () => {
   test('はじめは何も保存されていない', async () => {
     await expect(loadBrandRecords(db)).resolves.toEqual([]);
   });
 
-  test('件数を保存して読み込むと、ブランド名、件数、時刻が変わらない', async () => {
-    await saveBrandCount(db, 'テスト酒場', 37, 1_700_000_000_000);
-    await saveBrandCount(db, 'まちの食堂', 0, 1_700_000_000_001);
-
-    const records = await loadBrandRecords(db);
-
-    expect(records).toEqual(
-      expect.arrayContaining<BrandRecord>([
-        { key: brandKey('テスト酒場'), brand: 'テスト酒場', count: 37, checkedAt: 1_700_000_000_000, notChain: false },
-        { key: brandKey('まちの食堂'), brand: 'まちの食堂', count: 0, checkedAt: 1_700_000_000_001, notChain: false },
-      ]),
-    );
-    expect(records).toHaveLength(2);
-  });
-
-  test('同じブランドの件数を保存し直すと上書きする。表記の揺れも同じブランドとして扱う', async () => {
-    await saveBrandCount(db, 'テスト酒場', 37, 1);
-    await saveBrandCount(db, 'てすと酒場', 40, 2);
-
-    await expect(loadBrandRecords(db)).resolves.toEqual([
-      { key: brandKey('テスト酒場'), brand: 'てすと酒場', count: 40, checkedAt: 2, notChain: false },
-    ]);
-  });
-
-  test('「チェーンではない」の訂正を保存できる。件数がなくてもよい', async () => {
+  test('「チェーンではない」の訂正を保存して読み込める', async () => {
     await setNotChain(db, '鳥貴族', true);
 
     await expect(loadBrandRecords(db)).resolves.toEqual([
@@ -79,22 +54,19 @@ describe('判定結果の保存と読み込み', () => {
     ]);
   });
 
-  test('件数を保存し直しても、訂正は残る', async () => {
-    await saveBrandCount(db, 'テスト酒場', 37, 1);
-    await setNotChain(db, 'テスト酒場', true);
-    await saveBrandCount(db, 'テスト酒場', 40, 2);
+  test('訂正を取り消すと、一覧から消える', async () => {
+    await setNotChain(db, '鳥貴族', true);
+    await setNotChain(db, '鳥貴族', false);
 
-    const [record] = await loadBrandRecords(db);
-    expect(record).toMatchObject({ count: 40, checkedAt: 2, notChain: true });
+    await expect(loadBrandRecords(db)).resolves.toEqual([]);
   });
 
-  test('訂正を取り消しても、件数は残る', async () => {
-    await saveBrandCount(db, 'テスト酒場', 37, 1);
+  test('表記の揺れは同じブランドとして扱い、表記は最後のものになる', async () => {
     await setNotChain(db, 'テスト酒場', true);
-    await setNotChain(db, 'テスト酒場', false);
+    await setNotChain(db, 'てすと酒場', true);
 
     await expect(loadBrandRecords(db)).resolves.toEqual([
-      { key: brandKey('テスト酒場'), brand: 'テスト酒場', count: 37, checkedAt: 1, notChain: false },
+      { key: brandKey('テスト酒場'), brand: 'てすと酒場', notChain: true },
     ]);
   });
 
@@ -107,32 +79,31 @@ describe('判定結果の保存と読み込み', () => {
   });
 
   test('initChainStore を何度呼んでも保存したものは消えない', async () => {
-    await saveBrandCount(db, 'テスト酒場', 37, 1);
+    await setNotChain(db, '鳥貴族', true);
     await initChainStore(db);
 
     await expect(loadBrandRecords(db)).resolves.toHaveLength(1);
   });
+
+  test('以前の版が保存した件数だけの記録は、読み込まない。件数は読み込んだ記録に残らない', async () => {
+    raw.exec(
+      "INSERT INTO brand_verdicts (key, brand, count, checked_at, not_chain) VALUES ('a', 'テスト酒場', 37, 1, 0), ('b', '鳥貴族', 5, 1, 1)",
+    );
+
+    await expect(loadBrandRecords(db)).resolves.toEqual([{ key: 'b', brand: '鳥貴族', notChain: true }]);
+  });
 });
 
 describe('toChainKnowledge', () => {
-  test('保存した件数と訂正と辞書から、判定に使う情報を作る', () => {
+  test('保存した訂正と辞書から、判定に使う情報を作る', () => {
     const records: BrandRecord[] = [
-      { key: brandKey('テスト酒場'), brand: 'テスト酒場', count: 37, checkedAt: 1, notChain: false },
-      { key: brandKey('焼肉'), brand: '焼肉', count: 3000, checkedAt: 1, notChain: true },
+      { key: brandKey('焼肉'), brand: '焼肉', notChain: true },
       { key: brandKey('鳥貴族'), brand: '鳥貴族', notChain: true },
     ];
     const k = toChainKnowledge(records, createBrandDictionary(['鳥貴族', 'スシロー']));
 
-    expect(judgeBrand('テスト酒場', 5, k)).toEqual({ isChain: true, reason: 'count', count: 37 });
-    expect(judgeBrand('焼肉', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
-    expect(judgeBrand('鳥貴族', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
-    expect(judgeBrand('スシロー', 5, k)).toEqual({ isChain: true, reason: 'dictionary' });
-  });
-
-  test('件数のない記録は件数として扱わない', () => {
-    const records: BrandRecord[] = [{ key: brandKey('まちの食堂'), brand: 'まちの食堂', notChain: false }];
-    const k = toChainKnowledge(records, createBrandDictionary([]));
-
-    expect(k.counts.has(brandKey('まちの食堂'))).toBe(false);
+    expect(judgeBrand('焼肉', k)).toEqual({ isChain: false, reason: 'corrected' });
+    expect(judgeBrand('鳥貴族', k)).toEqual({ isChain: false, reason: 'corrected' });
+    expect(judgeBrand('スシロー', k)).toEqual({ isChain: true, reason: 'dictionary' });
   });
 });

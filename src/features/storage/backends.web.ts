@@ -4,7 +4,6 @@
 import {
   loadBrandRecordsFrom,
   loadRulesFrom,
-  saveBrandCountTo,
   saveRulesTo,
   setNotChainIn,
 } from '@/lib/storage/local-store';
@@ -25,8 +24,6 @@ export async function openChainBackend(): Promise<ChainBackend> {
   const storage = window.localStorage;
   return {
     load: async () => loadBrandRecordsFrom(storage),
-    saveBrandCount: async (brand, count, checkedAt) =>
-      saveBrandCountTo(storage, brand, count, checkedAt),
     setNotChain: async (brand, notChain) => setNotChainIn(storage, brand, notChain),
   };
 }

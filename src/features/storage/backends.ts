@@ -5,7 +5,6 @@ import type { ExclusionRule } from '@/lib/exclusion';
 import {
   initChainStore,
   loadBrandRecords,
-  saveBrandCount,
   setNotChain,
   type BrandRecord,
 } from '@/lib/storage/chain-store';
@@ -21,7 +20,6 @@ export type RuleBackend = {
 /** チェーン判定の結果の保存先 */
 export type ChainBackend = {
   load(): Promise<BrandRecord[]>;
-  saveBrandCount(brand: string, count: number, checkedAt: number): Promise<void>;
   setNotChain(brand: string, notChain: boolean): Promise<void>;
 };
 
@@ -39,7 +37,6 @@ export async function openChainBackend(): Promise<ChainBackend> {
   await initChainStore(db);
   return {
     load: () => loadBrandRecords(db),
-    saveBrandCount: (brand, count, checkedAt) => saveBrandCount(db, brand, count, checkedAt),
     setNotChain: (brand, notChain) => setNotChain(db, brand, notChain),
   };
 }

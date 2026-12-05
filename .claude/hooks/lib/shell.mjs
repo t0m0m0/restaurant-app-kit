@@ -91,6 +91,19 @@ function skipHeredocs(s, pos, heredocs, segments) {
  * stdin はヒアドキュメントとヒアストリングで渡す中身、inputs は < で渡すファイル(パイプの標準入力は読めないので入らない)。
  * サブシェルの始まりと終わりには marker の部分を入れる
  */
+// parseCommand が、引用符の外の変数やコマンド置換を見たか。hasUnquotedExpansion で使う
+let sawUnquotedExpansion = false;
+
+/**
+ * コマンドのどこかに、引用符で囲まれていない変数($x、${x})やコマンド置換($(...)、`...`)があるか。
+ * 引用符の外の展開は、値の空白で複数の語に分かれる(1つ目の語しか見ていない判定をすり抜ける)
+ */
+export function hasUnquotedExpansion(command) {
+  sawUnquotedExpansion = false;
+  parseCommand(command);
+  return sawUnquotedExpansion;
+}
+
 export function parseCommand(command) {
   const segments = [];
   let tokens = [];
@@ -152,6 +165,8 @@ export function parseCommand(command) {
   let depth = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
+    // 引用符の中身とエスケープした文字は下の分岐でまとめて読むので、ここに来るのは引用符の外の文字だけ
+    if (c === '`' || (c === '$' && /[A-Za-z_{(0-9@*#?!$-]/.test(s[i + 1] ?? ''))) sawUnquotedExpansion = true;
     // サブシェル ( ... ) の始まりと終わり。cd の効く範囲を追うために印を残す。$( ) は文字として扱う
     if (c === '(' && !has) {
       endSegment();

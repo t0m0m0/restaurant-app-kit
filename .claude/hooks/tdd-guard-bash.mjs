@@ -3,9 +3,9 @@
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, globSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
+import { GIT_READ_ONLY, gitArgs, hasUnquotedExpansion, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
 const PROTECTED = /(\.test\.tsx?$|(^|\/)__tests__\/|(^|\/)__fixtures__\/|(^|\/)__snapshots__\/|\.snap$|(^|\/)tests\/setup\/|(^|\/)jest\.config\.js$)/;
 // インラインのスクリプトの中に現れる守る対象のパス
@@ -17,9 +17,12 @@ let PROJECT = process.cwd();
 let CWD = process.cwd();
 // export GIT_WORK_TREE=... など、あとの git すべてに効く作業ツリーの選び方がコマンドにあるか
 let EXPORTS_SELECTOR = false;
+// コマンドのどこかに、引用符の外の変数やコマンド置換があるか(値の空白で語が分かれうる)
+let UNQUOTED_EXPANSION = true;
 const isProtected = (p) => {
-  // 展開できない変数やコマンド置換が残るパスは、どこを指すかわからないので守る対象とみなす
-  if (/[$`]/.test(String(p))) return true;
+  // 展開できない変数やコマンド置換が残るパスは、どこを指すかわからないので守る対象とみなす。
+  // ただし、その前までがプロジェクトの外を指す絶対パスなら通す(/tmp/.../out-$name.csv など)
+  if (/[$`]/.test(String(p))) return !literalPrefixOutsideProject(String(p));
   // 同じコマンドの中の cd の行き先がわからないときは、相対パスを守る対象とみなす(止める側に倒す)
   if (CWD == null) return !path.isAbsolute(String(p)) || isProtectedAbs(String(p));
   return isProtectedAbs(path.resolve(CWD, String(p)));
@@ -37,6 +40,93 @@ const relProtected = (root, abs) => {
   const rel = path.relative(root, abs).split(path.sep).join('/');
   return !(rel.startsWith('..') || path.isAbsolute(rel)) && PROTECTED.test(rel);
 };
+/**
+ * 変数やコマンド置換を含むパスについて、最初の $ や ` より前(展開しなくてもわかる部分)が、
+ * プロジェクトの外のディレクトリを指し、変数がどんな値でも(.. を除いて)プロジェクトに入れないか。
+ * - コマンドのどこにも、引用符の外の変数やコマンド置換がないこと(値の空白で語が分かれるため)
+ * - 展開が $NAME、${NAME}、コマンド置換だけであること("$@" などは引用符の中でも複数の語になる)
+ * - 前の部分が絶対パスで、.. も、グロブや波かっこなど実行時に展開される記号も含まないこと
+ * - その部分のディレクトリを realpath で解決した先が、プロジェクトの中でも、プロジェクトを含む親でもないこと。
+ *   まだないディレクトリは、あるところまでさかのぼって解決する。行き先のないリンクがあれば止める
+ * - そのディレクトリの下に、シンボリックリンクが1つもないこと。変数がリンクを選べば、.. を使わなくても
+ *   どこへでも行けるため。リンクの行き先は調べない(行き先の解決を自前で正しくやるのは難しい)。
+ *   調べきれないほど多い、深い、読めないときも止める
+ * 変数の中身に .. が入ればプロジェクトの中に戻れるが、それはわざと回避するときだけなので許す
+ */
+function literalPrefixOutsideProject(p) {
+  if (UNQUOTED_EXPANSION) return false;
+  const rest = p.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\(\.\.\.\)/g, '');
+  if (/[$`]/.test(rest)) return false;
+  const prefix = p.slice(0, p.search(/[$`]/));
+  if (!path.isAbsolute(prefix) || prefix.split('/').includes('..')) return false;
+  if (/[*?[\]{}\\'"~]/.test(prefix)) return false;
+  // 「/tmp/out-$x」なら /tmp、「/tmp/dir/$x」なら /tmp/dir。末尾の語の途中で切れていれば、その語は含めない
+  const dir = prefix.endsWith('/') ? path.resolve(prefix) : path.dirname(path.resolve(prefix));
+  const real = realDir(dir);
+  if (real == null) return false;
+  const related = (a, b) => {
+    const rel = path.relative(a, b);
+    return rel === '' || !(rel.startsWith('..') || path.isAbsolute(rel));
+  };
+  const roots = [PROJECT];
+  try {
+    roots.push(realpathSync(PROJECT));
+  } catch {
+    // プロジェクトが読めなければ、書いたパスだけで見る
+  }
+  if (roots.some((root) => related(root, real) || related(real, root))) return false;
+  return !hasAnyLink(real);
+}
+
+/**
+ * ディレクトリを realpath で解決する。まだないときは、ある親までさかのぼって解決し、残りをつなぐ。
+ * 途中に行き先のないリンクがある、読めないときは null
+ */
+function realDir(dir) {
+  let existing = dir;
+  const missing = [];
+  for (;;) {
+    try {
+      lstatSync(existing);
+      break;
+    } catch (e) {
+      if (e?.code !== 'ENOENT' || path.dirname(existing) === existing) return null;
+      missing.unshift(path.basename(existing));
+      existing = path.dirname(existing);
+    }
+  }
+  try {
+    return path.join(realpathSync(existing), ...missing);
+  } catch {
+    return null;
+  }
+}
+
+const LINK_SCAN_MAX_ENTRIES = 5000;
+const LINK_SCAN_MAX_DEPTH = 8;
+
+/** dir の下にシンボリックリンクがあるか。項目が多すぎる、深すぎる、読めないときは、確かめられないので true */
+function hasAnyLink(dir) {
+  let seen = 0;
+  const walk = (d, depth) => {
+    if (depth > LINK_SCAN_MAX_DEPTH) return true;
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch (e) {
+      // まだないディレクトリには、リンクもない
+      return e?.code !== 'ENOENT';
+    }
+    for (const e of entries) {
+      if (++seen > LINK_SCAN_MAX_ENTRIES) return true;
+      if (e.isSymbolicLink()) return true;
+      if (e.isDirectory() && walk(path.join(d, e.name), depth + 1)) return true;
+    }
+    return false;
+  };
+  return walk(dir, 0);
+}
+
 // 書いた名前と、シンボリックリンクをたどった行き先(親のディレクトリのリンクも)の両方で見る
 const isProtectedAbs = (abs) => {
   if (relProtected(PROJECT, abs)) return true;
@@ -540,6 +630,7 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
   PROJECT = project;
   CWD = cwd;
   EXPORTS_SELECTOR = /(^|[\s;&|(])(export\s+)?GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)=/.test(String(j.tool_input?.command ?? ''));
+  UNQUOTED_EXPANSION = hasUnquotedExpansion(j.tool_input?.command);
   for (const { seg, cwd: segCwd } of walkCommand(j.tool_input?.command, cwd)) {
     CWD = segCwd;
     checkSegment(seg, segCwd ?? project);
