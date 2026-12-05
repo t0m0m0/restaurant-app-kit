@@ -54,10 +54,26 @@ function inDictionary(brand: string, dictionary: ReadonlySet<string>): boolean {
   return false;
 }
 
+/**
+ * ユーザーが訂正したブランドか。名前そのものの訂正に加えて、辞書に一致する先頭の語(空白区切りの前方一致)の訂正も効く。
+ * 辞書のブランドをオフにすると、「プロント イルバール」のように、それに前方一致する名前も外れなくなる。
+ * 辞書に「IKEA」と「IKEA Bistro」のように長さの違うブランドがあるときは、いちばん長く一致するブランドの設定で決める
+ * (一覧のスイッチと判定を合わせるため)
+ */
+function isCorrected(brand: string, knowledge: ChainKnowledge): boolean {
+  if (knowledge.notChain.has(brandKey(brand))) return true;
+  const words = brand.trim().split(/\s+/);
+  for (let n = words.length; n >= 1; n--) {
+    const key = brandKey(words.slice(0, n).join(' '));
+    if (knowledge.dictionary.has(key)) return knowledge.notChain.has(key);
+  }
+  return false;
+}
+
 /** ブランドがチェーンかどうか。ユーザーの訂正、辞書(空白区切りの前方一致)、件数の順に見る */
 export function judgeBrand(brand: string, threshold: number, knowledge: ChainKnowledge): ChainJudgement {
   const key = brandKey(brand);
-  if (knowledge.notChain.has(key)) return { isChain: false, reason: 'corrected' };
+  if (isCorrected(brand, knowledge)) return { isChain: false, reason: 'corrected' };
   if (inDictionary(brand, knowledge.dictionary)) return { isChain: true, reason: 'dictionary' };
   const count = knowledge.counts.get(key);
   if (count !== undefined) return { isChain: count >= threshold, reason: 'count', count };
