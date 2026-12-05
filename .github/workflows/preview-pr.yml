@@ -59,7 +59,7 @@ jobs:
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pr-preview -->"))) | {id, body}' | head -n 1)
           if [ -n "$found" ]; then
             echo "id=$(jq -r '.id' <<< "$found")" >> "$GITHUB_OUTPUT"
-            echo "previous=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
+            echo "previous=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_,-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
           fi
 
       # --prod を付けないので本番には出ない。preview 環境の変数がサーバーに渡る
@@ -107,13 +107,24 @@ jobs:
           url=$(jq -r '.aliases[0].url // empty' alias.json)
           echo "url=${url:-https://jimoto-meshi--pr-$PR_NUMBER.expo.app}" >> "$GITHUB_OUTPUT"
 
-      # 別名が新しいデプロイを指したので、前の push のデプロイは要らない。消せなくても失敗にしない
-      - name: Delete the previous deployment
-        if: steps.comment.outputs.previous != '' && steps.comment.outputs.previous != steps.deploy.outputs.id
-        continue-on-error: true
+      # 別名が新しいデプロイを指したので、前の push のデプロイは要らない(IDはカンマ区切りで複数ありうる)。
+      # 消せなかった ID は、コメントのマーカーに残して次の push や閉じるときに消し直す。失敗にはしない
+      - name: Delete the previous deployments
+        id: previous
+        if: steps.comment.outputs.previous != ''
         env:
-          PREVIOUS_ID: ${{ steps.comment.outputs.previous }}
-        run: eas deploy:delete "$PREVIOUS_ID" --non-interactive
+          PREVIOUS_IDS: ${{ steps.comment.outputs.previous }}
+          NEW_ID: ${{ steps.deploy.outputs.id }}
+        run: |
+          failed=""
+          for id in ${PREVIOUS_IDS//,/ }; do
+            [ "$id" = "$NEW_ID" ] && continue
+            if ! eas deploy:delete "$id" --non-interactive; then
+              echo "::warning::前のデプロイ $id を消せませんでした。コメントのマーカーに残します"
+              failed="${failed:+$failed,}$id"
+            fi
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
 
       - name: Write the preview URL to the PR comment
         env:
@@ -121,10 +132,11 @@ jobs:
           DEPLOY_ID: ${{ steps.deploy.outputs.id }}
           COMMENT_ID: ${{ steps.comment.outputs.id }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FAILED_IDS: ${{ steps.previous.outputs.failed }}
         run: |
           {
             echo "<!-- pr-preview -->"
-            echo "<!-- pr-preview-deployment:$DEPLOY_ID -->"
+            echo "<!-- pr-preview-deployment:$DEPLOY_ID${FAILED_IDS:+,$FAILED_IDS} -->"
             echo "## プレビュー"
             echo
             echo "Web 版: $PREVIEW_URL"
@@ -175,7 +187,7 @@ jobs:
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pr-preview -->"))) | {id, body}' | head -n 1)
           if [ -n "$found" ]; then
             echo "id=$(jq -r '.id' <<< "$found")" >> "$GITHUB_OUTPUT"
-            echo "deployment=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
+            echo "deployment=$(jq -r '.body' <<< "$found" | sed -n 's/.*<!-- pr-preview-deployment:\([A-Za-z0-9_,-]*\) -->.*/\1/p' | head -n 1)" >> "$GITHUB_OUTPUT"
           fi
 
       # 別名を先に消す。まだ置いていない PR(コメントも別名もない)でも失敗にしない
@@ -184,13 +196,20 @@ jobs:
         continue-on-error: true
         run: eas deploy:alias:delete "pr-$PR_NUMBER" --non-interactive
 
-      - name: Delete the deployment
+      - name: Delete the deployments
         id: delete_deployment
         if: steps.comment.outputs.deployment != ''
-        continue-on-error: true
         env:
-          DEPLOY_ID: ${{ steps.comment.outputs.deployment }}
-        run: eas deploy:delete "$DEPLOY_ID" --non-interactive
+          DEPLOY_IDS: ${{ steps.comment.outputs.deployment }}
+        run: |
+          failed=""
+          for id in ${DEPLOY_IDS//,/ }; do
+            if ! eas deploy:delete "$id" --non-interactive; then
+              echo "::warning::デプロイ $id を消せませんでした"
+              failed="${failed:+$failed,}$id"
+            fi
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
 
       # 消せたときだけ、コメントを「消しました」に書き換える。消せなかったときは、デプロイの ID の
       # マーカーを残して「消せていない」と書く(開き直しや再実行、手での削除でそのIDを使うため)
@@ -198,17 +217,16 @@ jobs:
         if: steps.comment.outputs.id != ''
         env:
           COMMENT_ID: ${{ steps.comment.outputs.id }}
-          DEPLOY_ID: ${{ steps.comment.outputs.deployment }}
+          FAILED_IDS: ${{ steps.delete_deployment.outputs.failed }}
           ALIAS_OUTCOME: ${{ steps.delete_alias.outcome }}
-          DEPLOYMENT_OUTCOME: ${{ steps.delete_deployment.outcome }}
         run: |
           {
             echo "<!-- pr-preview -->"
-            if [ "$DEPLOYMENT_OUTCOME" = "failure" ] || [ "$ALIAS_OUTCOME" = "failure" ]; then
-              [ -n "$DEPLOY_ID" ] && echo "<!-- pr-preview-deployment:$DEPLOY_ID -->"
+            if [ -n "$FAILED_IDS" ] || [ "$ALIAS_OUTCOME" = "failure" ]; then
+              [ -n "$FAILED_IDS" ] && echo "<!-- pr-preview-deployment:$FAILED_IDS -->"
               echo "## プレビュー"
               echo
-              echo "この PR を閉じましたが、プレビューを消せていません(別名 \`pr-$PR_NUMBER\`: $ALIAS_OUTCOME、デプロイ: ${DEPLOYMENT_OUTCOME:-skipped})。Actions のログを見て、Expo のダッシュボード(Hosting > Deployments)から手で消してください。"
+              echo "この PR を閉じましたが、プレビューを消せていません(別名 \`pr-$PR_NUMBER\`: $ALIAS_OUTCOME、消せなかったデプロイ: ${FAILED_IDS:-なし})。Actions のログを見て、Expo のダッシュボード(Hosting > Deployments)から手で消してください。"
             else
               echo "## プレビュー"
               echo
