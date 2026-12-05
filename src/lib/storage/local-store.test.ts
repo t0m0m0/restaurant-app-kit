@@ -4,7 +4,6 @@ import type { ExclusionRule } from '../exclusion/types';
 import {
   loadBrandRecordsFrom,
   loadRulesFrom,
-  saveBrandCountTo,
   saveRulesTo,
   setNotChainIn,
   type KeyValueStorage,
@@ -28,7 +27,7 @@ const rules: ExclusionRule[] = [
   { id: 'r1', type: 'keyword', value: '居酒屋', enabled: true },
   { id: 'r2', type: 'shop_id', value: 'J000000001', label: 'テスト店', enabled: false },
   { id: 'r3', type: 'keyword', value: '激辛', enabled: true },
-  { id: 'r4', type: 'chain', threshold: 5, enabled: true },
+  { id: 'r4', type: 'chain', enabled: true },
 ];
 
 describe('Web 版の保存: 除外ルール', () => {
@@ -119,70 +118,38 @@ describe('Web 版の保存: 以前の形で保存したルール', () => {
   });
 });
 
-describe('Web 版の保存: チェーン判定の結果', () => {
-  test('件数を保存して読み込むと、件数と確かめた時刻が戻り、訂正はしていない状態になる', () => {
-    const storage = memoryStorage();
-
-    saveBrandCountTo(storage, '鳥貴族', 120, 1_700_000_000_000);
-
-    expect(loadBrandRecordsFrom(storage)).toEqual([
-      {
-        key: brandKey('鳥貴族'),
-        brand: '鳥貴族',
-        count: 120,
-        checkedAt: 1_700_000_000_000,
-        notChain: false,
-      },
-    ]);
-  });
-
-  test('件数を保存し直しても、ユーザーの訂正は変わらない', () => {
-    const storage = memoryStorage();
-    setNotChainIn(storage, '個人店A', true);
-
-    saveBrandCountTo(storage, '個人店A', 8, 1_700_000_000_000);
-
-    const [record] = loadBrandRecordsFrom(storage);
-    expect(record.notChain).toBe(true);
-    expect(record.count).toBe(8);
-  });
-
-  test('訂正しても件数は変わらない。訂正は取り消せる', () => {
-    const storage = memoryStorage();
-    saveBrandCountTo(storage, '個人店A', 8, 1_700_000_000_000);
-
-    setNotChainIn(storage, '個人店A', true);
-    expect(loadBrandRecordsFrom(storage)[0]).toMatchObject({ count: 8, notChain: true });
-
-    setNotChainIn(storage, '個人店A', false);
-    expect(loadBrandRecordsFrom(storage)[0]).toMatchObject({ count: 8, notChain: false });
-  });
-
-  test('件数を確かめずに訂正だけしたブランドには、件数と時刻を入れない', () => {
+describe('Web 版の保存: チェーン判定の結果(訂正)', () => {
+  test('訂正を保存して読み込むと、ブランド名と訂正だけが戻る', () => {
     const storage = memoryStorage();
 
     setNotChainIn(storage, '個人店B', true);
 
-    const [record] = loadBrandRecordsFrom(storage);
-    expect(record).toEqual({ key: brandKey('個人店B'), brand: '個人店B', notChain: true });
+    expect(loadBrandRecordsFrom(storage)).toEqual([
+      { key: brandKey('個人店B'), brand: '個人店B', notChain: true },
+    ]);
+  });
+
+  test('訂正を取り消すと、一覧から消える', () => {
+    const storage = memoryStorage();
+    setNotChainIn(storage, '個人店A', true);
+
+    setNotChainIn(storage, '個人店A', false);
+
+    expect(loadBrandRecordsFrom(storage)).toEqual([]);
   });
 
   test('表記の違うブランド名は同じブランドとして扱い、表記は最後に保存したものになる', () => {
     const storage = memoryStorage();
-    saveBrandCountTo(storage, 'ＡＢＣ', 3, 1);
+    setNotChainIn(storage, 'ＡＢＣ', true);
 
-    saveBrandCountTo(storage, 'ABC', 4, 2);
+    setNotChainIn(storage, 'ABC', true);
 
-    const records = loadBrandRecordsFrom(storage);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ key: brandKey('ABC'), brand: 'ABC', count: 4, checkedAt: 2 });
+    expect(loadBrandRecordsFrom(storage)).toEqual([{ key: brandKey('ABC'), brand: 'ABC', notChain: true }]);
   });
 
   test('読み込むとブランド名(key)の順に並ぶ', () => {
     const storage = memoryStorage();
-    saveBrandCountTo(storage, 'ささき', 1, 1);
-    saveBrandCountTo(storage, 'あおき', 1, 1);
-    saveBrandCountTo(storage, 'かとう', 1, 1);
+    for (const brand of ['ささき', 'あおき', 'かとう']) setNotChainIn(storage, brand, true);
 
     const keys = loadBrandRecordsFrom(storage).map((r) => r.key);
     expect(keys).toEqual([...keys].sort());
@@ -193,31 +160,57 @@ describe('Web 版の保存: チェーン判定の結果', () => {
     expect(loadBrandRecordsFrom(memoryStorage())).toEqual([]);
 
     const storage = memoryStorage();
-    saveBrandCountTo(storage, '鳥貴族', 120, 1);
+    setNotChainIn(storage, '鳥貴族', true);
     for (const key of storage.items.keys()) storage.items.set(key, 'not json');
     expect(loadBrandRecordsFrom(storage)).toEqual([]);
   });
 
   test('形の違う項目は飛ばす', () => {
     const storage = memoryStorage();
-    saveBrandCountTo(storage, '鳥貴族', 120, 1);
+    setNotChainIn(storage, '鳥貴族', true);
     const [key] = [...storage.items.keys()];
     const saved = JSON.parse(storage.items.get(key)!) as unknown;
     const valid = Array.isArray(saved) ? saved : Object.values(saved as object);
-    storage.items.set(
-      key,
-      JSON.stringify([...valid, { brand: 'キーがない', notChain: false }, 42, null]),
-    );
+    storage.items.set(key, JSON.stringify([...valid, { brand: 'キーがない', notChain: true }, 42, null]));
 
     expect(loadBrandRecordsFrom(storage).map((r) => r.brand)).toEqual(['鳥貴族']);
+  });
+
+  test('以前の版が保存した件数だけの記録は読み込まない。件数は戻さない', () => {
+    const storage = memoryStorage();
+    setNotChainIn(storage, '鳥貴族', true);
+    const [key] = [...storage.items.keys()];
+    const saved = JSON.parse(storage.items.get(key)!) as unknown[];
+    storage.items.set(
+      key,
+      JSON.stringify([
+        ...saved,
+        { key: 'a', brand: 'テスト酒場', count: 37, checkedAt: 1, notChain: false },
+        { key: 'b', brand: '個人店', count: 3, checkedAt: 1, notChain: true },
+      ]),
+    );
+
+    expect(loadBrandRecordsFrom(storage)).toEqual([
+      { key: brandKey('鳥貴族'), brand: '鳥貴族', notChain: true },
+      { key: 'b', brand: '個人店', notChain: true },
+    ]);
   });
 
   test('ルールとチェーン判定の結果は別の場所に保存し、互いに上書きしない', () => {
     const storage = memoryStorage();
     saveRulesTo(storage, rules);
-    saveBrandCountTo(storage, '鳥貴族', 120, 1);
+    setNotChainIn(storage, '鳥貴族', true);
 
     expect(loadRulesFrom(storage)).toEqual(rules);
     expect(loadBrandRecordsFrom(storage)).toHaveLength(1);
+  });
+});
+
+describe('Web 版の保存: しきい値を持つ以前のチェーン店のルール', () => {
+  test('threshold は捨てて、チェーン店のルールとして読み込む', () => {
+    const storage = memoryStorage();
+    saveRulesTo(storage, [{ id: 'c1', type: 'chain', threshold: 10, enabled: false } as unknown as ExclusionRule]);
+
+    expect(loadRulesFrom(storage)).toEqual([{ id: 'c1', type: 'chain', enabled: false }]);
   });
 });
