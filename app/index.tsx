@@ -214,16 +214,6 @@ export default function SearchScreen() {
           />
         </Section>
 
-        <View style={{ gap: spacing.md }}>
-          {filterCount > 0 ? (
-            <Button
-              title="絞り込みをすべて解除"
-              variant="secondary"
-              onPress={conditions.clearFilters}
-            />
-          ) : null}
-        </View>
-
         <View style={{ gap: spacing.sm }}>
           <Button
             title="この条件で探す"
