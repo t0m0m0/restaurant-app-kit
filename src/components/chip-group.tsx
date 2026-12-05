@@ -11,9 +11,9 @@ import { ThemedText } from './themed-text';
 
 export type ChipChoice<T> = { key: string; label: string; value: T };
 
+// 見た目のチップは 32 の高さで、押せる部品(Pressable)はその外側に 48 の高さで置く。
+// hitSlop は親の外に広がらず、端の行では 48 に届かないため(docs/a11y/phase-paper.md)
 const CHIP_HEIGHT = 32;
-// 見た目は 32 の高さで、押せる範囲は上下に広げて 48 にする(ネイティブ。Web はマウスとキーボードなので見た目のまま)
-const slop = (minTouchSize - CHIP_HEIGHT) / 2;
 
 export function ChipGroup<T>({
   title,
@@ -42,9 +42,8 @@ export function ChipGroup<T>({
         style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
-          // 押せる範囲を上下に広げているので、行の間は重ならないだけ空ける
+          // 行の間は、押せる部品の 48 の高さで空く(見た目の間は 16)
           columnGap: spacing.sm,
-          rowGap: spacing.md,
           paddingHorizontal: spacing.xs,
         }}
       >
@@ -58,38 +57,43 @@ export function ChipGroup<T>({
               accessibilityState={{ checked: selected }}
               // Web では accessibilityState が aria 属性にならないので、直接渡す
               aria-checked={selected}
-              hitSlop={{ top: slop, bottom: slop }}
               onPress={() => onSelect(choice.value)}
-              style={({ pressed }) => ({
-                minHeight: CHIP_HEIGHT,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.xs,
-                paddingLeft: selected ? spacing.sm : spacing.md - spacing.xs,
-                paddingRight: spacing.md - spacing.xs,
-                borderRadius: radius.sm,
-                borderCurve: 'continuous',
-                borderWidth: 1,
-                borderColor: selected ? 'transparent' : colors.outline,
-                backgroundColor: pressed
-                  ? colors.placeholder
-                  : selected
-                    ? colors.secondaryContainer
-                    : 'transparent',
-              })}
+              style={{ minHeight: minTouchSize, justifyContent: 'center' }}
             >
-              {selected ? (
-                <Icon source="check" size={18} color={palette['on-secondary-container']} />
-              ) : null}
-              <ThemedText
-                variant="subhead"
-                style={{
-                  fontWeight: '500',
-                  color: selected ? colors.onSecondaryContainer : colors.secondaryLabel,
-                }}
-              >
-                {choice.label}
-              </ThemedText>
+              {({ pressed }) => (
+                <View
+                  style={{
+                    minHeight: CHIP_HEIGHT,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.xs,
+                    paddingLeft: selected ? spacing.sm : spacing.md - spacing.xs,
+                    paddingRight: spacing.md - spacing.xs,
+                    borderRadius: radius.sm,
+                    borderCurve: 'continuous',
+                    borderWidth: 1,
+                    borderColor: selected ? 'transparent' : colors.outline,
+                    backgroundColor: pressed
+                      ? colors.placeholder
+                      : selected
+                        ? colors.secondaryContainer
+                        : 'transparent',
+                  }}
+                >
+                  {selected ? (
+                    <Icon source="check" size={18} color={palette['on-secondary-container']} />
+                  ) : null}
+                  <ThemedText
+                    variant="subhead"
+                    style={{
+                      fontWeight: '500',
+                      color: selected ? colors.onSecondaryContainer : colors.secondaryLabel,
+                    }}
+                  >
+                    {choice.label}
+                  </ThemedText>
+                </View>
+              )}
             </Pressable>
           );
         })}

@@ -1,10 +1,10 @@
 // 文字を入力する欄。入力欄は React Native Paper の TextInput(outlined)。
 // ラベルは長いもの(「キーワード(店名、住所、駅名など…)」)があり、枠の上に浮かせると切れるので、
 // 見出しとして上に出し、スクリーンリーダーにも同じ名前で読ませる
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { TextInput, type TextInputProps } from 'react-native-paper';
 
-import { minTouchSize, radius, spacing, type } from '@/theme';
+import { radius, spacing, type } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -14,7 +14,16 @@ type Props = Omit<TextInputProps, 'style' | 'label' | 'mode' | 'placeholderTextC
   hideLabel?: boolean;
 };
 
+// Material 3 の入力欄の高さ
+const FIELD_HEIGHT = 56;
+
 export function TextField({ label, hideLabel = false, ...props }: Props) {
+  const { fontScale } = useWindowDimensions();
+  // Paper は中の入力の高さを固定するので、文字の大きさの設定に合わせて欄の高さを決める
+  // (style の minHeight は外の枠にしか効かず、文字が大きいと欄の中で切れる)
+  const height = props.multiline
+    ? undefined
+    : Math.max(FIELD_HEIGHT, Math.ceil(type.body.lineHeight * fontScale) + spacing.md * 2);
   return (
     <View style={{ gap: spacing.xs, flexGrow: 1, flexShrink: 1 }}>
       {hideLabel ? null : (
@@ -26,8 +35,7 @@ export function TextField({ label, hideLabel = false, ...props }: Props) {
         mode="outlined"
         accessibilityLabel={label}
         outlineStyle={{ borderRadius: radius.sm }}
-        // 文字が大きいときに欄が伸びるよう、高さは最小だけ決める
-        style={[type.body, { minHeight: minTouchSize + spacing.sm }]}
+        style={[type.body, height === undefined ? { minHeight: FIELD_HEIGHT } : { height }]}
         {...props}
       />
     </View>
