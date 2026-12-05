@@ -1,6 +1,7 @@
 export { palette, useColors, type Colors } from './colors';
 export { useScrollBottomInset } from './insets';
 export { navigationTheme } from './navigation-theme';
+export { paperTheme } from './paper-theme';
 export { radius } from './radius';
 export {
   minTouchSize,

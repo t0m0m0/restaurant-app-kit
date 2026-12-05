@@ -144,12 +144,16 @@ function applyExclusions(shops: Shop[], rules: ExclusionRule[], ctx: ExclusionCo
 ## UIとデザイン
 画面の実装は Expo の公式Skills(`expo@claude-plugins-official` プラグイン)に任せる。独自のデザインルールはこの SPEC.md に書かない。Expo の作業では最初に `expo-overview` を読み、そのうえで作業に合うSkillを読む。ほかの React Native 向けのスキルは使わない。
 
+見た目は Material 3 にそろえ、UIライブラリに React Native Paper を使う(フェーズ8)。iOS、Android、Web で同じ見た目にする。
+- 色は `src/theme/colors.ts` の palette(アクセントの朱を種にした Material 3 の color role)から作り、Paper のテーマ(`src/theme/paper-theme.ts`)にも同じ値を渡す
+- Paper の部品が読み上げやタップ領域の基準を満たさないとき(Web で選択の状態を出さない、高さが 48 に届かないなど)は、見た目を Paper にそろえて Pressable で作る
+
 - `expo-overview`: Expo と EAS の作業の入口。最初に読む
 - `expo-project-structure`: フェーズ1のプロジェクト作成とフォルダ構成
 - `expo-router`: 画面遷移、タブ、モーダル、動的ルート
 - `expo-data-fetching`: TanStack Query での取得、キャッシュ、読み込み中とエラーの状態、API Routes の呼び出し
 - `eas-hosting`: API Routes の EAS Hosting へのデプロイと、サーバー側の環境変数
-- `expo-native-ui`: 画面全体の作り。iOS は Apple HIG のスタイル、コントロール、SF Symbols に沿う
+- `expo-native-ui`: 画面全体の作り(余白、レイアウト、ネイティブのヘッダー)。見た目は上の Material 3 に従う
 - `expo-design-system`: テーマ、色、余白、文字サイズのトークンと共通コンポーネント。フェーズ1で土台を作り、以降はそれを使う
 - `expo-ui`: @expo/ui で SwiftUI と Jetpack Compose のネイティブ部品を使う場面
 - `expo-animation`: 画面遷移、除外した店が消える動き、スワイプなどのジェスチャー、ハプティクス
@@ -301,6 +305,16 @@ Web 版をパソコンやタブレットの広い画面でも読みやすくす�
   - マスタのプロキシが、ジャンル、クレジットカード、特集の一覧を返す。kind が不正なら `bad_request`、ホットペッパーのエラーは `upstream_error`、APIキーを含めない
   - `src/lib/search-conditions.ts`: 条件からプロキシのクエリへの変換、画面間のパラメータへの変換と復元(往復で変わらない、壊れた値は読み飛ばす)、指定した条件の件数、すべて解除
 - 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。シミュレーターまたはブラウザで、条件を指定して検索すると結果が絞られ、解除すると元に戻る。検索画面と、新しい選択の画面がアクセシビリティレビューを通っている(`docs/a11y/phase7.md`)
+
+### フェーズ8 Material 3(React Native Paper)
+画面が簡素に見えるので、React Native Paper を入れて Material 3 の見た目にする。機能と文言は変えない。
+- テーマ: palette を Material 3 の color role に置き換え、iOS のセマンティックカラーと Android の壁紙の色はやめる。アクセントの朱(`#b13a0a`)は primary のまま。`PaperProvider` で全画面に Paper のテーマを渡す
+- 共通の部品: ボタンは Paper の Button(主な操作は塗り、補助は控えめな塗り)、入力欄は Paper の TextInput(outlined)、取り消しのバーは Paper の Snackbar、アイコンは Material Design Icons。グループ化したリストは面の色と角丸(16)を Material 3 に合わせる
+- 検索画面: 場所は分割ボタン(Segmented button)、現在地からの距離と予算の上限はチップ(Filter chip)で選ぶ
+- 検索結果: 店を写真を上に大きく出したカード(Paper の Card)にする。スワイプでの除外、Web の「除外」ボタン、読み上げのアクションは今までどおり
+- 店舗詳細: ジャンルをチップで出し、店の情報をアイコンつきの行のカードにする
+- ロジックの変更はないので、テストで固める振る舞いはない
+- 完了条件: `scripts/check.sh` が通る。ブラウザで 375 と 1280 の幅、200% 拡大と同じ幅で、検索、検索結果、取り消しのバー、店舗詳細を撮り、アクセシビリティレビューを通っている(`docs/a11y/phase-paper.md`)
 
 ## エンドツーエンドの確認
 全フェーズが終わったら次を通しで確認する。

@@ -10,10 +10,11 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ChipGroup } from '@/components/chip-group';
+import { SegmentedButtons } from '@/components/segmented-buttons';
 import { TextField } from '@/components/text-field';
-import { DropdownRow } from '@/components/dropdown-row';
 import { HeaderButton } from '@/components/header-button';
-import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
+import { NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { AreaDropdowns } from '@/features/search/area-dropdowns';
@@ -154,46 +155,50 @@ export default function SearchScreen() {
           />
         </View>
 
-        <Section title="場所" radioGroup>
-          <ChoiceRow
-            label="現在地の近く"
-            selected={mode === 'current'}
-            onPress={() => conditions.setMode('current')}
-          />
-          <ChoiceRow
-            label="エリアを選ぶ"
-            selected={mode === 'area'}
-            onPress={() => {
-              // 現在地のエラーはエリアで探すときには関係ないので消す
-              setLocationError(null);
-              conditions.setMode('area');
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            場所
+          </ThemedText>
+          <SegmentedButtons
+            label="場所"
+            value={mode}
+            onSelect={(next) => {
+              if (next === 'area') {
+                // 現在地のエラーはエリアで探すときには関係ないので消す
+                setLocationError(null);
+                conditions.setMode('area');
+              } else {
+                conditions.setMode('current');
+              }
             }}
+            segments={[
+              { value: 'current', label: '現在地の近く', icon: 'crosshairs-gps' },
+              { value: 'area', label: 'エリアを選ぶ', icon: 'map-marker-outline' },
+            ]}
           />
-        </Section>
+        </View>
 
         {mode === 'current' ? (
-          <Section title="範囲">
-            <DropdownRow
-              label="現在地から"
-              accessibilityLabel="現在地からの距離"
-              choices={rangeChoices}
-              value={range}
-              onSelect={conditions.setRange}
-            />
-          </Section>
+          <ChipGroup
+            title="現在地からの距離"
+            choices={rangeChoices}
+            value={range}
+            onSelect={conditions.setRange}
+          />
         ) : (
           <AreaDropdowns />
         )}
 
-        <Section title="予算">
-          <DropdownRow
-            label="上限"
-            accessibilityLabel="予算の上限"
-            choices={budgetChoices}
-            value={budgetLimit}
-            onSelect={conditions.setBudgetLimit}
-          />
-        </Section>
+        <ChipGroup
+          title="予算の上限(1人)"
+          choices={budgetChoices}
+          value={budgetLimit}
+          onSelect={conditions.setBudgetLimit}
+        />
 
         <Section
           title="絞り込み"

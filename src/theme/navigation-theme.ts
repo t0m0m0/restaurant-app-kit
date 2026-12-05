@@ -5,7 +5,16 @@ import { palette } from './colors';
 
 const lightTheme: Theme = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, primary: palette.tint },
+  colors: {
+    ...DefaultTheme.colors,
+    primary: palette.tint,
+    background: palette.background,
+    // ヘッダーは画面と同じ面にする(Material 3 のトップアプリバー)
+    card: palette.background,
+    text: palette.label,
+    border: palette.separator,
+    notification: palette.error,
+  },
 };
 
 const webNavigationTheme: Theme = {
@@ -13,7 +22,7 @@ const webNavigationTheme: Theme = {
   colors: {
     primary: 'var(--tint)',
     background: 'var(--background)',
-    card: 'var(--grouped-row)',
+    card: 'var(--background)',
     text: 'var(--label)',
     border: 'var(--separator)',
     notification: 'var(--error)',

@@ -26,7 +26,7 @@ export function Section({
     <View style={{ gap: spacing.sm }}>
       {title ? (
         <ThemedText
-          variant="footnote"
+          variant="sectionTitle"
           accessibilityRole="header"
           style={{ paddingHorizontal: spacing.md }}
         >
@@ -38,7 +38,7 @@ export function Section({
         accessibilityLabel={radioGroup ? title : undefined}
         style={{
           backgroundColor: colors.groupedRow,
-          borderRadius: radius.md,
+          borderRadius: radius.lg,
           borderCurve: 'continuous',
           overflow: 'hidden',
         }}
