@@ -119,6 +119,14 @@ describe('judgeBrand: ユーザーの訂正', () => {
     expect(judgeBrand('プロント イルバール PRONTO IL BAR', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
   });
 
+  test('辞書に長いブランドもあれば、いちばん長く一致するブランドの設定で決める', () => {
+    const k = knowledge({ dictionary: ['IKEA', 'IKEA Bistro'], notChain: ['IKEA'] });
+
+    expect(judgeBrand('IKEA Bistro', 5, k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Bistro Tokyo', 5, k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Tokyo', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
   test('辞書にない語の訂正は、その語で始まる名前には効かない', () => {
     const k = knowledge({ dictionary: ['プロント イルバール'], notChain: ['プロント'] });
 
