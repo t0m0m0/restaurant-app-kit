@@ -67,7 +67,7 @@ function ExcludeAction() {
   );
 }
 
-function ShopRow({
+function ShopRowContent({
   shop,
   onPress,
   onExclude,
@@ -183,14 +183,31 @@ function ShopRow({
   );
 }
 
+// 1店ごとの角丸カード。行どうしは余白で分け、区切り線は使わない
+function ShopCard(props: { shop: Shop; onPress: () => void; onExclude: () => void }) {
+  const colors = useColors();
+  return (
+    <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 }}>
+      <View
+        style={{
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+          overflow: 'hidden',
+          backgroundColor: colors.groupedRow,
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
+        }}
+      >
+        <ShopRowContent {...props} />
+      </View>
+    </View>
+  );
+}
+
 export default function ResultsScreen() {
   const bottomInset = useScrollBottomInset();
   const router = useRouter();
   const params = useLocalSearchParams<SearchRouteParams>();
   const colors = useColors();
-  const { width, fontScale } = useWindowDimensions();
-  const separatorInset =
-    width / fontScale < stackBelowWidth ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
   const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
   // 取り消すときに、作ったルールは消し、前からあったルールはオフに戻す
   const [undo, setUndo] = useState<{ ruleId: string; name: string; created: boolean } | null>(null);
@@ -325,22 +342,11 @@ export default function ResultsScreen() {
         keyExtractor={(shop) => shop.id}
         itemLayoutAnimation={reflow}
         renderItem={({ item }) => (
-          <ShopRow
+          <ShopCard
             shop={item}
             onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
             onExclude={() => exclude(item)}
           />
-        )}
-        ItemSeparatorComponent={() => (
-          <View style={{ backgroundColor: colors.groupedRow }}>
-            <View
-              style={{
-                height: 1,
-                marginLeft: separatorInset,
-                backgroundColor: colors.separator,
-              }}
-            />
-          </View>
         )}
         ListHeaderComponent={
           <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
