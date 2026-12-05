@@ -35,7 +35,7 @@ export function chainRuleSummary(rule: Extract<ExclusionRule, { type: 'chain' }>
 export function chainReason(judgement: ChainJudgement): string | undefined {
   switch (judgement.reason) {
     case 'dictionary':
-      return 'ブランド辞書にあります';
+      return 'チェーン店の一覧にあります';
     case 'count':
       return `全国に${judgement.count.toLocaleString('ja-JP')}店あります`;
     default:
