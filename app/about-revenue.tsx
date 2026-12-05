@@ -2,6 +2,7 @@
 // 店舗データは出さないのでクレジットは出さない
 import { ScrollView } from 'react-native';
 
+import { AFFILIATE_PROVIDER_NAME } from '@/components/affiliate-provider';
 import { Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
 import { useAppConfig } from '@/features/shop/config';
@@ -25,7 +26,7 @@ export default function AboutRevenueScreen() {
         <Paragraphs
           items={[
             'このアプリは無料で使えます。収益は、店舗詳細の「ホットペッパーで予約する」ボタンをアフィリエイトリンクにすることで得ます。',
-            'アフィリエイトリンクから予約が成立すると、アフィリエイトの事業者を通じて、アプリの運営者が紹介料を受け取ることがあります。',
+            `アフィリエイトリンクから予約が成立すると、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})を通じて、アプリの運営者が紹介料を受け取ることがあります。`,
             'アフィリエイトリンクにしているときは、予約ボタンの近くに「広告」と表示します。',
           ]}
         />

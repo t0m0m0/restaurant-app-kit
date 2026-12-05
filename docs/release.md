@@ -12,7 +12,7 @@
 | プライバシーポリシーのURL | `https://jimoto-meshi.expo.app/privacy`(画面は `app/privacy.tsx`)。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
 | 問い合わせフォームのURL | Google フォーム(`https://docs.google.com/forms/d/e/1FAIpQLSf69bBpPazP11WWw1Gvqhqly9QoVGn_6juMb38My1I338xlpw/viewform`)。`src/components/contact.ts` の `CONTACT_FORM_URL` が空だと、サポートの画面とプライバシーポリシーに問い合わせ先の欄を出さない。フォームの作り方は下の「問い合わせフォーム」 | `src/components/contact.ts` |
 | サポートのURL | `https://jimoto-meshi.expo.app/support`(画面は `app/support.tsx`)。フォームを替えてもこの URL は変えずに済む。`deploy --prod` するまでは開けない | `store.config.json`。両ストアで必須 |
-| アフィリエイト | オフ。リクルートの書面承諾とASPが決まるまでオンにしない | サーバーの環境変数(下) |
+| アフィリエイト | バリューコマース(ホットペッパーグルメのプログラム。ディープリンクとアプリ内での利用は許可されている)。2026-12-05 に本番の環境変数を登録した | サーバーの環境変数(下の「4. アフィリエイトをオンにするとき」)、事業者の名前は `src/components/affiliate-provider.ts` |
 | 本番のサーバーのURL | `https://jimoto-meshi.expo.app`(EAS のプロジェクトは `@t0m0m0/restaurant-app-kit`)。2026-12-04 にプレビューへ初めてデプロイした | `app.json` の `expo-router` の `origin` |
 
 ## 問い合わせフォーム
@@ -46,7 +46,7 @@ npx eas-cli@latest env:create --name HOTPEPPER_API_KEY --environment production 
 
 EAS Hosting に渡せるのは plain text と sensitive の変数だけ。`eas deploy` は変数の値を CLI で取り出してデプロイに詰めるので、Expo のサーバーの外で読めない secret の変数は入らない(eas-cli の `createManifestAsync` が値の読めない変数を飛ばす)。secret で登録したときは、sensitive で登録し直してからデプロイし直す。
 
-アフィリエイトはオフのままにする(`AFFILIATE_ENABLED` を登録しない)。
+アフィリエイトの変数は、下の「4. アフィリエイトをオンにするとき」で登録する。
 
 ### ふだんのデプロイ(自動)
 
@@ -147,7 +147,41 @@ iOS の内部配布は、テストに使う iPhone を先に登録する(`eas de
 
 ## 4. アフィリエイトをオンにするとき
 
-リクルートの書面承諾が取れて、ASPが決まってから行う。アプリを出し直さずに切り替えられる。
+ASPはバリューコマース。アプリを出し直さずに切り替えられる。
+
+### バリューコマースの設定
+
+管理画面でホットペッパーグルメのプログラムと提携すると、次の形のリンクが出る(テキスト広告)。
+
+```
+//ck.jp.ap.valuecommerce.com/servlet/referral?sid=<サイトID>&pid=<プログラムID>
+```
+
+これに `vc_url`(飛び先のURL)を足したディープリンクで、店舗ページに直接飛ばす。リンク形式には `https:` を付ける(https でない形式は使わない)。サイトIDとプログラムIDは公開されるリンクに入る値なので、秘密ではない。1×1 の画像(`gifbanner`)は表示回数を数えるためのもので、アプリでは使わない。
+
+| 変数 | 値 |
+|---|---|
+| `AFFILIATE_LINK_FORMAT` | `https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892767101&vc_url={url}` |
+| `AFFILIATE_ID` | `3791603`(サイトID) |
+| `AFFILIATE_ENABLED` | `true` |
+
+```bash
+npx eas-cli@latest env:create --name AFFILIATE_LINK_FORMAT --value 'https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892767101&vc_url={url}' --environment production --visibility plaintext
+```
+
+```bash
+npx eas-cli@latest env:create --name AFFILIATE_ID --value 3791603 --environment production --visibility plaintext
+```
+
+```bash
+npx eas-cli@latest env:create --name AFFILIATE_ENABLED --value true --environment production --visibility plaintext
+```
+
+登録したら、デプロイし直す(Actions の Deploy を `main` で Run workflow)。変数はデプロイのときに詰めるので、登録しただけでは本番は変わらない。オフに戻すときは `AFFILIATE_ENABLED` を消してデプロイし直す。
+
+確かめること: 予約ボタンの下に広告の表記が出る。ボタンから `ck.jp.ap.valuecommerce.com` を経由して、その店のページに着く。「収益について」が「予約ボタンはアフィリエイトリンクです。」になる。バリューコマースの管理画面でクリックが数えられる。
+
+### ASPを変えるとき
 
 1. ASPのリンク形式が `{url}`(店舗URL)と `{affiliateId}` の置き換えで表せるか確かめる。表せなければ `src/lib/links.ts` の `templateLinkConverter` を、そのASPの変換に差し替える(テストを先に書く)
 2. サーバーの環境変数を登録して、デプロイし直す
