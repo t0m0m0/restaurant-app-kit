@@ -203,17 +203,12 @@ export function ChoiceRow({
   );
 }
 
-/**
- * オンオフの行。行全体がスイッチとして押せる(タップ領域を行の高さにするため)。
- * onDelete を渡すと、スイッチの右に削除のボタンを置く。ボタンはスイッチとは別に押せる
- */
+/** オンオフの行。行全体がスイッチとして押せる(タップ領域を行の高さにするため) */
 export function ToggleRow({
   label,
   detail,
   value,
   onValueChange,
-  onDelete,
-  deleteLabel,
   accessibilityLabel,
 }: {
   label: string;
@@ -222,13 +217,10 @@ export function ToggleRow({
   accessibilityLabel?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
-  onDelete?: () => void;
-  /** 削除のボタンの読み上げの名前。省略すると「<label>を削除」 */
-  deleteLabel?: string;
 }) {
   const colors = useColors();
   // スイッチは見た目だけに使い、操作と読み上げは囲んだ Pressable が受け持つ
-  const toggleRow = (
+  return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
@@ -236,11 +228,7 @@ export function ToggleRow({
       // Web では accessibilityState が aria 属性にならないので、直接渡す
       aria-checked={value}
       onPress={() => onValueChange(!value)}
-      style={({ pressed }) => [
-        rowStyle,
-        onDelete ? { flex: 1, paddingRight: spacing.sm } : null,
-        pressed ? { backgroundColor: colors.placeholder } : null,
-      ]}
+      style={({ pressed }) => [rowStyle, pressed ? { backgroundColor: colors.placeholder } : null]}
     >
       <View style={{ flex: 1, gap: spacing.xs }}>
         <ThemedText>{label}</ThemedText>
@@ -249,13 +237,25 @@ export function ToggleRow({
       <ToggleSwitch value={value} />
     </Pressable>
   );
+}
 
-  if (!onDelete) return toggleRow;
-
+/** 名前と、右端の削除ボタンだけの行。オンオフはない。削除ボタンは行の高さいっぱいで押せる */
+export function DeleteRow({
+  label,
+  onDelete,
+  deleteLabel,
+}: {
+  label: string;
+  onDelete: () => void;
+  /** 削除のボタンの読み上げの名前。省略すると「<label>を削除」 */
+  deleteLabel?: string;
+}) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
-      {toggleRow}
-      <View style={{ width: 1, marginVertical: spacing.sm, backgroundColor: colors.separator }} />
+      <View style={[rowStyle, { flex: 1, paddingRight: spacing.sm }]}>
+        <ThemedText style={{ flex: 1 }}>{label}</ThemedText>
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={deleteLabel ?? `${label}を削除`}

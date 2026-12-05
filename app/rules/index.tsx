@@ -1,5 +1,5 @@
 // 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
-// ルールごとの詳細の画面は作らず、オンオフと削除はこの一覧の各行でする。
+// ルールごとの詳細の画面は作らず、削除はこの一覧の各行でする。キーワードと店にオンオフはない(チェーン店だけオンオフがある)。
 // キーワードは入力欄の下に新しい順で数件だけ出し、全件は「すべてのキーワード」の画面で見る。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
 import { useState } from 'react';
@@ -7,11 +7,11 @@ import { useRouter } from 'expo-router';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { confirmDestructive } from '@/components/confirm-destructive';
-import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
+import { DeleteRow, NavigationRow, Section } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ChainRuleSections } from '@/features/chain/chain-rule-form';
+import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
 import { ruleTitle } from '@/features/exclusion/format';
 import {
   KEYWORD_PREVIEW_COUNT,
@@ -24,7 +24,7 @@ import {
   createKeywordRule,
   normalizeText,
   type ChainRule,
-  type ExclusionRule,
+  type ShopIdRule,
 } from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
@@ -45,21 +45,8 @@ export default function RulesScreen() {
   const [keywordError, setKeywordError] = useState<string | null>(null);
 
   const keywords = useKeywordRules();
-  const shops = rules.filter((r) => r.type === 'shop_id');
+  const shops = rules.filter((r): r is ShopIdRule => r.type === 'shop_id');
   const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
-
-  function confirmRemove(rule: ExclusionRule) {
-    const name = ruleTitle(rule);
-    confirmDestructive({
-      title: `「${name}」を除外した店から削除しますか?`,
-      message: '削除すると元に戻せません。オフにするだけなら、スイッチを使ってください。',
-      confirmLabel: '削除',
-      onConfirm: () => {
-        removeRule(rule.id);
-        AccessibilityInfo.announceForAccessibility(`「${name}」を削除しました`);
-      },
-    });
-  }
 
   function addKeyword() {
     const value = keyword.trim();
@@ -145,13 +132,10 @@ export default function RulesScreen() {
       <Section title="除外した店">
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {shops.map((rule) => (
-          <ToggleRow
+          <DeleteRow
             key={rule.id}
             label={ruleTitle(rule)}
-            value={rule.enabled}
-            onValueChange={(v) => setEnabled(rule.id, v)}
-            accessibilityLabel={`${ruleTitle(rule)}を除外する`}
-            onDelete={() => confirmRemove(rule)}
+            onDelete={() => confirmRemoveRule(rule, removeRule)}
             deleteLabel={`${ruleTitle(rule)}を除外した店から削除`}
           />
         ))}

@@ -233,7 +233,7 @@ export default function ResultsScreen() {
     setUndo({ ruleId: rule.id, name: shop.name, created: true });
   }
 
-  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でオフにできる */
+  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でルールを外せる */
   function openBreakdown() {
     router.push({ pathname: '/exclusions', params: routeParams });
   }
@@ -391,7 +391,7 @@ export default function ResultsScreen() {
               hasNextPage
                 ? 'ここまでに読み込んだお店はすべて外れました。続きを読み込むと見つかるかもしれません。'
                 : breakdown.total > 0
-                  ? '除外ルールをオフにすると見つかるかもしれません。'
+                  ? '除外ルールを削除するか、チェーン店の除外をオフにすると見つかるかもしれません。'
                   : budgetRemoved.length > 0
                     ? '予算の上限を上げると見つかるかもしれません。'
                     : '範囲を広げるか、別のエリアで探してください。'
