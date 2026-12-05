@@ -1,30 +1,28 @@
 // 除外ルールの管理。キーワードの追加と削除、除外した店の一覧と削除、チェーン店の除外の設定。
 // ルールごとの詳細の画面は作らず、削除はこの一覧の各行でする。キーワードと店にオンオフはない(チェーン店だけオンオフがある)。
-// キーワードは入力欄の下に新しい順で数件だけ出し、全件は「すべてのキーワード」の画面で見る。
+// キーワードと除外した店は新しい順で数件だけ出し、全件は「すべてのキーワード」「すべての除外した店」の画面で見る。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { DeleteRow, NavigationRow, Section } from '@/components/grouped-list';
+import { NavigationRow, Section } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ChainRuleSections } from '@/features/chain/chain-rule-form';
-import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
-import { ruleTitle } from '@/features/exclusion/format';
 import {
   KEYWORD_PREVIEW_COUNT,
   KeywordRuleRow,
   useKeywordRules,
 } from '@/features/exclusion/keyword-rows';
+import { SHOP_PREVIEW_COUNT, ShopRuleRow, useShopRules } from '@/features/exclusion/shop-rows';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
 import {
   createKeywordRule,
   normalizeText,
   type ChainRule,
-  type ShopIdRule,
 } from '@/lib/exclusion';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
@@ -40,12 +38,12 @@ export default function RulesScreen() {
   const router = useRouter();
   const bottomInset = useScrollBottomInset();
   const colors = useColors();
-  const { rules, setEnabled, addRule, removeRule, saveFailed } = useExclusionRules();
+  const { rules, setEnabled, addRule, saveFailed } = useExclusionRules();
   const [keyword, setKeyword] = useState('');
   const [keywordError, setKeywordError] = useState<string | null>(null);
 
   const keywords = useKeywordRules();
-  const shops = rules.filter((r): r is ShopIdRule => r.type === 'shop_id');
+  const shops = useShopRules();
   const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
 
   function addKeyword() {
@@ -131,14 +129,16 @@ export default function RulesScreen() {
 
       <Section title="除外した店">
         {shops.length === 0 ? <EmptyRow text="まだありません" /> : null}
-        {shops.map((rule) => (
-          <DeleteRow
-            key={rule.id}
-            label={ruleTitle(rule)}
-            onDelete={() => confirmRemoveRule(rule, removeRule)}
-            deleteLabel={`${ruleTitle(rule)}を除外した店から削除`}
-          />
+        {shops.slice(0, SHOP_PREVIEW_COUNT).map((rule) => (
+          <ShopRuleRow key={rule.id} rule={rule} />
         ))}
+        {shops.length > SHOP_PREVIEW_COUNT ? (
+          <NavigationRow
+            label="すべての除外した店"
+            value={`${shops.length}件`}
+            onPress={() => router.push('/rules/shops')}
+          />
+        ) : null}
       </Section>
 
       <ChainRuleSections rule={chainRule} onEnabledChange={setChainEnabled} />

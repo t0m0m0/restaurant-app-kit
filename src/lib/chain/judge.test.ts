@@ -112,6 +112,26 @@ describe('judgeBrand: ユーザーの訂正', () => {
 
     expect(judgeBrand('鳥貴族', 5, k).isChain).toBe(true);
   });
+
+  test('辞書のブランドを訂正すると、それに前方一致する名前(空白区切り)にも効く', () => {
+    const k = knowledge({ dictionary: ['プロント'], notChain: ['プロント'] });
+
+    expect(judgeBrand('プロント イルバール PRONTO IL BAR', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
+  test('辞書に長いブランドもあれば、いちばん長く一致するブランドの設定で決める', () => {
+    const k = knowledge({ dictionary: ['IKEA', 'IKEA Bistro'], notChain: ['IKEA'] });
+
+    expect(judgeBrand('IKEA Bistro', 5, k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Bistro Tokyo', 5, k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Tokyo', 5, k)).toEqual({ isChain: false, reason: 'corrected' });
+  });
+
+  test('辞書にない語の訂正は、その語で始まる名前には効かない', () => {
+    const k = knowledge({ dictionary: ['プロント イルバール'], notChain: ['プロント'] });
+
+    expect(judgeBrand('プロント イルバール', 5, k).isChain).toBe(true);
+  });
 });
 
 describe('judgeShop と createIsChain', () => {
@@ -180,6 +200,12 @@ describe('brandsToCount: 判定がわかっているブランドを除く', () =
     const k = knowledge({ notChain: ['テスト酒場'] });
 
     expect(brandsToCount([shop('a', 'テスト酒場 西口店'), shop('b', 'まちの食堂')], k)).toEqual(['まちの食堂']);
+  });
+
+  test('辞書のブランドを訂正していれば、前方一致する名前も確かめない', () => {
+    const k = knowledge({ dictionary: ['プロント'], notChain: ['プロント'] });
+
+    expect(brandsToCount([shop('a', 'プロント イルバール 新宿店')], k)).toEqual([]);
   });
 
   test('同じブランドの店が何店あっても1回だけ確かめる。表記の揺れもまとめる', () => {
