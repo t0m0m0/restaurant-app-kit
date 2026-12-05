@@ -187,11 +187,7 @@ export default function SearchScreen() {
 
         <Section
           title="絞り込み"
-          footer={
-            filterCount === 0
-              ? '指定しなければ、条件なしで探します。'
-              : `${filterCount}件の条件で探します。`
-          }
+          footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}
         >
           <NavigationRow
             label="ジャンル"

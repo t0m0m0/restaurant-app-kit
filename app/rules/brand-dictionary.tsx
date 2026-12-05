@@ -50,9 +50,6 @@ export default function BrandDictionaryScreen() {
       }}
       ListHeaderComponent={
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
-          <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
-            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。「検索結果に表示する」と訂正したブランドは外しません。
-          </ThemedText>
           <TextField
             label="ブランド名で絞り込む"
             placeholder="例: ラーメン、すき家"
