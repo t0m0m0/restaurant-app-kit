@@ -370,11 +370,9 @@ export default function ResultsScreen() {
                 チェーン店かどうかを確かめています。わかった店から外します。
               </ThemedText>
             ) : null}
-            <ThemedText variant="footnote">
-              {process.env.EXPO_OS === 'web'
-                ? '店の右の「除外」で、その店を検索結果から外せます。'
-                : '店を左にスワイプすると除外できます。'}
-            </ThemedText>
+            {process.env.EXPO_OS === 'web' ? null : (
+              <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
+            )}
             <CreditFooter withPhotoCredit={hasPhoto} />
           </View>
         }

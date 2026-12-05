@@ -128,7 +128,6 @@ export default function RulesScreen() {
       </View>
       <Section
         title="キーワードで除外"
-        footer="店名、お店キャッチ、ジャンルのキャッチ、ジャンル名のどれかに入力した文字を含む店を外します。ひらがなとカタカナ、全角と半角、空白の違いは区別しません。"
       >
         {keywords.length === 0 ? <EmptyRow text="まだありません" /> : null}
         {keywords.slice(0, KEYWORD_PREVIEW_COUNT).map((rule) => (
