@@ -142,14 +142,26 @@ export default function SearchScreen() {
           />
         </Section>
 
-        <View>
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            キーワード
+          </ThemedText>
           <TextField
-            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
+            label="キーワード"
+            hideLabel
+            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
             value={filters.keyword}
             maxLength={MAX_KEYWORD_LENGTH}
             returnKeyType="done"
             onChangeText={(keyword) => conditions.updateFilters({ keyword })}
           />
+          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
+          </ThemedText>
         </View>
 
         <View style={{ gap: spacing.sm }}>
