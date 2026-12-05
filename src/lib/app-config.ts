@@ -16,15 +16,17 @@ function optionalString(value: unknown): string | undefined {
 /** レスポンスの本文を AppConfig にする。形がおかしければオフ */
 export function parseAppConfig(value: unknown): AppConfig {
   if (!isObject(value) || !isObject(value.affiliate)) return AFFILIATE_OFF_CONFIG;
-  const { enabled, linkFormat, affiliateId, disclosureText } = value.affiliate;
+  const { enabled, linkFormat, affiliateId, disclosureText, vos } = value.affiliate;
   if (enabled !== true) return AFFILIATE_OFF_CONFIG;
   if (typeof linkFormat !== 'string' || linkFormat === '') return AFFILIATE_OFF_CONFIG;
 
   const affiliate: AffiliateConfig = { enabled: true, linkFormat };
   const id = optionalString(affiliateId);
   const text = optionalString(disclosureText);
+  const vosValue = optionalString(vos);
   if (id !== undefined) affiliate.affiliateId = id;
   if (text !== undefined) affiliate.disclosureText = text;
+  if (vosValue !== undefined) affiliate.vos = vosValue;
   return { affiliate };
 }
 

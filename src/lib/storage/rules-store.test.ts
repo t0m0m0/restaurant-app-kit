@@ -41,7 +41,7 @@ const rules: ExclusionRule[] = [
   { id: 's1', type: 'shop_id', value: 'J001234567', label: '駅前の店(もう行かない)', enabled: false },
   { id: 'g1', type: 'keyword', value: "鍋もの 🍲 it's \"quoted\"", enabled: true },
   { id: 'g2', type: 'keyword', value: 'ｷﾑﾁ', enabled: false },
-  { id: 'c1', type: 'chain', threshold: 5, enabled: false },
+  { id: 'c1', type: 'chain', enabled: false },
 ];
 
 describe('除外ルールの保存と読み込み', () => {
@@ -111,6 +111,18 @@ describe('以前の形で保存したルールの読み込み', () => {
         .run(`raw${position}`, position, JSON.stringify(data));
     });
   }
+
+  test('しきい値を持つ以前のチェーン店のルールは、threshold を捨てて読み込む', async () => {
+    insertRaw([
+      { id: 'c1', type: 'chain', threshold: 10, enabled: false },
+      { id: 'c2', type: 'chain', enabled: true },
+    ]);
+
+    await expect(loadRules(db)).resolves.toEqual([
+      { id: 'c1', type: 'chain', enabled: false },
+      { id: 'c2', type: 'chain', enabled: true },
+    ]);
+  });
 
   test('店名のルール(name_contains)は、同じ id と値のキーワードになる', async () => {
     insertRaw([{ id: 'n1', type: 'name_contains', value: '居酒屋', enabled: false }]);

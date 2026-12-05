@@ -15,7 +15,6 @@ import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { UndoBar } from '@/components/undo-bar';
-import { useAnnounceChainCheck } from '@/features/chain/use-announce-chain-check';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
@@ -191,9 +190,9 @@ export default function ResultsScreen() {
   const { width, fontScale } = useWindowDimensions();
   const separatorInset =
     width / fontScale < stackBelowWidth ? spacing.md : spacing.md + THUMBNAIL + spacing.md;
-  const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
-  // 取り消すときに、作ったルールは消し、前からあったルールはオフに戻す
-  const [undo, setUndo] = useState<{ ruleId: string; name: string; created: boolean } | null>(null);
+  const { rules, addRule, removeRule } = useExclusionRules();
+  // 取り消すときに、作ったルールを消す
+  const [undo, setUndo] = useState<{ ruleId: string; name: string } | null>(null);
 
   const {
     query,
@@ -201,13 +200,11 @@ export default function ResultsScreen() {
     budgetLimit,
     filters,
     rulesLoaded,
-    checkingChains,
     fetchedCount,
     resultsAvailable,
     filtered,
     breakdown,
   } = useFilteredSearch(params);
-  useAnnounceChainCheck(checkingChains, breakdown.total);
   const {
     data,
     error,
@@ -223,17 +220,13 @@ export default function ResultsScreen() {
 
   function exclude(shop: Shop) {
     const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
-    if (existing) {
-      setEnabled(existing.id, true);
-      setUndo({ ruleId: existing.id, name: shop.name, created: false });
-      return;
-    }
+    if (existing) return;
     const rule = createShopIdRule(newRuleId(), shop);
     addRule(rule);
-    setUndo({ ruleId: rule.id, name: shop.name, created: true });
+    setUndo({ ruleId: rule.id, name: shop.name });
   }
 
-  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でオフにできる */
+  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でルールを外せる */
   function openBreakdown() {
     router.push({ pathname: '/exclusions', params: routeParams });
   }
@@ -372,11 +365,6 @@ export default function ResultsScreen() {
                 onPress={() => router.push('/rules')}
               />
             </Section>
-            {checkingChains ? (
-              <ThemedText variant="footnote" accessibilityLiveRegion="polite">
-                チェーン店かどうかを確かめています。わかった店から外します。
-              </ThemedText>
-            ) : null}
             {process.env.EXPO_OS === 'web' ? null : (
               <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             )}
@@ -391,7 +379,7 @@ export default function ResultsScreen() {
               hasNextPage
                 ? 'ここまでに読み込んだお店はすべて外れました。続きを読み込むと見つかるかもしれません。'
                 : breakdown.total > 0
-                  ? '除外ルールをオフにすると見つかるかもしれません。'
+                  ? '除外ルールを削除するか、チェーン店の除外をオフにすると見つかるかもしれません。'
                   : budgetRemoved.length > 0
                     ? '予算の上限を上げると見つかるかもしれません。'
                     : '範囲を広げるか、別のエリアで探してください。'
@@ -421,8 +409,7 @@ export default function ResultsScreen() {
         <UndoBar
           message={`「${undo.name}」を除外しました`}
           onUndo={() => {
-            if (undo.created) removeRule(undo.ruleId);
-            else setEnabled(undo.ruleId, false);
+            removeRule(undo.ruleId);
             setUndo(null);
           }}
           onClose={() => setUndo(null)}

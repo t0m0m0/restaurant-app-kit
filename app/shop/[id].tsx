@@ -2,7 +2,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
 import {
   AccessibilityInfo,
   Linking,
@@ -86,10 +85,8 @@ export default function ShopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { shop, isLoading, error, refetch } = useShop(id);
   const colors = useColors();
-  const { rules, addRule, removeRule, setEnabled } = useExclusionRules();
+  const { rules, addRule, removeRule } = useExclusionRules();
   const appConfig = useAppConfig();
-  // この画面で作ったルール。取り消すと消す。前からあったルールは、取り消すとオフに戻す
-  const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
   // 広い画面では2段組にする。文字が大きいときは段が細くなりすぎるので、文字の幅で見た画面幅で決める
   const { width, height, fontScale } = useWindowDimensions();
   const twoColumns = width / fontScale >= twoColumnMinWidth;
@@ -132,25 +129,14 @@ export default function ShopScreen() {
   const excludedByShopRule = shopRule?.enabled === true;
 
   function exclude(target: Shop) {
-    // 前にオフにしたルールがあれば、それをオンに戻す(同じ店のルールを増やさない)
-    if (shopRule) {
-      setEnabled(shopRule.id, true);
-    } else {
-      const rule = createShopIdRule(newRuleId(), target);
-      addRule(rule);
-      setCreatedRuleId(rule.id);
-    }
+    // 同じ店のルールを増やさない
+    if (!shopRule) addRule(createShopIdRule(newRuleId(), target));
     AccessibilityInfo.announceForAccessibility('この店を除外しました。検索結果に出ません');
   }
 
   function undoExclude() {
     if (!shopRule) return;
-    if (shopRule.id === createdRuleId) {
-      removeRule(shopRule.id);
-      setCreatedRuleId(null);
-    } else {
-      setEnabled(shopRule.id, false);
-    }
+    removeRule(shopRule.id);
     AccessibilityInfo.announceForAccessibility('除外を取り消しました');
   }
   const photo = shop.photo?.large ?? shop.photo?.medium;

@@ -43,9 +43,8 @@ export function toRule(value: unknown): ExclusionRule | undefined {
         ? { id, type: 'shop_id', value: r.value, label: r.label, enabled }
         : undefined;
     case 'chain':
-      return typeof r.threshold === 'number'
-        ? { id, type: 'chain', threshold: r.threshold, enabled }
-        : undefined;
+      // 以前の版が保存した threshold は使わない
+      return { id, type: 'chain', enabled };
     default:
       return undefined;
   }

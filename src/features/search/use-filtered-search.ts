@@ -2,7 +2,6 @@
 import { useCallback, useMemo } from 'react';
 
 import { useChainVerdicts } from '@/features/chain/chain-context';
-import { useChainCounts } from '@/features/chain/use-chain-counts';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { createIsChain } from '@/lib/chain';
 import { summarizeExclusions, type ExclusionContext } from '@/lib/exclusion';
@@ -29,8 +28,8 @@ export type SearchRouteParams = {
   party?: string;
   q?: string;
   /**
-   * 「この条件で探す」を押すたびに作る、検索のID。件数確認の「1回の検索で10ブランドまで」を数える単位。
-   * 検索結果から開く除外の内訳にも同じIDを渡し、同じ検索として数える
+   * 「この条件で探す」を押すたびに作る、検索のID。同じ条件で探し直しても、別の検索の画面として開く。
+   * 検索結果から開く除外の内訳にも同じIDを渡す
    */
   search_id?: string;
 };
@@ -110,18 +109,6 @@ export function useFilteredSearch(params: SearchRouteParams) {
     [shops, budgetLimit, rules, ctx],
   );
 
-  // チェーン判定の件数確認。ほかのルールですでに外れている店のために、10ブランドの枠を使わない
-  const chainActive = rules.some((r) => r.type === 'chain' && r.enabled);
-  const chainCandidates = useMemo(
-    () =>
-      chainActive
-        ? filterShops(shops, { budgetLimit, rules: rules.filter((r) => r.type !== 'chain') }).kept
-        : [],
-    [chainActive, shops, budgetLimit, rules],
-  );
-  // 同じ条件でも、探し直したら別の検索として数える(前の検索で確かめられなかったブランドをまた確かめる)
-  const searchKey = params.search_id ?? JSON.stringify([place ?? null, filters, budgetLimit]);
-  const checkingChains = useChainCounts(searchKey, chainCandidates, chainActive);
   const breakdown = useMemo(
     () => summarizeExclusions(filtered.excluded, rules),
     [filtered.excluded, rules],
@@ -134,8 +121,6 @@ export function useFilteredSearch(params: SearchRouteParams) {
     filters,
     budgetLimit,
     rulesLoaded: loaded,
-    /** チェーンかどうかを確かめている途中なら true */
-    checkingChains,
     /** 取った店の数(絞り込む前) */
     fetchedCount: shops.length,
     resultsAvailable: lastBatch?.resultsAvailable ?? 0,
