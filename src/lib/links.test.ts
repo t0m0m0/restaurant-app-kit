@@ -126,6 +126,64 @@ describe('buildShopLink(アフィリエイトオン)', () => {
     });
   });
 
+  describe('vos: 店舗URLの vos パラメータを、config の値にしてから埋める', () => {
+    const VC_FORMAT =
+      'https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=3791603&pid=892767113&vc_url={url}';
+
+    test('バリューコマースの形式で、ASPの管理画面が出すリンクと同じURLを作る', () => {
+      const vcShop: Shop = {
+        ...shop,
+        id: 'J004576962',
+        url: 'https://www.hotpepper.jp/strJ004576962/?vos=nhppalsa000016',
+      };
+      const config = onConfig({ linkFormat: VC_FORMAT, affiliateId: undefined, vos: 'nhppvccp99002' });
+
+      expect(buildShopLink(vcShop, config)).toBe(
+        'https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=3791603&pid=892767113&vc_url=https%3A%2F%2Fwww.hotpepper.jp%2FstrJ004576962%2F%3Fvos%3Dnhppvccp99002',
+      );
+    });
+
+    test('店舗URLに vos がなければ付ける', () => {
+      expect(buildShopLink(shop, onConfig({ vos: 'nhppvccp99002' }))).toBe(
+        `https://asp.example.com/click?id=abc123&url=${encodeURIComponent('https://www.hotpepper.jp/strJ000000001/?vos=nhppvccp99002')}`,
+      );
+    });
+
+    test('店舗URLにすでに vos があれば置き換える。ほかのパラメータは残す', () => {
+      const withParams: Shop = {
+        ...shop,
+        url: 'https://www.hotpepper.jp/strJ000000001/?vos=nhppalsa000016&foo=bar',
+      };
+
+      expect(buildShopLink(withParams, onConfig({ vos: 'nhppvccp99002' }))).toBe(
+        `https://asp.example.com/click?id=abc123&url=${encodeURIComponent('https://www.hotpepper.jp/strJ000000001/?vos=nhppvccp99002&foo=bar')}`,
+      );
+    });
+
+    test('vos がない、または空なら、店舗URLをそのまま埋める', () => {
+      const withVos: Shop = { ...shop, url: 'https://www.hotpepper.jp/strJ000000001/?vos=nhppalsa000016' };
+      const expected = `https://asp.example.com/click?id=abc123&url=${encodeURIComponent(withVos.url!)}`;
+
+      expect(buildShopLink(withVos, onConfig({ vos: undefined }))).toBe(expected);
+      expect(buildShopLink(withVos, onConfig({ vos: '' }))).toBe(expected);
+    });
+
+    test('vos があるときに店舗URLが読めなければ、アフィリエイトにせず店舗URLをそのまま返す', () => {
+      const broken: Shop = { ...shop, url: 'not a url' };
+      const config = onConfig({ vos: 'nhppvccp99002' });
+
+      expect(buildShopLink(broken, config)).toBe('not a url');
+      expect(affiliateDisclosure(broken, config)).toBeUndefined();
+    });
+
+    test('アフィリエイトがオフなら vos を変えない', () => {
+      const withVos: Shop = { ...shop, url: 'https://www.hotpepper.jp/strJ000000001/?vos=nhppalsa000016' };
+      const config: AppConfig = { affiliate: { enabled: false, vos: 'nhppvccp99002' } };
+
+      expect(buildShopLink(withVos, config)).toBe(withVos.url);
+    });
+  });
+
   test('{affiliateId} を使わない形式なら、affiliateId がなくても作る', () => {
     const config = onConfig({
       linkFormat: 'https://asp.example.com/fixed-id/click?url={url}',

@@ -10,9 +10,10 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ChipGroup } from '@/components/chip-group';
+import { SegmentedButtons } from '@/components/segmented-buttons';
 import { TextField } from '@/components/text-field';
-import { DropdownRow } from '@/components/dropdown-row';
-import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
+import { NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { AreaDropdowns } from '@/features/search/area-dropdowns';
@@ -141,54 +142,64 @@ export default function SearchScreen() {
           />
         </Section>
 
-        <Section title="場所" radioGroup>
-          <ChoiceRow
-            label="現在地の近く"
-            selected={mode === 'current'}
-            onPress={() => conditions.setMode('current')}
+        <View>
+          <TextField
+            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
           />
-          <ChoiceRow
-            label="エリアを選ぶ"
-            selected={mode === 'area'}
-            onPress={() => {
-              // 現在地のエラーはエリアで探すときには関係ないので消す
-              setLocationError(null);
-              conditions.setMode('area');
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            場所
+          </ThemedText>
+          <SegmentedButtons
+            label="場所"
+            value={mode}
+            onSelect={(next) => {
+              if (next === 'area') {
+                // 現在地のエラーはエリアで探すときには関係ないので消す
+                setLocationError(null);
+                conditions.setMode('area');
+              } else {
+                conditions.setMode('current');
+              }
             }}
+            segments={[
+              { value: 'current', label: '現在地の近く', icon: 'crosshairs-gps' },
+              { value: 'area', label: 'エリアを選ぶ', icon: 'map-marker-outline' },
+            ]}
           />
-        </Section>
+        </View>
 
         {mode === 'current' ? (
-          <Section title="範囲">
-            <DropdownRow
-              label="現在地から"
-              accessibilityLabel="現在地からの距離"
-              choices={rangeChoices}
-              value={range}
-              onSelect={conditions.setRange}
-            />
-          </Section>
+          <ChipGroup
+            title="現在地からの距離"
+            choices={rangeChoices}
+            value={range}
+            onSelect={conditions.setRange}
+          />
         ) : (
           <AreaDropdowns />
         )}
 
-        <Section title="予算">
-          <DropdownRow
-            label="上限"
-            accessibilityLabel="予算の上限"
-            choices={budgetChoices}
-            value={budgetLimit}
-            onSelect={conditions.setBudgetLimit}
-          />
-        </Section>
+        <ChipGroup
+          title="予算の上限(1人)"
+          choices={budgetChoices}
+          value={budgetLimit}
+          onSelect={conditions.setBudgetLimit}
+        />
 
         <Section
           title="絞り込み"
-          footer={
-            filterCount === 0
-              ? '指定しなければ、条件なしで探します。'
-              : `${filterCount}件の条件で探します。`
-          }
+          footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}
         >
           <NavigationRow
             label="ジャンル"
@@ -201,41 +212,9 @@ export default function SearchScreen() {
             accessibilityHint="個室、飲み放題、禁煙席などを選びます"
             onPress={() => router.push('/filters/flags')}
           />
-          <NavigationRow
-            label="クレジットカード"
-            value={countLabel(filters.creditCards.length)}
-            onPress={() =>
-              router.push({ pathname: '/filters/[kind]', params: { kind: 'credit_card' } })
-            }
-          />
-          <NavigationRow
-            label="特集"
-            value={countLabel(filters.specials.length)}
-            accessibilityHint="ホットペッパーがまとめた特集で選びます"
-            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'special' } })}
-          />
         </Section>
 
         <View style={{ gap: spacing.md }}>
-          <TextField
-            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
-            value={filters.keyword}
-            maxLength={MAX_KEYWORD_LENGTH}
-            returnKeyType="done"
-            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
-          />
-          <TextField
-            label="宴会の人数(この人数より多く入れる店)"
-            value={filters.partyCapacity === null ? '' : String(filters.partyCapacity)}
-            keyboardType="number-pad"
-            maxLength={4}
-            returnKeyType="done"
-            placeholder="指定なし"
-            onChangeText={(text) => {
-              const n = Number(text.replace(/\D/g, ''));
-              conditions.updateFilters({ partyCapacity: n >= 1 ? n : null });
-            }}
-          />
           {filterCount > 0 ? (
             <Button
               title="絞り込みをすべて解除"
