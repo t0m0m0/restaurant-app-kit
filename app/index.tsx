@@ -1,5 +1,5 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 import { DropdownRow } from '@/components/dropdown-row';
-import { HeaderButton } from '@/components/header-button';
 import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
@@ -119,17 +118,6 @@ export default function SearchScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <HeaderButton
-              title="除外ルール"
-              accessibilityHint="除外ルールの管理画面を開きます"
-              onPress={() => router.push('/rules')}
-            />
-          ),
-        }}
-      />
       <ScrollView
         ref={scrollRef}
         automaticallyAdjustKeyboardInsets
