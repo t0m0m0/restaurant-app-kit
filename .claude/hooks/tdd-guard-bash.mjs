@@ -41,7 +41,7 @@ const relProtected = (root, abs) => {
 /**
  * 変数やコマンド置換を含むパスについて、最初の $ や ` より前(展開しなくてもわかる部分)が、
  * プロジェクトの外のディレクトリを指すか。
- * - 前の部分が絶対パスで、.. を含まないこと
+ * - 前の部分が絶対パスで、.. も、グロブや波かっこなど実行時に展開される記号も含まないこと
  * - その部分のディレクトリが、プロジェクトの中でも、プロジェクトを含む親(/home/user など)でもないこと。
  *   親だと、変数の中身しだいでプロジェクトの中を指せるため。シンボリックリンクをたどった行き先でも見る
  * - その部分のディレクトリの下に、プロジェクトかプロジェクトを含む親を指すシンボリックリンクがないこと。
@@ -51,6 +51,8 @@ const relProtected = (root, abs) => {
 function literalPrefixOutsideProject(p) {
   const prefix = p.slice(0, p.search(/[$`]/));
   if (!path.isAbsolute(prefix) || prefix.split('/').includes('..')) return false;
+  // グロブや波かっこ、エスケープや引用符が残っていれば、実行時に展開されるので確定したパスと見なさない
+  if (/[*?[\]{}\\'"~]/.test(prefix)) return false;
   // 「/tmp/out-$x」なら /tmp、「/tmp/dir/$x」なら /tmp/dir。末尾の語の途中で切れていれば、その語は含めない
   const dir = prefix.endsWith('/') ? path.resolve(prefix) : path.dirname(path.resolve(prefix));
   const related = (a, b) => {
