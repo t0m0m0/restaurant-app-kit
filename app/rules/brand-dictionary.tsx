@@ -9,7 +9,7 @@ import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useChainVerdicts } from '@/features/chain/chain-context';
-import { BRAND_NAMES } from '@/features/chain/dictionary';
+import { BRAND_DICTIONARY, BRAND_NAMES } from '@/features/chain/dictionary';
 import { brandKey, searchBrands } from '@/lib/chain';
 import { radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
@@ -17,13 +17,35 @@ export default function BrandDictionaryScreen() {
   const router = useRouter();
   const colors = useColors();
   const bottomInset = useScrollBottomInset();
-  const { records, setNotChain } = useChainVerdicts();
+  const { records, setNotChain, saveFailed } = useChainVerdicts();
   const shownKeys = useMemo(
     () => new Set(records.filter((r) => r.notChain).map((r) => r.key)),
     [records],
   );
   const [query, setQuery] = useState('');
-  const brands = useMemo(() => searchBrands(BRAND_NAMES, query), [query]);
+  // 辞書にないブランドも、店の数で外れて「検索結果に表示する」と訂正したものは末尾に出す。
+  // この画面で訂正を取り消したものも、戻せるように残す
+  const [keptKeys, setKeptKeys] = useState<string[]>([]);
+  useEffect(() => {
+    setKeptKeys((current) => {
+      const keys = records
+        .filter((r) => r.notChain && !BRAND_DICTIONARY.has(r.key) && !current.includes(r.key))
+        .map((r) => r.key);
+      return keys.length === 0 ? current : [...current, ...keys];
+    });
+  }, [records]);
+  const extraNames = useMemo(
+    () =>
+      records
+        .filter((r) => keptKeys.includes(r.key) && !BRAND_DICTIONARY.has(r.key))
+        .map((r) => r.brand)
+        .sort((a, b) => a.localeCompare(b, 'ja')),
+    [records, keptKeys],
+  );
+  const brands = useMemo(
+    () => [...searchBrands(BRAND_NAMES, query), ...searchBrands(extraNames, query)],
+    [query, extraNames],
+  );
   const filtering = query.trim() !== '';
 
   const countText = filtering
@@ -65,8 +87,13 @@ export default function BrandDictionaryScreen() {
       }}
       ListHeaderComponent={
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          {saveFailed ? (
+            <ThemedText selectable style={{ color: colors.error }} accessibilityLiveRegion="polite">
+              チェーンの判定結果を端末に保存できませんでした。アプリを閉じるまでは使えますが、次に開いたときには残っていません。
+            </ThemedText>
+          ) : null}
           <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
-            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。スイッチをオフにしたブランドは、外さずに検索結果に表示します。
+            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。スイッチをオフにしたブランドは、外さずに検索結果に表示します。末尾には、辞書にないブランドで、店の数で外れたものを検索結果に表示すると訂正したものが並びます。
           </ThemedText>
           <TextField
             label="ブランド名で絞り込む"
