@@ -3,7 +3,6 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { AccessibilityInfo, FlatList, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { ChoiceRow } from '@/components/grouped-list';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
@@ -104,12 +103,6 @@ export default function MasterChoiceScreen() {
                 ? `${selected.length}件を選んでいます。上限の${MAX_CODES}件に達したので、ほかを選ぶには選択を外してください`
                 : `${selected.length}件を選んでいます(最大${MAX_CODES}件)`}
             </ThemedText>
-            <Button
-              title="選択を解除"
-              variant="secondary"
-              disabled={selected.length === 0}
-              onPress={() => updateFilters({ [field]: [] } as Partial<SearchFilters>)}
-            />
           </View>
         }
         ListEmptyComponent={<MessageState title={`選べる${title}がありません`} />}
