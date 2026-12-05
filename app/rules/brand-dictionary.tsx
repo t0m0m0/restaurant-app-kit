@@ -1,17 +1,42 @@
-// チェーン店(同梱のブランド辞書)の一覧。ブランド名を並べ、入力した文字で絞り込める。
+// チェーン店(同梱のブランド辞書)の一覧。ジャンルの見出しで区切ってブランド名を並べ、
+// ジャンルのチップと、入力した文字で絞り込める。
 // ブランドごとに、チェーン店として除外するか(オン)、検索結果に表示するか(オフ)を選べる。
 // 辞書にブランドを足したり消したりはしない。店舗データは出さないのでクレジットも出さない
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, FlatList, View } from 'react-native';
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, SectionList, View } from "react-native";
 
-import { NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
-import { TextField } from '@/components/text-field';
-import { ThemedText } from '@/components/themed-text';
-import { useChainVerdicts } from '@/features/chain/chain-context';
-import { BRAND_DICTIONARY, BRAND_NAMES } from '@/features/chain/dictionary';
-import { brandKey, searchBrands } from '@/lib/chain';
-import { radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+import { ChipGroup, type ChipChoice } from "@/components/chip-group";
+import { NavigationRow, Section, ToggleRow } from "@/components/grouped-list";
+import { TextField } from "@/components/text-field";
+import { ThemedText } from "@/components/themed-text";
+import { useChainVerdicts } from "@/features/chain/chain-context";
+import {
+  BRAND_DICTIONARY,
+  BRAND_NAMES,
+  brandGenreOf,
+} from "@/features/chain/dictionary";
+import {
+  BRAND_GENRES,
+  brandKey,
+  groupBrandsByGenre,
+  searchBrands,
+  type BrandGenre,
+} from "@/lib/chain";
+import {
+  radius,
+  readableContent,
+  spacing,
+  useColors,
+  useScrollBottomInset,
+} from "@/theme";
+
+type GenreFilter = BrandGenre | "all";
+
+const GENRE_CHOICES: readonly ChipChoice<GenreFilter>[] = [
+  { key: "all", label: "すべて", value: "all" },
+  ...BRAND_GENRES.map((genre) => ({ key: genre, label: genre, value: genre })),
+];
 
 export default function BrandDictionaryScreen() {
   const router = useRouter();
@@ -22,14 +47,20 @@ export default function BrandDictionaryScreen() {
     () => new Set(records.filter((r) => r.notChain).map((r) => r.key)),
     [records],
   );
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
+  const [genre, setGenre] = useState<GenreFilter>("all");
   // 辞書にないブランドも、店の数で外れて「検索結果に表示する」と訂正したものは末尾に出す。
   // この画面で訂正を取り消したものも、戻せるように残す
   const [keptKeys, setKeptKeys] = useState<string[]>([]);
   useEffect(() => {
     setKeptKeys((current) => {
       const keys = records
-        .filter((r) => r.notChain && !BRAND_DICTIONARY.has(r.key) && !current.includes(r.key))
+        .filter(
+          (r) =>
+            r.notChain &&
+            !BRAND_DICTIONARY.has(r.key) &&
+            !current.includes(r.key),
+        )
         .map((r) => r.key);
       return keys.length === 0 ? current : [...current, ...keys];
     });
@@ -39,17 +70,30 @@ export default function BrandDictionaryScreen() {
       records
         .filter((r) => keptKeys.includes(r.key) && !BRAND_DICTIONARY.has(r.key))
         .map((r) => r.brand)
-        .sort((a, b) => a.localeCompare(b, 'ja')),
+        .sort((a, b) => a.localeCompare(b, "ja")),
     [records, keptKeys],
   );
   const brands = useMemo(
-    () => [...searchBrands(BRAND_NAMES, query), ...searchBrands(extraNames, query)],
+    () => [
+      ...searchBrands(BRAND_NAMES, query),
+      ...searchBrands(extraNames, query),
+    ],
     [query, extraNames],
   );
-  const filtering = query.trim() !== '';
+  const sections = useMemo(
+    () =>
+      groupBrandsByGenre(
+        brands,
+        brandGenreOf,
+        genre === "all" ? undefined : genre,
+      ),
+    [brands, genre],
+  );
+  const shownCount = sections.reduce((n, s) => n + s.brands.length, 0);
+  const filtering = query.trim() !== "" || genre !== "all";
 
   const countText = filtering
-    ? `${BRAND_NAMES.length}ブランドのうち${brands.length}件`
+    ? `${BRAND_NAMES.length}ブランドのうち${shownCount}件`
     : `${BRAND_NAMES.length}ブランド`;
 
   // 件数の行の accessibilityLiveRegion は Android と Web でしか読まれないので、iOS では読み上げを頼む。
@@ -57,7 +101,8 @@ export default function BrandDictionaryScreen() {
   // 開いたときと、最後に読んだ件数から変わっていないときは読まない
   const announcedCount = useRef(countText);
   useEffect(() => {
-    if (process.env.EXPO_OS !== 'ios' || countText === announcedCount.current) return;
+    if (process.env.EXPO_OS !== "ios" || countText === announcedCount.current)
+      return;
     const timer = setTimeout(() => {
       announcedCount.current = countText;
       AccessibilityInfo.announceForAccessibility(countText);
@@ -68,15 +113,18 @@ export default function BrandDictionaryScreen() {
   function toggle(brand: string, exclude: boolean) {
     setNotChain(brand, !exclude);
     AccessibilityInfo.announceForAccessibility(
-      exclude ? `${brand}を除外するとしました` : `${brand}を検索結果に表示するとしました`,
+      exclude
+        ? `${brand}を除外するとしました`
+        : `${brand}を検索結果に表示するとしました`,
     );
   }
 
   return (
-    <FlatList
-      data={brands}
+    <SectionList
+      sections={sections.map((s) => ({ genre: s.genre, data: s.brands }))}
       extraData={shownKeys}
       keyExtractor={(name) => name}
+      stickySectionHeadersEnabled={false}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -88,7 +136,11 @@ export default function BrandDictionaryScreen() {
       ListHeaderComponent={
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           {saveFailed ? (
-            <ThemedText selectable style={{ color: colors.error }} accessibilityLiveRegion="polite">
+            <ThemedText
+              selectable
+              style={{ color: colors.error }}
+              accessibilityLiveRegion="polite"
+            >
               チェーンの判定結果を端末に保存できませんでした。アプリを閉じるまでは使えますが、次に開いたときには残っていません。
             </ThemedText>
           ) : null}
@@ -101,27 +153,53 @@ export default function BrandDictionaryScreen() {
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
+          <ChipGroup
+            title="ジャンル"
+            choices={GENRE_CHOICES}
+            value={genre}
+            onSelect={setGenre}
+            scroll
+          />
           {/* 絞り込むたびに件数が変わるので、スクリーンリーダーに知らせる */}
           <View accessibilityLiveRegion="polite" aria-live="polite">
             <ThemedText
               variant="footnote"
-              style={{ paddingHorizontal: spacing.md, fontVariant: ['tabular-nums'] }}
+              style={{
+                paddingHorizontal: spacing.md,
+                fontVariant: ["tabular-nums"],
+              }}
             >
               {countText}
             </ThemedText>
           </View>
         </View>
       }
-      renderItem={({ item, index }) => (
+      renderSectionHeader={({ section }) => (
+        <ThemedText
+          variant="sectionTitle"
+          accessibilityRole="header"
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.sm,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {`${section.genre}(${section.data.length})`}
+        </ThemedText>
+      )}
+      renderItem={({ item, index, section }) => (
         <View
           style={{
-            overflow: 'hidden',
+            overflow: "hidden",
             backgroundColor: colors.groupedRow,
-            borderCurve: 'continuous',
+            borderCurve: "continuous",
             borderTopLeftRadius: index === 0 ? radius.md : 0,
             borderTopRightRadius: index === 0 ? radius.md : 0,
-            borderBottomLeftRadius: index === brands.length - 1 ? radius.md : 0,
-            borderBottomRightRadius: index === brands.length - 1 ? radius.md : 0,
+            borderBottomLeftRadius:
+              index === section.data.length - 1 ? radius.md : 0,
+            borderBottomRightRadius:
+              index === section.data.length - 1 ? radius.md : 0,
           }}
         >
           <ToggleRow
@@ -134,14 +212,29 @@ export default function BrandDictionaryScreen() {
       )}
       ItemSeparatorComponent={() => (
         <View style={{ backgroundColor: colors.groupedRow }}>
-          <View style={{ height: 1, marginLeft: spacing.md, backgroundColor: colors.separator }} />
+          <View
+            style={{
+              height: 1,
+              marginLeft: spacing.md,
+              backgroundColor: colors.separator,
+            }}
+          />
         </View>
       )}
       ListEmptyComponent={
         <Section>
-          <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
+          <View
+            style={{
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm + spacing.xs,
+            }}
+          >
             <ThemedText variant="subhead" selectable>
-              「{query.trim()}」を含むブランドは辞書にありません。
+              {query.trim() === ""
+                ? `「${genre}」のブランドは辞書にありません。`
+                : genre === "all"
+                  ? `「${query.trim()}」を含むブランドは辞書にありません。`
+                  : `「${genre}」に「${query.trim()}」を含むブランドはありません。`}
             </ThemedText>
           </View>
         </Section>
@@ -149,7 +242,10 @@ export default function BrandDictionaryScreen() {
       ListFooterComponent={
         <View style={{ paddingTop: spacing.lg }}>
           <Section footer="OpenStreetMap の name-suggestion-index(BSD 3-Clause)から抜き出した日本の飲食店のブランド名に、Wikidata(CC0)と日本語版ウィキペディアのカテゴリから集めたチェーン店と、それらにないチェーン店を手で足しています。">
-            <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
+            <NavigationRow
+              label="ライセンス"
+              onPress={() => router.push("/licenses")}
+            />
           </Section>
         </View>
       }
