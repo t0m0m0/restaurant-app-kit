@@ -5,6 +5,7 @@ import {
   type RangeMeters,
   type SearchResponse,
 } from '../../src/lib/api-types';
+import { parseSearchFilters } from '../../src/lib/search-conditions';
 import { callHotpepper, errorResponse } from '../../src/lib/hotpepper/client';
 import { toShops } from '../../src/lib/hotpepper/map-shop';
 
@@ -21,7 +22,7 @@ function isNumeric(value: string): boolean {
 
 type ParseResult = { ok: true; params: Record<string, string> } | { ok: false; message: string };
 
-/** クライアントのクエリをホットペッパーのクエリに変換する。予算や key など、ほかの値は使わない */
+/** クライアントのクエリをホットペッパーのクエリに変換する。予算や key など、決めた条件にない値は使わない */
 function toUpstreamParams(query: URLSearchParams): ParseResult {
   const params: Record<string, string> = { count: String(PAGE_SIZE) };
 
@@ -33,6 +34,11 @@ function toUpstreamParams(query: URLSearchParams): ParseResult {
   } else {
     return { ok: false, message: 'start は1以上の整数で指定してください' };
   }
+
+  // 絞り込み条件(ジャンル、こだわり、キーワードなど)。形を検査して、決めた名前だけを渡す
+  const filters = parseSearchFilters(query);
+  if (!filters.ok) return { ok: false, message: filters.message };
+  Object.assign(params, filters.params);
 
   const lat = query.get('lat');
   const lng = query.get('lng');

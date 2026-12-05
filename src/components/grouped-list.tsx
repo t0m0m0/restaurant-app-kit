@@ -167,19 +167,25 @@ export function ChoiceRow({
   detail,
   selected,
   role = 'radio',
+  disabled = false,
   onPress,
 }: {
   label: string;
   detail?: string;
   selected: boolean;
   role?: 'radio' | 'checkbox' | 'button';
+  /** 選べない行。読み上げにも無効と伝える */
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityState={role === 'button' ? { selected } : { checked: selected }}
+      accessibilityState={
+        role === 'button' ? { selected, disabled } : { checked: selected, disabled }
+      }
+      disabled={disabled}
       // Web では accessibilityState が aria 属性にならないので、直接渡す
       aria-checked={role === 'button' ? undefined : selected}
       aria-selected={role === 'button' ? selected : undefined}

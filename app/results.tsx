@@ -26,6 +26,7 @@ import {
 } from '@/features/search/use-filtered-search';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
 import { createShopIdRule } from '@/lib/exclusion';
+import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 import {
   minTouchSize,
@@ -198,6 +199,7 @@ export default function ResultsScreen() {
     query,
     place,
     budgetLimit,
+    filters,
     rulesLoaded,
     checkingChains,
     fetchedCount,
@@ -345,6 +347,11 @@ export default function ResultsScreen() {
             <ThemedText variant="subhead" selectable style={{ fontVariant: ['tabular-nums'] }}>
               {`${kept.length}件を表示しています(全${resultsAvailable.toLocaleString('ja-JP')}件のうち${fetchedCount.toLocaleString('ja-JP')}件を読み込み)`}
             </ThemedText>
+            {countFilters(filters) > 0 ? (
+              <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
+                {`絞り込み ${countFilters(filters)}件を指定しています`}
+              </ThemedText>
+            ) : null}
             {budgetLimit !== null ? (
               <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
                 {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}

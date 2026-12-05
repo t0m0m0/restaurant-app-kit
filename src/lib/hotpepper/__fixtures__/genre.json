@@ -1,0 +1,13 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 3,
+    "results_returned": "3",
+    "results_start": 1,
+    "genre": [
+      { "code": "G001", "name": "居酒屋" },
+      { "code": "G002", "name": "ダイニングバー・バル" },
+      { "code": "G004", "name": "和食" }
+    ]
+  }
+}

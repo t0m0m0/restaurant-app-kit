@@ -13,6 +13,8 @@ export const DEFAULT_RANGE_METERS: RangeMeters = 1000;
  * - 現在地: lat, lng, range(メートル。省略時は1000)
  * - エリア: large_area, middle_area, small_area(どれか1つ以上)
  * - start: 取得の開始位置(1始まり。省略時は1)
+ * - 絞り込み条件(フェーズ7。すべて任意): genre、credit_card、special(繰り返しかカンマ区切り)、
+ *   keyword、party_capacity、こだわりのオンオフ(例: private_room=1)。詳しくは src/lib/search-conditions.ts
  * 予算はクエリに含めない(予算の上限による絞り込みはクライアントで行う)
  */
 export type SearchResponse = {
@@ -40,6 +42,18 @@ export type Area = {
  */
 export type AreasResponse = {
   areas: Area[];
+};
+
+/** GET /api/masters の kind。ジャンル、クレジットカード、特集のマスタ */
+export const MASTER_KINDS = ['genre', 'credit_card', 'special'] as const;
+export type MasterKind = (typeof MASTER_KINDS)[number];
+
+/**
+ * GET /api/masters のクエリ
+ * - kind: genre、credit_card、special のどれか
+ */
+export type MastersResponse = {
+  items: { code: string; name: string }[];
 };
 
 /** 件数確認で1回のリクエストに入れられるブランドの数 */
