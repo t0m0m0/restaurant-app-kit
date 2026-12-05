@@ -55,15 +55,17 @@ function inDictionary(brand: string, dictionary: ReadonlySet<string>): boolean {
 }
 
 /**
- * ユーザーが訂正したブランドか。名前そのものの訂正に加えて、辞書にある先頭の語(空白区切りの前方一致)の訂正も効く。
- * 辞書のブランドをオフにすると、「プロント イルバール」のように、それに前方一致する名前も外れなくなる
+ * ユーザーが訂正したブランドか。名前そのものの訂正に加えて、辞書に一致する先頭の語(空白区切りの前方一致)の訂正も効く。
+ * 辞書のブランドをオフにすると、「プロント イルバール」のように、それに前方一致する名前も外れなくなる。
+ * 辞書に「IKEA」と「IKEA Bistro」のように長さの違うブランドがあるときは、いちばん長く一致するブランドの設定で決める
+ * (一覧のスイッチと判定を合わせるため)
  */
 function isCorrected(brand: string, knowledge: ChainKnowledge): boolean {
   if (knowledge.notChain.has(brandKey(brand))) return true;
   const words = brand.trim().split(/\s+/);
-  for (let n = 1; n < words.length; n++) {
+  for (let n = words.length - 1; n >= 1; n--) {
     const key = brandKey(words.slice(0, n).join(' '));
-    if (knowledge.dictionary.has(key) && knowledge.notChain.has(key)) return true;
+    if (knowledge.dictionary.has(key)) return knowledge.notChain.has(key);
   }
   return false;
 }
