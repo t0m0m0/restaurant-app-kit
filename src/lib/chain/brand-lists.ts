@@ -6,5 +6,13 @@ import { brandKey } from './judge';
  * 空や空白だけの名前は捨てる
  */
 export function mergeBrandNames(lists: readonly (readonly string[])[]): string[] {
-  throw new Error('not implemented');
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const name of lists.flat()) {
+    const key = brandKey(name);
+    if (key === '' || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(name);
+  }
+  return merged;
 }

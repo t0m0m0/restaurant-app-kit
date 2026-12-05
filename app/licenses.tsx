@@ -32,7 +32,7 @@ export default function LicensesScreen() {
         <View key={notice.name} style={{ gap: spacing.sm }}>
           <Section title={notice.name} footer={notice.usage}>
             <NavigationRow
-              label="配布元を開く"
+              label={`${notice.name} の配布元を開く`}
               accessibilityHint="ブラウザで配布元のページを開きます"
               onPress={() => Linking.openURL(notice.url)}
             />

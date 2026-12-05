@@ -107,7 +107,7 @@ export default function BrandDictionaryScreen() {
       }
       ListFooterComponent={
         <View style={{ paddingTop: spacing.lg }}>
-          <Section footer="OpenStreetMap の name-suggestion-index から、日本の飲食店のブランド名を抜き出しています(BSD 3-Clause)。">
+          <Section footer="OpenStreetMap の name-suggestion-index(BSD 3-Clause)から抜き出した日本の飲食店のブランド名に、Wikidata(CC0)と日本語版ウィキペディアのカテゴリから集めたチェーン店と、それらにないチェーン店を手で足しています。">
             <NavigationRow label="ライセンス" onPress={() => router.push('/licenses')} />
           </Section>
         </View>
