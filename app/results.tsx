@@ -86,64 +86,66 @@ function ShopCard({
   const web = process.env.EXPO_OS === 'web';
   return (
     <Card mode="elevated" style={{ marginHorizontal: spacing.md }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="店舗の詳細を開きます"
-        accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'exclude') onExclude();
-        }}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          backgroundColor: pressed ? colors.placeholder : undefined,
-        })}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            padding: spacing.sm,
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="店舗の詳細を開きます"
+          accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'exclude') onExclude();
           }}
+          onPress={onPress}
+          style={({ pressed }) => ({
+            flex: 1,
+            borderRadius: radius.md,
+            overflow: 'hidden',
+            backgroundColor: pressed ? colors.placeholder : undefined,
+          })}
         >
           <View
             style={{
-              width: THUMBNAIL,
-              height: THUMBNAIL,
-              borderRadius: radius.sm,
-              borderCurve: 'continuous',
-              overflow: 'hidden',
-              backgroundColor: colors.placeholder,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.sm,
             }}
           >
-            {photo ? (
-              <Image
-                source={{ uri: photo }}
-                style={{ width: THUMBNAIL, height: THUMBNAIL }}
-                contentFit="cover"
-                // 店の写真を端末に保存しない(メモリにだけ持つ)
-                cachePolicy="memory"
-                accessible={false}
-              />
-            ) : null}
+            <View
+              style={{
+                width: THUMBNAIL,
+                height: THUMBNAIL,
+                borderRadius: radius.sm,
+                borderCurve: 'continuous',
+                overflow: 'hidden',
+                backgroundColor: colors.placeholder,
+              }}
+            >
+              {photo ? (
+                <Image
+                  source={{ uri: photo }}
+                  style={{ width: THUMBNAIL, height: THUMBNAIL }}
+                  contentFit="cover"
+                  // 店の写真を端末に保存しない(メモリにだけ持つ)
+                  cachePolicy="memory"
+                  accessible={false}
+                />
+              ) : null}
+            </View>
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              <ThemedText variant="headline">{shop.name}</ThemedText>
+              {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
+              <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
+                {budget}
+              </ThemedText>
+            </View>
           </View>
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <ThemedText variant="headline">{shop.name}</ThemedText>
-            {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
-            <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
-              {budget}
-            </ThemedText>
-          </View>
-        </View>
-      </Pressable>
-      {/* Web はマウスで左にスワイプしにくいので、カードの下に「除外」ボタンを置く。
+        </Pressable>
+        {/* Web はマウスで左にスワイプしにくいので、カードの右に「除外」ボタンを並べる(カードの高さを増やさない)。
           詳細を開くボタンの中に入れると入れ子のボタンになって読み上げで操作できないので、外に置く */}
-      {web ? (
-        <Card.Actions>
+        {web ? (
           <PaperButton
             mode="text"
+            compact
             icon="eye-off-outline"
             onPress={onExclude}
             accessibilityLabel={`${shop.name}を除外`}
@@ -152,8 +154,8 @@ function ShopCard({
           >
             除外
           </PaperButton>
-        </Card.Actions>
-      ) : null}
+        ) : null}
+      </View>
     </Card>
   );
 }
