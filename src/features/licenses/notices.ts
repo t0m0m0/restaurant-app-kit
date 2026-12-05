@@ -27,7 +27,24 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`,
-  },  {
+  },
+  {
+    name: 'Wikidata',
+    usage:
+      'チェーン店の判定に使うブランド辞書に、Wikidata でレストランチェーンなどに分類された日本の項目の名前(日本語のラベルと別名)を足しています。',
+    url: 'https://www.wikidata.org/',
+    license: 'CC0 1.0',
+    text: 'Wikidata の構造化データは Creative Commons CC0 1.0 Universal(パブリックドメイン)で提供されています。https://creativecommons.org/publicdomain/zero/1.0/',
+  },
+  {
+    name: 'ウィキペディア日本語版',
+    usage:
+      'チェーン店の判定に使うブランド辞書に、ウィキペディア日本語版のカテゴリ(「日本の居酒屋」「ラーメン店」など)に入っている記事の名前を足しています。チェーンと単独の店が混ざるカテゴリの名前は、確かめてチェーンと判断したものだけを使っています。',
+    url: 'https://ja.wikipedia.org/',
+    license: 'CC BY-SA 4.0',
+    text: 'ウィキペディアの文章は、ウィキペディアの執筆者により Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)で提供されています。https://creativecommons.org/licenses/by-sa/4.0/deed.ja',
+  },
+  {
     name: 'Zen Kaku Gothic New',
     usage: '画面のタイトルと店名の書体に使っています。',
     url: 'https://github.com/googlefonts/zen-kakugothic',
