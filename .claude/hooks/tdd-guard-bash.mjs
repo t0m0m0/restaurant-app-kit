@@ -68,13 +68,19 @@ const LINK_SCAN_MAX_ENTRIES = 5000;
 const LINK_SCAN_MAX_DEPTH = 8;
 
 /**
- * dir の下に、行き先が isBad に当たるシンボリックリンクがあるか。リンクの先にはたどらない(行き先だけ見る)。
+ * dir の下に、行き先が isBad に当たるシンボリックリンクがあるか。
+ * ディレクトリを指すリンクは、行き先の中も同じように調べる(外のディレクトリを経由してプロジェクトを指すリンクのため)。
+ * 一度調べたディレクトリ(実パス)は飛ばすので、リンクが循環していても終わる。
  * 項目が多すぎる、深すぎる、読めないときは、確かめられないので true
  */
 function hasLinkInto(dir, isBad) {
   let seen = 0;
+  const visited = new Set();
   const walk = (d, depth) => {
     if (depth > LINK_SCAN_MAX_DEPTH) return true;
+    const real = realTarget(d);
+    if (visited.has(real)) return false;
+    visited.add(real);
     let entries;
     try {
       entries = readdirSync(d, { withFileTypes: true });
@@ -94,6 +100,7 @@ function hasLinkInto(dir, isBad) {
           return true;
         }
         if (isBad(target)) return true;
+        if (isDir(target) && walk(target, depth + 1)) return true;
       } else if (e.isDirectory() && walk(p, depth + 1)) {
         return true;
       }
