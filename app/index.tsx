@@ -144,6 +144,16 @@ export default function SearchScreen() {
           gap: spacing.lg,
         }}
       >
+        <View>
+          <TextField
+            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
+          />
+        </View>
+
         <Section title="場所" radioGroup>
           <ChoiceRow
             label="現在地の近く"
@@ -200,41 +210,9 @@ export default function SearchScreen() {
             accessibilityHint="個室、飲み放題、禁煙席などを選びます"
             onPress={() => router.push('/filters/flags')}
           />
-          <NavigationRow
-            label="クレジットカード"
-            value={countLabel(filters.creditCards.length)}
-            onPress={() =>
-              router.push({ pathname: '/filters/[kind]', params: { kind: 'credit_card' } })
-            }
-          />
-          <NavigationRow
-            label="特集"
-            value={countLabel(filters.specials.length)}
-            accessibilityHint="ホットペッパーがまとめた特集で選びます"
-            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'special' } })}
-          />
         </Section>
 
         <View style={{ gap: spacing.md }}>
-          <TextField
-            label="キーワード(店名、住所、駅名など。空白で区切るとすべてを含む店)"
-            value={filters.keyword}
-            maxLength={MAX_KEYWORD_LENGTH}
-            returnKeyType="done"
-            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
-          />
-          <TextField
-            label="宴会の人数(この人数より多く入れる店)"
-            value={filters.partyCapacity === null ? '' : String(filters.partyCapacity)}
-            keyboardType="number-pad"
-            maxLength={4}
-            returnKeyType="done"
-            placeholder="指定なし"
-            onChangeText={(text) => {
-              const n = Number(text.replace(/\D/g, ''));
-              conditions.updateFilters({ partyCapacity: n >= 1 ? n : null });
-            }}
-          />
           {filterCount > 0 ? (
             <Button
               title="絞り込みをすべて解除"
