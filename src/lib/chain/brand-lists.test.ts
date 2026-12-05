@@ -29,7 +29,7 @@ describe('mergeBrandNames', () => {
   it('つないだリストで辞書を作ると、どのリストの名前でもチェーンと判定する', () => {
     const dictionary = createBrandDictionary(mergeBrandNames([['ガスト'], ['土間土間'], ['とりいちず']]));
     const knowledge = { dictionary, notChain: new Set<string>() };
-    expect(judgeBrand('土間土間', 5, knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
-    expect(judgeBrand('とりいちず 恵比寿', 5, knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
+    expect(judgeBrand('土間土間', knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
+    expect(judgeBrand('とりいちず 恵比寿', knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
   });
 });
