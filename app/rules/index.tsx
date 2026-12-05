@@ -19,7 +19,6 @@ import {
   useKeywordRules,
 } from '@/features/exclusion/keyword-rows';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
-import { DEFAULT_CHAIN_THRESHOLD } from '@/lib/chain';
 import {
   createKeywordRule,
   normalizeText,
@@ -84,7 +83,7 @@ export default function RulesScreen() {
     if (chainRule) {
       setEnabled(chainRule.id, enabled);
     } else if (enabled) {
-      addRule({ id: newRuleId(), type: 'chain', threshold: DEFAULT_CHAIN_THRESHOLD, enabled: true });
+      addRule({ id: newRuleId(), type: 'chain', enabled: true });
     }
   }
 

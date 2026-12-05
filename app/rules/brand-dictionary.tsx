@@ -51,7 +51,7 @@ export default function BrandDictionaryScreen() {
       ListHeaderComponent={
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
-            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。「検索結果に表示する」と訂正したブランドは外しません。
+            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店を、チェーン店として外します。「検索結果に表示する」と訂正したブランドは外しません。
           </ThemedText>
           <TextField
             label="ブランド名で絞り込む"
@@ -100,7 +100,7 @@ export default function BrandDictionaryScreen() {
         <Section>
           <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
             <ThemedText variant="subhead" selectable>
-              「{query.trim()}」を含むブランドは辞書にありません。辞書にない店も、全国で同じ名前の店の数がしきい値以上ならチェーン店として外します。
+              「{query.trim()}」を含むブランドは辞書にありません。
             </ThemedText>
           </View>
         </Section>

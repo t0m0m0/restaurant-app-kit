@@ -1,5 +1,5 @@
-// ブランドのチェーン判定結果(件数とユーザーの訂正)を端末(iOS と Android は expo-sqlite、Web は localStorage)から読み込み、画面に配る。
-// 変更はその場で保存する。保存するのはブランド名と件数と訂正だけで、店舗データは保存しない
+// ユーザーの「チェーンではない」の訂正を端末(iOS と Android は expo-sqlite、Web は localStorage)から読み込み、画面に配る。
+// 変更はその場で保存する。保存するのはブランド名と訂正だけで、店舗データは保存しない
 import {
   createContext,
   use,
@@ -18,27 +18,17 @@ import { toChainKnowledge, type BrandRecord } from '@/lib/storage/chain-store';
 import { BRAND_DICTIONARY } from './dictionary';
 
 type Value = {
-  /** 判定に使う情報(辞書、件数、訂正) */
+  /** 判定に使う情報(辞書、訂正) */
   knowledge: ChainKnowledge;
-  /** 保存している判定結果 */
+  /** 保存している訂正 */
   records: BrandRecord[];
   /** 端末からの読み込みが終わったら true */
   loaded: boolean;
   /** 保存に失敗したら true。この起動中はメモリの内容で判定する */
   saveFailed: boolean;
-  /** 件数確認の結果を覚える */
-  recordCounts: (counts: { brand: string; count: number }[]) => void;
   /** 「検索結果に表示する」と訂正する(true)か、訂正を取り消す(false) */
   setNotChain: (brand: string, notChain: boolean) => void;
-  /**
-   * その検索で件数確認を頼んだブランド(brandKey)。検索結果と除外の内訳など、
-   * 同じ検索を表示する画面すべてで共有し、1回の検索で10ブランドを超えないようにする
-   */
-  requestedBrands: (searchKey: string) => Set<string>;
 };
-
-// 覚えておく検索の数。古い検索から忘れる(忘れた検索をもう一度開くと、また10ブランドまで確かめる)
-const MAX_REMEMBERED_SEARCHES = 20;
 
 type Updater = (current: BrandRecord[]) => BrandRecord[];
 
@@ -115,23 +105,6 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const recordCounts = useCallback(
-    (counts: { brand: string; count: number }[]) => {
-      if (counts.length === 0) return;
-      const checkedAt = Date.now();
-      change((current) =>
-        counts.reduce(
-          (all, { brand, count }) => upsert(all, brand, (r) => ({ ...r, brand, count, checkedAt })),
-          current,
-        ),
-      );
-      persist(async (opened) => {
-        for (const { brand, count } of counts) await opened.saveBrandCount(brand, count, checkedAt);
-      });
-    },
-    [change, persist],
-  );
-
   const setNotChain = useCallback(
     (brand: string, notChain: boolean) => {
       change((current) => upsert(current, brand, (r) => ({ ...r, brand, notChain })));
@@ -140,27 +113,11 @@ export function ChainVerdictsProvider({ children }: { children: ReactNode }) {
     [change, persist],
   );
 
-  const requested = useRef(new Map<string, Set<string>>());
-  const requestedBrands = useCallback((searchKey: string) => {
-    const map = requested.current;
-    let keys = map.get(searchKey);
-    if (!keys) {
-      keys = new Set();
-      map.set(searchKey, keys);
-      while (map.size > MAX_REMEMBERED_SEARCHES) {
-        const oldest = map.keys().next().value;
-        if (oldest === undefined) break;
-        map.delete(oldest);
-      }
-    }
-    return keys;
-  }, []);
-
   const knowledge = useMemo(() => toChainKnowledge(records, BRAND_DICTIONARY), [records]);
 
   const value = useMemo<Value>(
-    () => ({ knowledge, records, loaded, saveFailed, recordCounts, setNotChain, requestedBrands }),
-    [knowledge, records, loaded, saveFailed, recordCounts, setNotChain, requestedBrands],
+    () => ({ knowledge, records, loaded, saveFailed, setNotChain }),
+    [knowledge, records, loaded, saveFailed, setNotChain],
   );
 
   return <Context value={value}>{children}</Context>;

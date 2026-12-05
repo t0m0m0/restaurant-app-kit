@@ -177,7 +177,7 @@ export default function ExclusionsScreen() {
                 <ThemedText>{item.name}</ThemedText>
                 {section.rule.type === 'chain' ? (
                   <ThemedText variant="subhead">
-                    {chainReason(judgeShop(item, section.rule.threshold, knowledge))}
+                    {chainReason(judgeShop(item, knowledge))}
                   </ThemedText>
                 ) : null}
               </View>

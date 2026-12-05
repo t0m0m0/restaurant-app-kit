@@ -27,7 +27,7 @@ function matcherOf(rule: ExclusionRule, ctx: ExclusionContext): Matcher {
     case 'chain': {
       const { isChain } = ctx;
       if (!isChain) return never;
-      return (shop) => isChain(shop, rule.threshold);
+      return (shop) => isChain(shop);
     }
   }
 }

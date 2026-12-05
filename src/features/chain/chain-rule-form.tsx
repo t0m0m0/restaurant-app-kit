@@ -1,4 +1,4 @@
-// 除外ルールの一覧に置く、チェーン店の除外の設定。オンオフ、しきい値、「検索結果に表示する」と訂正したブランド。
+// 除外ルールの一覧に置く、チェーン店の除外の設定。オンオフ、「検索結果に表示する」と訂正したブランド。
 // チェーン除外のルールは削除せず、止めるときはオフにする
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -52,7 +52,7 @@ export function ChainRuleSections({
       ) : null}
       <Section
         title="チェーン店"
-        footer={rule ? undefined : 'ブランド辞書にある店と、全国で同じ名前の店が多い店を外します。'}
+        footer={rule ? undefined : 'ブランド辞書にある店を外します。'}
       >
         <ToggleRow
           label="チェーン店を除外する"
@@ -60,15 +60,6 @@ export function ChainRuleSections({
           value={rule?.enabled ?? false}
           onValueChange={onEnabledChange}
         />
-        {rule ? (
-          <NavigationRow
-            label="店の数のしきい値"
-            value={`${rule.threshold}店以上`}
-            onPress={() =>
-              router.push({ pathname: '/rules/chain-threshold', params: { id: rule.id } })
-            }
-          />
-        ) : null}
         <NavigationRow
           label="ブランド辞書"
           value={`${BRAND_NAMES.length}ブランド`}
