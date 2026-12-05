@@ -3,7 +3,7 @@
 // Edit や Write は scripts/guard-tests.sh が止める。こちらは sed -i、リダイレクト、cp や mv、git checkout、jest -u などの抜け道を塞ぐ。
 // 守るのはテストファイルと、テストが頼るもの(フィクスチャ、スナップショット、Jest の設定と setup)。
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { GIT_READ_ONLY, gitArgs, hasXargs, stripPrefix, walkCommand } from './lib/shell.mjs';
 
@@ -44,6 +44,8 @@ const relProtected = (root, abs) => {
  * - 前の部分が絶対パスで、.. を含まないこと
  * - その部分のディレクトリが、プロジェクトの中でも、プロジェクトを含む親(/home/user など)でもないこと。
  *   親だと、変数の中身しだいでプロジェクトの中を指せるため。シンボリックリンクをたどった行き先でも見る
+ * - その部分のディレクトリの下に、プロジェクトかプロジェクトを含む親を指すシンボリックリンクがないこと。
+ *   変数がそのリンクを選べば、.. を使わなくてもプロジェクトの中に書けるため。調べきれないほど多ければ止める
  * 変数の中身に .. が入ればプロジェクトの中に戻れるが、それはわざと回避するときだけなので許す
  */
 function literalPrefixOutsideProject(p) {
@@ -58,7 +60,47 @@ function literalPrefixOutsideProject(p) {
   const overlaps = (d, root) => related(root, d) || related(d, root);
   const roots = [PROJECT, realTarget(PROJECT)];
   const dirs = [dir, realTarget(dir)];
-  return !dirs.some((d) => roots.some((root) => overlaps(d, root)));
+  if (dirs.some((d) => roots.some((root) => overlaps(d, root)))) return false;
+  return !hasLinkInto(realTarget(dir), (target) => roots.some((root) => overlaps(target, root)));
+}
+
+const LINK_SCAN_MAX_ENTRIES = 5000;
+const LINK_SCAN_MAX_DEPTH = 8;
+
+/**
+ * dir の下に、行き先が isBad に当たるシンボリックリンクがあるか。リンクの先にはたどらない(行き先だけ見る)。
+ * 項目が多すぎる、深すぎる、読めないときは、確かめられないので true
+ */
+function hasLinkInto(dir, isBad) {
+  let seen = 0;
+  const walk = (d, depth) => {
+    if (depth > LINK_SCAN_MAX_DEPTH) return true;
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch (e) {
+      // まだないディレクトリには、リンクもない
+      return e?.code !== 'ENOENT';
+    }
+    for (const e of entries) {
+      if (++seen > LINK_SCAN_MAX_ENTRIES) return true;
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) {
+        // 行き先がまだないリンク(書けば行き先に作られる)も、リンクに書かれた行き先で見る
+        let target;
+        try {
+          target = realTarget(path.resolve(d, readlinkSync(p)));
+        } catch {
+          return true;
+        }
+        if (isBad(target)) return true;
+      } else if (e.isDirectory() && walk(p, depth + 1)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return walk(dir, 0);
 }
 
 // 書いた名前と、シンボリックリンクをたどった行き先(親のディレクトリのリンクも)の両方で見る
