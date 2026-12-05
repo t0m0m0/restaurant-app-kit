@@ -2,7 +2,14 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Linking,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/button';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
@@ -196,7 +203,9 @@ export default function ShopScreen() {
                 onPress={() => {
                   // 計測はタップの数だけ。店舗データと位置情報は送らない
                   void sendReserveTap();
-                  void WebBrowser.openBrowserAsync(link);
+                  // Web の openBrowserAsync は PC で別ウィンドウ(ポップアップ)になるので、Web は別タブで開く
+                  if (Platform.OS === 'web') void Linking.openURL(link);
+                  else void WebBrowser.openBrowserAsync(link);
                 }}
               />
               {disclosure ? <AdDisclosure text={disclosure} /> : null}
