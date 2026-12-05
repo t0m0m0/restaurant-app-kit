@@ -9,7 +9,8 @@
 | | 前 | 後 |
 |---|---|---|
 | 色 | iOS のセマンティックカラー、Android の壁紙の色、Web は自前の値 | アクセントの朱を種にした Material 3 の color role。iOS、Android、Web で同じ値 |
-| ボタン、入力欄、取り消しのバー | 自前の部品 | React Native Paper の Button、TextInput(outlined)、Snackbar |
+| ボタン | 自前の部品 | Material 3 の見た目のボタン(Paper の Button にそろえ、Pressable で作る) |
+| 入力欄、取り消しのバー | 自前の部品 | React Native Paper の TextInput(outlined)、Snackbar |
 | アイコン | iOS は SF Symbols、Android と Web は Material Symbols | Material Design Icons(Paper の Icon) |
 | 検索画面の場所 | 択一のリスト | 分割ボタン(Segmented button) |
 | 現在地からの距離、予算の上限 | 開閉する選択の行 | チップ(Filter chip) |
@@ -47,6 +48,8 @@
 | 2 | Paper の SegmentedButtons も Web で選択の状態を出さず、アイコンの文字(私用領域の字)が読み上げの名前に混ざる | 4.1.2 | 🔴 | 同じく Pressable で作り、名前は文言だけにした(`src/components/segmented-buttons.tsx`) |
 | 3 | 分割ボタンの高さが 38 で、モバイル基準の 48 に届かない | SPEC のモバイル基準 | 🟡 | 最小の高さを 48 にした |
 | 4 | Paper の Snackbar の「取り消す」(高さ 38)と閉じるアイコン(40×40)が 48 に届かない | SPEC のモバイル基準 | 🟡 | Snackbar の中身をこちらで組み、どちらも 48 にした(`src/components/undo-bar.tsx`) |
+| 6 | 広い画面(1280)で、取り消しのバーが右にはみ出し、「取り消す」と閉じるボタンが画面の外に出る。Paper の Snackbar は幅が 100% のままで、左右の余白を足すとずれる(PR のレビューで指摘された) | 2.1.1、1.4.10 | 🔴 | 幅を auto にして、左右の余白の間に収めた |
+| 7 | Paper の Button は文言を1行に固定するので、文字を大きくすると「ホットペッパーで予約する」などが切れる(PR のレビューで指摘された) | 1.4.4 | 🟡 | 見た目を Paper の Button にそろえ、文言が折り返す Pressable で作った(`src/components/button.tsx`) |
 | 5 | 選んだチップの印がチェックだけで、面の色が変わらない(Paper の outlined の選択状態) | 1.4.1 の補強 | 🟢 | 選んだチップを secondary-container で塗り、枠を消した。チェックも残す |
 
 ## 役割、名前、状態(直したあと、375 の幅の検索画面)

@@ -49,6 +49,8 @@ export function UndoBar({
       wrapperStyle={{
         left: sideInset,
         right: sideInset,
+        // Paper の既定は width: '100%' で、左右の余白を足すと右にはみ出す。余白の間に収める
+        width: 'auto',
         bottom: insets.bottom + spacing.sm,
       }}
       contentStyle={{ marginLeft: spacing.md, marginRight: spacing.xs, marginVertical: spacing.xs }}
