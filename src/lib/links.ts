@@ -12,6 +12,12 @@ export type AffiliateConfig = {
   linkFormat?: string;
   /** ASPのID */
   affiliateId?: string;
+  /**
+   * 店舗URLの vos パラメータに入れる値(ホットペッパーが流入元を見分けるための値)。
+   * あれば、店舗URLの vos をこの値にしてから {url} に埋める。なければ店舗URLをそのまま埋める。
+   * 例: バリューコマース経由なら nhppvccp99002
+   */
+  vos?: string;
   /** 広告であることの表記の文言 */
   disclosureText?: string;
 };
@@ -33,18 +39,33 @@ export type AffiliateLinkConverter = (shopUrl: string, affiliate: AffiliateConfi
 /**
  * linkFormat の {url} と {affiliateId} を埋める。バリューコマースのディープリンク
  * (https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=<プログラムID>&vc_url={url})もこれで作る。
+ * vos があれば、店舗URLの vos をその値にしてから埋める(バリューコマースなら nhppvccp99002)。
  * 店舗ページに着かない形式({url} がない)と、https でないURLは作らない
  */
 export const templateLinkConverter: AffiliateLinkConverter = (shopUrl, affiliate) => {
-  const { linkFormat, affiliateId } = affiliate;
+  const { linkFormat, affiliateId, vos } = affiliate;
   if (!linkFormat || !linkFormat.includes('{url}')) return undefined;
   if (linkFormat.includes('{affiliateId}') && !affiliateId) return undefined;
 
+  const target = vos ? withVos(shopUrl, vos) : shopUrl;
+  if (target === undefined) return undefined;
+
   const link = linkFormat
     .replaceAll('{affiliateId}', encodeURIComponent(affiliateId ?? ''))
-    .replaceAll('{url}', encodeURIComponent(shopUrl));
+    .replaceAll('{url}', encodeURIComponent(target));
   return isHttpsUrl(link) ? link : undefined;
 };
+
+/** 店舗URLの vos パラメータを value にする(なければ付ける)。URLとして読めなければ undefined */
+function withVos(shopUrl: string, value: string): string | undefined {
+  try {
+    const url = new URL(shopUrl);
+    url.searchParams.set('vos', value);
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
 
 function isHttpsUrl(value: string): boolean {
   try {

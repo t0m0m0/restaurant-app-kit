@@ -6,6 +6,7 @@ const ENV_NAMES = [
   'AFFILIATE_LINK_FORMAT',
   'AFFILIATE_ID',
   'AFFILIATE_DISCLOSURE_TEXT',
+  'AFFILIATE_VOS',
   'HOTPEPPER_API_KEY',
 ] as const;
 
@@ -72,6 +73,36 @@ describe('GET /api/config: アフィリエイトの設定を環境変数から�
     const { body } = await getConfig();
 
     expect(body).toEqual({ affiliate: { enabled: true, linkFormat: FORMAT } });
+  });
+
+  test('AFFILIATE_VOS があれば vos として返す', async () => {
+    setOn();
+    process.env.AFFILIATE_VOS = 'nhppvccp99002';
+
+    const { body } = await getConfig();
+
+    expect(body.affiliate.vos).toBe('nhppvccp99002');
+  });
+
+  test('AFFILIATE_VOS がない、または空なら vos を入れない', async () => {
+    for (const value of [undefined, '']) {
+      setOn();
+      if (value === undefined) delete process.env.AFFILIATE_VOS;
+      else process.env.AFFILIATE_VOS = value;
+
+      const { body } = await getConfig();
+
+      expect(body.affiliate.enabled).toBe(true);
+      expect('vos' in body.affiliate).toBe(false);
+    }
+  });
+
+  test('オフのときは AFFILIATE_VOS があっても返さない', async () => {
+    process.env.AFFILIATE_VOS = 'nhppvccp99002';
+
+    const { body } = await getConfig();
+
+    expect(body).toEqual({ affiliate: { enabled: false } });
   });
 
   test('AFFILIATE_ENABLED が true 以外ならオフ。形式と ID は返さない', async () => {

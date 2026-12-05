@@ -163,6 +163,7 @@ ASPはバリューコマース。アプリを出し直さずに切り替えら�
 |---|---|
 | `AFFILIATE_LINK_FORMAT` | `https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892767101&vc_url={url}` |
 | `AFFILIATE_ID` | `3791603`(サイトID) |
+| `AFFILIATE_VOS` | `nhppvccp99002`。店舗URLの `vos` をこの値に置き換えてから `vc_url` に入れる。APIが返す店舗URLには、APIから来たことを示す別の `vos` が付いているため |
 | `AFFILIATE_ENABLED` | `true` |
 
 ```bash
@@ -174,12 +175,16 @@ npx eas-cli@latest env:create --name AFFILIATE_ID --value 3791603 --environment 
 ```
 
 ```bash
+npx eas-cli@latest env:create --name AFFILIATE_VOS --value nhppvccp99002 --environment production --visibility plaintext
+```
+
+```bash
 npx eas-cli@latest env:create --name AFFILIATE_ENABLED --value true --environment production --visibility plaintext
 ```
 
 登録したら、デプロイし直す(Actions の Deploy を `main` で Run workflow)。変数はデプロイのときに詰めるので、登録しただけでは本番は変わらない。オフに戻すときは `AFFILIATE_ENABLED` を消してデプロイし直す。
 
-確かめること: 予約ボタンの下に広告の表記が出る。ボタンから `ck.jp.ap.valuecommerce.com` を経由して、その店のページに着く。「収益について」が「予約ボタンはアフィリエイトリンクです。」になる。バリューコマースの管理画面でクリックが数えられる。
+確かめること: 予約ボタンの下に広告の表記が出る。ボタンから `ck.jp.ap.valuecommerce.com` を経由して、その店のページに着く。着いたページのURLの `vos` が `nhppvccp99002` になっている。「収益について」が「予約ボタンはアフィリエイトリンクです。」になる。バリューコマースの管理画面でクリックが数えられる。
 
 ### ASPを変えるとき
 
