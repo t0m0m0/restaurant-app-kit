@@ -89,6 +89,7 @@ export default function RootLayout() {
                   <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
                   <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
                   <Stack.Screen name="rules/keywords" options={{ title: '除外するキーワード' }} />
+                  <Stack.Screen name="rules/shops" options={{ title: '除外した店' }} />
                   <Stack.Screen name="rules/chain-threshold" options={{ title: '店の数のしきい値' }} />
                   <Stack.Screen name="rules/brand-dictionary" options={{ title: 'ブランド辞書' }} />
                   <Stack.Screen name="about" options={{ title: 'このアプリについて' }} />
