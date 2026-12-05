@@ -1,5 +1,5 @@
 // 除外した店の全件。除外ルールの画面には新しい数件しか出さないので、残りはここで見る。
-// オンオフと削除は各行でする。店舗データは出さないのでクレジットも出さない
+// 削除は各行でする。店舗データは出さないのでクレジットも出さない
 import { ScrollView, View } from 'react-native';
 
 import { Section } from '@/components/grouped-list';
