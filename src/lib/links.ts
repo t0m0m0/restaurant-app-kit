@@ -12,6 +12,12 @@ export type AffiliateConfig = {
   linkFormat?: string;
   /** ASPのID */
   affiliateId?: string;
+  /**
+   * 店舗URLの vos パラメータに入れる値(ホットペッパーが流入元を見分けるための値)。
+   * あれば、店舗URLの vos をこの値にしてから {url} に埋める。なければ店舗URLをそのまま埋める。
+   * 例: バリューコマース経由なら nhppvccp99002
+   */
+  vos?: string;
   /** 広告であることの表記の文言 */
   disclosureText?: string;
 };
