@@ -63,7 +63,7 @@ function inDictionary(brand: string, dictionary: ReadonlySet<string>): boolean {
 function isCorrected(brand: string, knowledge: ChainKnowledge): boolean {
   if (knowledge.notChain.has(brandKey(brand))) return true;
   const words = brand.trim().split(/\s+/);
-  for (let n = words.length - 1; n >= 1; n--) {
+  for (let n = words.length; n >= 1; n--) {
     const key = brandKey(words.slice(0, n).join(' '));
     if (knowledge.dictionary.has(key)) return knowledge.notChain.has(key);
   }
