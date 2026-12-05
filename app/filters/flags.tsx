@@ -39,7 +39,6 @@ export default function FlagsScreen() {
           <Section
             key={group}
             title={group}
-            footer={group === GROUPS[0] ? 'オンにした条件をすべて満たす店だけを探します。' : undefined}
           >
             {SEARCH_FLAGS.filter((f) => f.group === group).map((flag) => (
               <ToggleRow

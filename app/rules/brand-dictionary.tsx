@@ -92,9 +92,6 @@ export default function BrandDictionaryScreen() {
               チェーンの判定結果を端末に保存できませんでした。アプリを閉じるまでは使えますが、次に開いたときには残っていません。
             </ThemedText>
           ) : null}
-          <ThemedText variant="subhead" style={{ paddingHorizontal: spacing.md }}>
-            店名から支店名を除いた名前の先頭の語(空白で区切った1語、2語…)が、ここにあるブランド名と同じ店は、店の数によらずチェーン店として外します。スイッチをオフにしたブランドは、外さずに検索結果に表示します。末尾には、辞書にないブランドで、店の数で外れたものを検索結果に表示すると訂正したものが並びます。
-          </ThemedText>
           <TextField
             label="ブランド名で絞り込む"
             placeholder="例: ラーメン、すき家"
