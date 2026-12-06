@@ -100,7 +100,8 @@ export default function RootLayout() {
                     <Stack.Screen name="filters/flags" options={{ title: 'こだわり' }} />
                     <Stack.Screen name="results" options={{ title: '検索結果' }} />
                     <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
-                    <Stack.Screen name="exclusions" options={{ title: '除外の内訳' }} />
+                    <Stack.Screen name="exclusions/index" options={{ title: '除外の内訳' }} />
+                    <Stack.Screen name="exclusions/[rule]" options={{ title: '除外した店' }} />
                     <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
                     <Stack.Screen name="rules/keywords" options={{ title: '除外するキーワード' }} />
                     <Stack.Screen name="rules/shops" options={{ title: '除外した店' }} />
