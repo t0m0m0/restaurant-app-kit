@@ -8,6 +8,7 @@ import { Appearance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 
+import { SiteHeaderTitle } from '@/components/site-header-title';
 import { SITE_NAME } from '@/components/site-name';
 import { WebHeaderTitle } from '@/components/web-document-title';
 import { ChainVerdictsProvider } from '@/features/chain/chain-context';
@@ -86,8 +87,12 @@ export default function RootLayout() {
                       name="index"
                       options={{
                         title: SITE_NAME,
-                        // 大きいタイトルは iOS の作法。Android と Web では通常のヘッダーにする
-                        headerLargeTitleEnabled: process.env.EXPO_OS === 'ios',
+                        // アプリ名のあとに小さい文字で説明を添える。iOS の大きいタイトルは
+                        // 文字の大きさを分けられないので、通常のヘッダーにする。
+                        // Web は上の headerTitle(WebHeaderTitle)が同じ見出しを出す
+                        ...(process.env.EXPO_OS === 'web'
+                          ? {}
+                          : { headerTitle: (props) => <SiteHeaderTitle {...props} /> }),
                       }}
                     />
                     <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
