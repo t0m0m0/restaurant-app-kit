@@ -12,7 +12,7 @@ export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
   const focused = useIsFocused();
   const title = typeof props.children === 'string' ? props.children : undefined;
   useEffect(() => {
-    if (focused && title) document.title = `${title} | ${SITE_NAME}`;
+    if (focused && title) document.title = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   }, [focused, title]);
   return <HeaderTitle {...props} numberOfLines={2} />;
 }

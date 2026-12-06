@@ -1,0 +1,20 @@
+{
+  "results": {
+    "api_version": "1.30",
+    "results_available": 2,
+    "results_returned": "2",
+    "results_start": 1,
+    "special": [
+      {
+        "code": "SP00001",
+        "name": "記念日におすすめ",
+        "special_category": { "code": "SPD1", "name": "シーンで選ぶ" }
+      },
+      {
+        "code": "SP00002",
+        "name": "飲み放題が安い",
+        "special_category": { "code": "SPC0", "name": "宴会で盛り上がろう!" }
+      }
+    ]
+  }
+}

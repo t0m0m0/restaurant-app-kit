@@ -8,8 +8,16 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import type { AreaLevel, AreasResponse, SearchResponse, ShopResponse } from '@/lib/api-types';
+import type {
+  AreaLevel,
+  AreasResponse,
+  MasterKind,
+  MastersResponse,
+  SearchResponse,
+  ShopResponse,
+} from '@/lib/api-types';
 import { loadBatch, type SearchBatch } from '@/lib/pagination';
+import { filtersToQuery, type SearchFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 
 import { ApiRequestError, getJson } from './api';
@@ -19,8 +27,12 @@ export type SearchPlace =
   | { kind: 'current'; lat: number; lng: number; range: number }
   | { kind: 'area'; middleArea: string; smallArea?: string };
 
-export function searchParamsOf(place: SearchPlace, start = 1): URLSearchParams {
-  const params = new URLSearchParams();
+export function searchParamsOf(
+  place: SearchPlace,
+  filters: SearchFilters,
+  start = 1,
+): URLSearchParams {
+  const params = filtersToQuery(filters);
   if (place.kind === 'current') {
     params.set('lat', String(place.lat));
     params.set('lng', String(place.lng));
@@ -40,11 +52,12 @@ const SEARCH_KEY = 'search';
  * 絞り込みのあとに20件残るまで、最大5ページを取る。続きは fetchNextPage で読む。
  *
  * countKept は、取った店のうち絞り込み(予算と除外)のあとに残る件数を返す関数。
- * 予算の上限は何ページ取るかに関わるのでクエリキーに入れる。
+ * 予算の上限は何ページ取るかに関わるのでクエリキーに入れる。絞り込み条件はAPIに渡すのでクエリキーに入れる。
  * 除外ルールはクエリキーに入れない。ルールを変えても取り直さず、取った店を絞り直す
  */
 export function useShopSearch(
   place: SearchPlace | undefined,
+  filters: SearchFilters,
   budgetLimit: number | null,
   countKept: (shops: Shop[]) => number,
 ) {
@@ -54,11 +67,11 @@ export function useShopSearch(
   });
 
   return useInfiniteQuery({
-    queryKey: [SEARCH_KEY, place, budgetLimit],
+    queryKey: [SEARCH_KEY, place, filters, budgetLimit],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       loadBatch(
-        (start) => getJson<SearchResponse>('/api/search', searchParamsOf(place!, start), signal),
+        (start) => getJson<SearchResponse>('/api/search', searchParamsOf(place!, filters, start), signal),
         { start: pageParam, countKept: (shops) => countRef.current(shops) },
       ),
     getNextPageParam: (last: SearchBatch) => last.nextStart ?? undefined,
@@ -136,6 +149,17 @@ export function useAreas(level: AreaLevel, parentCode?: string) {
     },
     enabled: level === 'large' || parentCode !== undefined,
     // エリアマスタは変わりにくいので長めに使い回す(24時間以内)
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+/** ジャンル、クレジットカード、特集のマスタ */
+export function useMasters(kind: MasterKind) {
+  return useQuery({
+    queryKey: ['masters', kind],
+    queryFn: ({ signal }) =>
+      getJson<MastersResponse>('/api/masters', new URLSearchParams({ kind }), signal),
+    // マスタは変わりにくいので長めに使い回す(24時間以内)
     staleTime: 1000 * 60 * 60,
   });
 }

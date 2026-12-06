@@ -1,10 +1,12 @@
-// プライバシーポリシー。設定画面(除外ルール)から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
+// プライバシーポリシー。「このアプリについて」から開く。Web 版では /privacy で直接開け、ストアにもこの URL を出す。
 // 書いてあることは、アプリの実際の動きに合わせる(送るもの: src/features/search、src/lib/analytics.ts、
-// 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム)。
+// 端末に保存するもの: src/lib/storage、問い合わせで受け取るもの: src/components/contact.ts のフォーム、
+// アフィリエイトの事業者: src/components/affiliate-provider.ts)。
 // 動きを変えたら、ここも直す。
 // 店舗データは出さないのでクレジットは出さない
 import { ScrollView, View } from 'react-native';
 
+import { AFFILIATE_PROVIDER_NAME } from '@/components/affiliate-provider';
 import { CONTACT_FORM_URL } from '@/components/contact';
 import { ContactFormButton } from '@/components/contact-form-button';
 import { Section } from '@/components/grouped-list';
@@ -13,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
-const EFFECTIVE_DATE = '2026年12月4日';
+const EFFECTIVE_DATE = '2026年12月5日';
 
 export default function PrivacyScreen() {
   const bottomInset = useScrollBottomInset();
@@ -35,7 +37,7 @@ export default function PrivacyScreen() {
       <Section title="端末の中にだけ保存するもの">
         <Paragraphs
           items={[
-            '除外ルール(店名の文字、キーワードのグループ、除外した店の店舗IDと、利用者が付けた名前、チェーン店のしきい値)と、ブランドごとのチェーン判定の結果(件数と、利用者の訂正)を、端末の中に保存します。Web 版ではブラウザの保存領域(localStorage)に保存します。',
+            '除外ルール(除外するキーワード、除外した店の店舗IDと、利用者が付けた名前)と、「チェーンではない」と利用者が訂正したブランド名を、端末の中に保存します。Web 版ではブラウザの保存領域(localStorage)に保存します。',
             'これらは運営者のサーバーにも、ほかのサービスにも送りません。アプリを削除するか、Web 版ではブラウザのサイトのデータを消すと、消えます。',
             '店舗の情報(店名、写真など)は端末に保存しません。',
           ]}
@@ -46,7 +48,7 @@ export default function PrivacyScreen() {
         <Paragraphs
           items={[
             '店を探すために、検索の条件を運営者のサーバーに送り、サーバーからリクルートの「ホットペッパーグルメ Webサービス」に問い合わせます。送るのは、選んだエリア、または現在地(緯度と経度)と範囲です。',
-            'チェーン店かどうかを確かめるために、検索結果の店名から取り出したブランド名を、同じように送ります。店舗詳細を直接開いたときは、その店の店舗IDを送ります。',
+            '店舗詳細を直接開いたときは、その店の店舗IDを送ります。チェーン店かどうかの判定は端末の中で行い、ブランド名は送りません。',
             '除外ルールと予算の上限は送りません。除外と予算での絞り込みは、端末の中で行います。',
           ]}
         />
@@ -83,7 +85,7 @@ export default function PrivacyScreen() {
         <Paragraphs
           items={[
             '店の写真は、ホットペッパーグルメの画像サーバーから端末が直接読み込みます。',
-            '「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。',
+            `「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。`,
             '移った先での情報の扱いは、それぞれのサービスのプライバシーポリシーによります。',
           ]}
         />

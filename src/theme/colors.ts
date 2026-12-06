@@ -1,129 +1,97 @@
-// 色のトークン。iOS と Android はプラットフォームのセマンティックカラーを使い、
-// ライト/ダーク、ハイコントラストの切り替えは OS に任せる。
-// Web は CSS 変数で受け、web-color-style.web.tsx でライトとダークの値を定義する。
-//
-// Android の Color.android.dynamic.* は、読んだ時点のライト/ダークで決まった色を返す。
-// モジュールの読み込み時に一度だけ読むと、あとでダークに切り替えても色が変わらないので、
-// 画面では useColors() で、今のライト/ダークに合わせて読み直した色を使う。
-//
-// 文字の色のうち、iOS の標準色が WCAG AA(4.5:1)に届かないもの(secondaryLabel、systemBlue の上の白文字、
-// systemRed など)は、AA を満たす値を DynamicColorIOS でライトとダークに分けて使う。
-//
-// アクセント(tint、onTint、link)は、標準の青や Android の壁紙から作る色ではなく、
-// アプリの色の朱を全プラットフォームで使う。ライトは深い朱、ダークは明るい朱にして、どちらも AA を満たす。
-import { Color } from 'expo-router';
-import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
+// 色のトークン。Material 3 の color role を、アクセントの朱(#b13a0a)を種にして作った。
+// 見た目は React Native Paper(Material 3)にそろえるので、iOS、Android、Web で同じ値を使う。
+// アプリはライト表示に固定している(app/_layout.tsx)。
+// Web は CSS 変数(web-color-style.web.tsx)、iOS と Android は値をそのまま使う。
+import { Platform, type ColorValue } from 'react-native';
 
 /**
- * 自前で決める色の値。Web では全部、iOS では AA を満たすために一部を使う。
- * 文字と背景のコントラストは WCAG AA(4.5:1)を満たす値にしている(docs/a11y/phase1.md)。
+ * 色の値。primary だけは、トーナルの生成で茶色に寄るので、これまでの朱(白地 6.0:1)を使う。
+ * ほかは @material/material-color-utilities の SchemeTonalSpot(#b13a0a、ライト)の値。
+ * 文字と背景のコントラストは WCAG AA(4.5:1)を満たす(docs/a11y/phase-paper.md)。
  */
 export const palette = {
-  light: {
-    label: '#000000',
-    'secondary-label': '#5c5c61',
-    separator: '#c6c6c8',
-    background: '#f2f2f7',
-    'grouped-row': '#ffffff',
-    placeholder: '#e3e3e8',
-    /** 朱。白地 6.0:1、背景 5.4:1、白文字を載せて 6.0:1 */
-    tint: '#b13a0a',
-    'on-tint': '#ffffff',
-    link: '#b13a0a',
-    error: '#c4141d',
-    /** Web のスイッチのつまみ(toggle-switch.web.tsx)。iOS と同じくライトとダークの両方で白 */
-    'switch-thumb': '#ffffff',
-  },
-  dark: {
-    label: '#ffffff',
-    'secondary-label': '#aeaeb2',
-    separator: '#38383a',
-    background: '#000000',
-    'grouped-row': '#1c1c1e',
-    placeholder: '#2c2c2e',
-    /** 明るい朱。行の背景 8.2:1、背景 10.1:1、濃い文字を載せて 9.3:1 */
-    tint: '#ff9a6e',
-    'on-tint': '#1a0a03',
-    link: '#ff9a6e',
-    error: '#ff6961',
-    'switch-thumb': '#ffffff',
-  },
+  /** on-surface。本文 */
+  label: '#231917',
+  /** on-surface-variant。補足の文字 */
+  'secondary-label': '#53433f',
+  /** outline-variant。区切り線 */
+  separator: '#d8c2bb',
+  /** outline。操作できる部品の境界(3:1 以上) */
+  outline: '#85736e',
+  /** surface。画面の背景 */
+  background: '#fff8f6',
+  /** surface-container。グループ化したリストの面 */
+  'grouped-row': '#fceae5',
+  /** surface-container-low。カードの面 */
+  card: '#fff1ed',
+  /** surface-container-highest。写真がないときの下地、押したときの面 */
+  placeholder: '#f1dfda',
+  /** primary。朱 */
+  tint: '#b13a0a',
+  /** on-primary */
+  'on-tint': '#ffffff',
+  'tint-container': '#ffdbd0',
+  'on-tint-container': '#723520',
+  'secondary-container': '#ffdbd0',
+  'on-secondary-container': '#5d4036',
+  'tertiary-container': '#f4e2a7',
+  'on-tertiary-container': '#51461a',
+  link: '#b13a0a',
+  error: '#ba1a1a',
+  'inverse-surface': '#392e2b',
+  'inverse-on-surface': '#ffede8',
+  'inverse-tint': '#ffb59d',
+  /** Web のスイッチのつまみ(toggle-switch.web.tsx)。つまみの色は白 */
+  'switch-thumb': '#ffffff',
 } as const;
 
-type PaletteKey = keyof typeof palette.light;
+export type PaletteKey = keyof typeof palette;
 
-/** iOS で、自前の値をライトとダークで切り替える */
-function iosOwn(key: PaletteKey): ColorValue {
-  return Platform.OS === 'ios'
-    ? DynamicColorIOS({ light: palette.light[key], dark: palette.dark[key] })
-    : palette.light[key];
+/** Web は CSS 変数、iOS と Android は値そのもの */
+function token(key: PaletteKey): ColorValue {
+  return Platform.select({ web: `var(--${key})`, default: palette[key] });
 }
 
-function pick(ios: ColorValue, android: ColorValue, webVar: string): ColorValue {
-  return Platform.select({ ios, android, default: `var(--${webVar})` });
-}
+const colors = {
+  /** 本文 */
+  label: token('label'),
+  /** 補足の文字 */
+  secondaryLabel: token('secondary-label'),
+  /** 区切り線 */
+  separator: token('separator'),
+  /** 操作できる部品の境界 */
+  outline: token('outline'),
+  /** 画面の背景 */
+  background: token('background'),
+  /** グループ化したリストの面 */
+  groupedRow: token('grouped-row'),
+  /** カードの面 */
+  card: token('card'),
+  /** 写真がないときの下地、押したときの面 */
+  placeholder: token('placeholder'),
+  /** 操作できる要素の色(ボタン、選択中の印) */
+  tint: token('tint'),
+  /** tint の上に載せる文字 */
+  onTint: token('on-tint'),
+  /** 控えめな強調の面(選択中のチップ、ラベル) */
+  tintContainer: token('tint-container'),
+  onTintContainer: token('on-tint-container'),
+  secondaryContainer: token('secondary-container'),
+  onSecondaryContainer: token('on-secondary-container'),
+  tertiaryContainer: token('tertiary-container'),
+  onTertiaryContainer: token('on-tertiary-container'),
+  /** リンクの文字 */
+  link: token('link'),
+  /** エラーの文字 */
+  error: token('error'),
+  /** スナックバーの面と文字 */
+  inverseSurface: token('inverse-surface'),
+  inverseOnSurface: token('inverse-on-surface'),
+  inverseTint: token('inverse-tint'),
+} as const;
 
-/** アプリの色。iOS は DynamicColorIOS、Android は今のライト/ダークの値、Web は CSS 変数 */
-function brand(key: PaletteKey, scheme: 'light' | 'dark'): ColorValue {
-  return pick(iosOwn(key), palette[scheme][key], key);
-}
+export type Colors = typeof colors;
 
-/** 今のライト/ダークでの色の一式を作る。Android はここで dynamic color を読み直す */
-function buildColors(scheme: 'light' | 'dark') {
-  return {
-    /** 本文 */
-    label: pick(Color.ios.label, Color.android.dynamic.onSurface, 'label'),
-    /** 補足の文字 */
-    secondaryLabel: pick(
-      iosOwn('secondary-label'),
-      Color.android.dynamic.onSurfaceVariant,
-      'secondary-label',
-    ),
-    /** 区切り線 */
-    separator: pick(Color.ios.separator, Color.android.dynamic.outlineVariant, 'separator'),
-    /** 画面の背景(グループ化したリストの外側) */
-    background: pick(
-      Color.ios.systemGroupedBackground,
-      Color.android.dynamic.surface,
-      'background',
-    ),
-    /** グループ化したリストの行の背景 */
-    groupedRow: pick(
-      Color.ios.secondarySystemGroupedBackground,
-      Color.android.dynamic.surfaceContainer,
-      'grouped-row',
-    ),
-    /** 写真がないときの下地 */
-    placeholder: pick(
-      Color.ios.tertiarySystemFill,
-      Color.android.dynamic.surfaceContainerHigh,
-      'placeholder',
-    ),
-    /** 操作できる要素の色(ボタン、選択中の印) */
-    tint: brand('tint', scheme),
-    /** tint の上に載せる文字 */
-    onTint: brand('on-tint', scheme),
-    /** リンクの文字 */
-    link: brand('link', scheme),
-    /** エラーの文字 */
-    error: pick(iosOwn('error'), Color.android.dynamic.error, 'error'),
-  } as const;
-}
-
-export type Colors = ReturnType<typeof buildColors>;
-
-const cache = new Map<string, Colors>();
-
-/** 画面で使う色。OS のライト/ダークが変わると、その scheme の色の一式を返す */
 export function useColors(): Colors {
-  const scheme = useColorScheme() ?? 'unspecified';
-  let built = cache.get(scheme);
-  if (!built) {
-    // Android の dynamic color は、ここで読んだときの scheme で決まる。Android のアクセントもこの scheme で選ぶ
-    built = buildColors(scheme === 'dark' ? 'dark' : 'light');
-    cache.set(scheme, built);
-  }
-  return built;
+  return colors;
 }
-
-

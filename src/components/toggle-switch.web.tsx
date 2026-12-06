@@ -1,27 +1,43 @@
-// Web 版。react-native-web の Switch は、色を渡さないと既定の色になる。
-// - trackColor にオンの色だけを渡すと、オフの溝が透明になり、つまみだけが白い丸で出る
-// - オンのつまみは activeThumbColor(Web だけの指定)で決まり、渡さないと #009688 になる
+// Web 版。react-native-web の Switch は使わず、View だけでスイッチの絵を描く。
+// - RNW の Switch は透明な <input type="checkbox"> を重ねる。iOS の Safari は、appearance: none でも
+//   チェックの入った checkbox を rgba(0,0,0,0.8) で塗るので、オンのときだけ溝もつまみも黒ずむ
+// - 操作と読み上げは囲んだ行(ToggleRow の Pressable)が受け持つので、input は要らない
+// 大きさは RNW の Switch と同じ(高さ 20、幅 40、溝は高さの 70%)。
 // オフの溝は secondaryLabel にして、行の背景との差を 3:1 以上にする(WCAG 1.4.11)
-import type { ComponentType } from 'react';
-import { Switch, type SwitchProps } from 'react-native';
+import { View } from 'react-native';
 
 import { useColors } from '@/theme';
 
-const WebSwitch = Switch as ComponentType<SwitchProps & { activeThumbColor?: string }>;
-
-const thumb = 'var(--switch-thumb)';
+const height = 20;
+const width = height * 2;
 
 export function ToggleSwitch({ value }: { value: boolean }) {
   const colors = useColors();
   return (
-    <WebSwitch
-      value={value}
-      trackColor={{ true: colors.tint, false: colors.secondaryLabel }}
-      thumbColor={thumb}
-      activeThumbColor={thumb}
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
+    <View
+      aria-hidden
       pointerEvents="none"
-    />
+      style={{ width, height, justifyContent: 'center' }}
+    >
+      <View
+        style={{
+          height: height * 0.7,
+          borderRadius: height / 2,
+          backgroundColor: value ? colors.tint : colors.secondaryLabel,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: value ? width - height : 0,
+          width: height,
+          height,
+          borderRadius: height / 2,
+          backgroundColor: 'var(--switch-thumb)',
+          boxShadow: '0px 1px 3px rgba(0,0,0,0.5)',
+        }}
+      />
+    </View>
   );
 }

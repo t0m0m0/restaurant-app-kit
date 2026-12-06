@@ -1,5 +1,5 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -10,15 +10,32 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
-import { HeaderButton } from '@/components/header-button';
-import { ChoiceRow, NavigationRow, Section } from '@/components/grouped-list';
+import { ChipGroup } from '@/components/chip-group';
+import { SegmentedButtons } from '@/components/segmented-buttons';
+import { TextField } from '@/components/text-field';
+import { NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
+import { AreaDropdowns } from '@/features/search/area-dropdowns';
 import { useSearchConditions } from '@/features/search/conditions';
 import { formatBudgetLimit, formatRange } from '@/features/search/format';
 import { getCurrentCoords } from '@/features/search/location';
 import { newSearchId } from '@/features/search/use-filtered-search';
-import { readableContent, spacing, useColors } from '@/theme';
+import { RANGE_METERS } from '@/lib/api-types';
+import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
+import { countFilters, filtersToRoute, MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+const rangeChoices = RANGE_METERS.map((meters) => ({
+  key: String(meters),
+  label: formatRange(meters),
+  value: meters,
+}));
+
+const budgetChoices = [
+  { key: 'none', label: formatBudgetLimit(null), value: null },
+  ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
+];
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -29,10 +46,15 @@ const LOCATION_ERRORS = {
   unavailable: '現在地を取得できませんでした。少し待ってから試すか、エリアを選んで探してください。',
 } as const;
 
+function countLabel(count: number): string {
+  return count === 0 ? '指定なし' : `${count}件`;
+}
+
 export default function SearchScreen() {
   const router = useRouter();
   const conditions = useSearchConditions();
   const colors = useColors();
+  const bottomInset = useScrollBottomInset();
   const { rules, loaded: rulesLoaded } = useExclusionRules();
   const enabledRules = rules.filter((r) => r.enabled).length;
   // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
@@ -43,7 +65,9 @@ export default function SearchScreen() {
       : enabledRules === 0
         ? 'すべてオフ'
         : `${enabledRules}件がオン`;
-  const { mode, range, largeArea, middleArea, smallArea, budgetLimit } = conditions;
+  const { mode, range, middleArea, smallArea, budgetLimit, filters } = conditions;
+  const filterCount = countFilters(filters);
+  const filterRoute = filtersToRoute(filters);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
@@ -61,6 +85,7 @@ export default function SearchScreen() {
           ...(smallArea ? { small_area: smallArea.code } : {}),
           label: smallArea?.name ?? middleArea.name,
           ...budgetParam,
+          ...filterRoute,
           search_id: newSearchId(),
         },
       });
@@ -84,6 +109,7 @@ export default function SearchScreen() {
         range: String(range),
         label: `現在地から${formatRange(range)}`,
         ...budgetParam,
+        ...filterRoute,
         search_id: newSearchId(),
       },
     });
@@ -93,98 +119,110 @@ export default function SearchScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <HeaderButton
-              title="除外ルール"
-              accessibilityHint="除外ルールの管理画面を開きます"
-              onPress={() => router.push('/rules')}
-            />
-          ),
-        }}
-      />
       <ScrollView
         ref={scrollRef}
+        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ ...readableContent, padding: spacing.md, gap: spacing.lg }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          ...readableContent,
+          // 中身が短いときも画面の高さいっぱいに広げ、「このアプリについて」を一番下に置く
+          flexGrow: 1,
+          padding: spacing.md,
+          paddingBottom: spacing.md + bottomInset,
+          gap: spacing.lg,
+        }}
       >
-        <Section title="場所" radioGroup>
-          <ChoiceRow
-            label="現在地の近く"
-            selected={mode === 'current'}
-            onPress={() => conditions.setMode('current')}
-          />
-          <ChoiceRow
-            label="エリアを選ぶ"
-            selected={mode === 'area'}
-            onPress={() => {
-              // 現在地のエラーはエリアで探すときには関係ないので消す
-              setLocationError(null);
-              conditions.setMode('area');
-            }}
-          />
-        </Section>
-
-        {mode === 'current' ? (
-          <Section title="範囲" footer="位置情報は検索にだけ使い、保存しません。">
-            <NavigationRow
-              label="現在地から"
-              value={formatRange(range)}
-              onPress={() => router.push('/range')}
-            />
-          </Section>
-        ) : (
-          <Section title="エリア" footer="小エリアを選ばなければ、中エリア全体から探します。">
-            <NavigationRow
-              label="大エリア"
-              value={largeArea?.name}
-              placeholder="選んでください"
-              onPress={() => router.push({ pathname: '/area/[level]', params: { level: 'large' } })}
-            />
-            <NavigationRow
-              label="中エリア"
-              value={middleArea?.name}
-              placeholder={largeArea ? '選んでください' : '先に大エリアを選ぶ'}
-              disabled={!largeArea}
-              onPress={() =>
-                largeArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'middle', parent: largeArea.code },
-                })
-              }
-            />
-            <NavigationRow
-              label="小エリア(任意)"
-              value={smallArea?.name}
-              placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
-              disabled={!middleArea}
-              onPress={() =>
-                middleArea &&
-                router.push({
-                  pathname: '/area/[level]',
-                  params: { level: 'small', parent: middleArea.code },
-                })
-              }
-            />
-          </Section>
-        )}
-
-        <Section title="予算" footer="ディナーの予算で絞ります。予算がわからない店は残します。">
-          <NavigationRow
-            label="上限"
-            value={formatBudgetLimit(budgetLimit)}
-            onPress={() => router.push('/budget')}
-          />
-        </Section>
-
-        <Section title="除外" footer="オンのルールに当たる店を、検索結果から外します。">
+        <Section title="除外">
           <NavigationRow
             label="除外ルール"
             value={rulesSummary}
             accessibilityHint="除外ルールの管理画面を開きます"
             onPress={() => router.push('/rules')}
+          />
+        </Section>
+
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            キーワード
+          </ThemedText>
+          <TextField
+            label="キーワード"
+            hideLabel
+            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
+          />
+          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
+          </ThemedText>
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            場所
+          </ThemedText>
+          <SegmentedButtons
+            label="場所"
+            value={mode}
+            onSelect={(next) => {
+              if (next === 'area') {
+                // 現在地のエラーはエリアで探すときには関係ないので消す
+                setLocationError(null);
+                conditions.setMode('area');
+              } else {
+                conditions.setMode('current');
+              }
+            }}
+            segments={[
+              { value: 'current', label: '現在地の近く', icon: 'crosshairs-gps' },
+              { value: 'area', label: 'エリアを選ぶ', icon: 'map-marker-outline' },
+            ]}
+          />
+        </View>
+
+        {mode === 'current' ? (
+          <ChipGroup
+            title="現在地からの距離"
+            choices={rangeChoices}
+            value={range}
+            onSelect={conditions.setRange}
+          />
+        ) : (
+          <AreaDropdowns />
+        )}
+
+        <ChipGroup
+          title="予算の上限(1人)"
+          choices={budgetChoices}
+          value={budgetLimit}
+          onSelect={conditions.setBudgetLimit}
+        />
+
+        <Section
+          title="絞り込み"
+          footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}
+        >
+          <NavigationRow
+            label="ジャンル"
+            value={countLabel(filters.genres.length)}
+            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+          />
+          <NavigationRow
+            label="こだわり"
+            value={countLabel(filters.flags.length)}
+            accessibilityHint="個室、飲み放題、禁煙席などを選びます"
+            onPress={() => router.push('/filters/flags')}
           />
         </Section>
 
@@ -215,6 +253,18 @@ export default function SearchScreen() {
               ) : null}
             </View>
           ) : null}
+        </View>
+
+        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
+            検索の操作の邪魔をしないよう、余った高さを上に取って画面の一番下に置く */}
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
+          <Section>
+            <NavigationRow
+              label="このアプリについて"
+              accessibilityHint="収益、プライバシーポリシー、問い合わせ、ライセンスの案内を開きます"
+              onPress={() => router.push('/about')}
+            />
+          </Section>
         </View>
       </ScrollView>
     </>

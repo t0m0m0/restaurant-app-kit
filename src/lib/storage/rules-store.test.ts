@@ -37,18 +37,11 @@ afterEach(() => {
 });
 
 const rules: ExclusionRule[] = [
-  { id: 'n1', type: 'name_contains', value: '居酒屋', enabled: true },
+  { id: 'n1', type: 'keyword', value: '居酒屋', enabled: true },
   { id: 's1', type: 'shop_id', value: 'J001234567', label: '駅前の店(もう行かない)', enabled: false },
-  {
-    id: 'g1',
-    type: 'keyword_group',
-    name: '鍋もの 🍲',
-    words: ['もつ鍋', 'しゃぶしゃぶ', 'ｷﾑﾁ', "it's \"quoted\""],
-    fields: ['name', 'genre.catch'],
-    enabled: true,
-  },
-  { id: 'g2', type: 'keyword_group', name: '空のグループ', words: [], fields: [], enabled: false },
-  { id: 'c1', type: 'chain', threshold: 5, enabled: false },
+  { id: 'g1', type: 'keyword', value: "鍋もの 🍲 it's \"quoted\"", enabled: true },
+  { id: 'g2', type: 'keyword', value: 'ｷﾑﾁ', enabled: false },
+  { id: 'c1', type: 'chain', enabled: false },
 ];
 
 describe('除外ルールの保存と読み込み', () => {
@@ -73,8 +66,8 @@ describe('除外ルールの保存と読み込み', () => {
   test('保存し直すと前の内容を置き換え、一覧にないルールは消える', async () => {
     await saveRules(db, rules);
     const edited: ExclusionRule[] = [
-      { id: 'n1', type: 'name_contains', value: 'バー', enabled: false },
-      { ...(rules[2] as Extract<ExclusionRule, { type: 'keyword_group' }>), words: ['もつ鍋'] },
+      { id: 'n1', type: 'keyword', value: 'バー', enabled: false },
+      { ...(rules[2] as Extract<ExclusionRule, { type: 'keyword' }>), value: 'もつ鍋' },
     ];
 
     await saveRules(db, edited);
@@ -103,8 +96,80 @@ describe('除外ルールの保存と読み込み', () => {
     await saveRules(db, input);
 
     const loaded = await loadRules(db);
-    (input[2] as Extract<ExclusionRule, { type: 'keyword_group' }>).words.push('あとから足した単語');
+    (input[2] as Extract<ExclusionRule, { type: 'keyword' }>).value = 'あとから変えた値';
 
     expect(loaded).toEqual(rules);
+  });
+});
+
+describe('以前の形で保存したルールの読み込み', () => {
+  /** 以前のバージョンが保存した行を、そのまま書き込む */
+  function insertRaw(rows: unknown[]) {
+    rows.forEach((data, position) => {
+      raw
+        .prepare('INSERT INTO exclusion_rules (id, position, data) VALUES (?, ?, ?)')
+        .run(`raw${position}`, position, JSON.stringify(data));
+    });
+  }
+
+  test('しきい値を持つ以前のチェーン店のルールは、threshold を捨てて読み込む', async () => {
+    insertRaw([
+      { id: 'c1', type: 'chain', threshold: 10, enabled: false },
+      { id: 'c2', type: 'chain', enabled: true },
+    ]);
+
+    await expect(loadRules(db)).resolves.toEqual([
+      { id: 'c1', type: 'chain', enabled: false },
+      { id: 'c2', type: 'chain', enabled: true },
+    ]);
+  });
+
+  test('店名のルール(name_contains)は、同じ id と値のキーワードになる', async () => {
+    insertRaw([{ id: 'n1', type: 'name_contains', value: '居酒屋', enabled: false }]);
+
+    await expect(loadRules(db)).resolves.toEqual([
+      { id: 'n1', type: 'keyword', value: '居酒屋', enabled: false },
+    ]);
+  });
+
+  test('キーワードグループは単語ごとのキーワードになり、グループのオンオフを引き継ぐ。空の単語は捨てる', async () => {
+    insertRaw([
+      {
+        id: 'g1',
+        type: 'keyword_group',
+        name: '鍋もの',
+        words: ['もつ鍋', ' ', 'しゃぶしゃぶ'],
+        fields: ['name'],
+        enabled: false,
+      },
+    ]);
+
+    await expect(loadRules(db)).resolves.toEqual([
+      { id: 'g1:0', type: 'keyword', value: 'もつ鍋', enabled: false },
+      { id: 'g1:2', type: 'keyword', value: 'しゃぶしゃぶ', enabled: false },
+    ]);
+  });
+
+  test('以前の形と今の形が混ざっていても、保存した順で読む', async () => {
+    insertRaw([
+      { id: 'k1', type: 'keyword', value: 'バー', enabled: true },
+      { id: 'g1', type: 'keyword_group', name: 'A', words: ['焼肉', '焼鳥'], fields: [], enabled: true },
+      { id: 'n1', type: 'name_contains', value: '居酒屋', enabled: true },
+    ]);
+
+    expect((await loadRules(db)).map((r) => r.id)).toEqual(['k1', 'g1:0', 'g1:1', 'n1']);
+  });
+
+  test('単語のないキーワードグループと、形の違う以前のルールは読み飛ばす', async () => {
+    insertRaw([
+      { id: 'g1', type: 'keyword_group', name: '空', words: [], fields: [], enabled: true },
+      { id: 'g2', type: 'keyword_group', name: '壊れた', enabled: true },
+      { id: 'n1', type: 'name_contains', enabled: true },
+      { id: 'k1', type: 'keyword', value: 'バー', enabled: true },
+    ]);
+
+    await expect(loadRules(db)).resolves.toEqual([
+      { id: 'k1', type: 'keyword', value: 'バー', enabled: true },
+    ]);
   });
 });
