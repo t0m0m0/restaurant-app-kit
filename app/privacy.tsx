@@ -7,7 +7,7 @@
 import { ScrollView, View } from 'react-native';
 
 import { AFFILIATE_PROVIDER_NAME } from '@/components/affiliate-provider';
-import { CONTACT_FORM_URL } from '@/components/contact';
+import { CONTACT_FORM_BODY_ENTRY_ID, CONTACT_FORM_URL } from '@/components/contact';
 import { ContactFormButton } from '@/components/contact-form-button';
 import { Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
@@ -106,6 +106,11 @@ export default function PrivacyScreen() {
               items={[
                 '問い合わせは、次のフォーム(Google フォーム)で受け付けます。このポリシーについての問い合わせも、このフォームから送ってください。',
                 'フォームで受け取るのは、書いてもらった問い合わせの内容と、返信が要る人が書いた返信用のメールアドレスだけです。メールアドレスは書かなくても送れます。',
+                ...(CONTACT_FORM_BODY_ENTRY_ID
+                  ? [
+                      '店舗詳細の「チェーン店として報告」からフォームを開くと、本文に報告であることと、その店のホットペッパーグルメの店舗IDが入った状態で開きます。店名は入りません。送るかどうかはフォームの画面で決められ、送らなければ運営者には届きません。報告は、チェーン店の辞書を直すことにだけ使います。',
+                    ]
+                  : []),
                 '受け取ったものは、返信と、不具合の調査やアプリの改善にだけ使います。メールアドレスは返信にだけ使い、ほかのサービスに渡したり、広告に使ったりしません。',
                 'フォームの内容は Google のサーバーに保存されます。Google での情報の扱いは、Google のプライバシーポリシーによります。',
               ]}

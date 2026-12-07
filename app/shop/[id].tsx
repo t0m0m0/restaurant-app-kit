@@ -13,15 +13,18 @@ import {
 import { Card, Chip, Divider, Icon as PaperIcon } from 'react-native-paper';
 
 import { Button } from '@/components/button';
+import { CONTACT_FORM_BODY_ENTRY_ID, CONTACT_FORM_URL } from '@/components/contact';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
+import { useChainVerdicts } from '@/features/chain/chain-context';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { ApiRequestError, errorMessage } from '@/features/search/api';
 import { useShop } from '@/features/search/queries';
 import { useAppConfig } from '@/features/shop/config';
 import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
+import { buildChainReportUrl, canReportChain } from '@/lib/chain';
 import { createShopIdRule } from '@/lib/exclusion';
 import { sendReserveTap } from '@/lib/analytics';
 import { affiliateDisclosure, buildShopLink } from '@/lib/links';
@@ -110,6 +113,7 @@ export default function ShopScreen() {
   const colors = useColors();
   const { rules, addRule, removeRule } = useExclusionRules();
   const appConfig = useAppConfig();
+  const chain = useChainVerdicts();
   // 広い画面では2段組にする。文字が大きいときは段が細くなりすぎるので、文字の幅で見た画面幅で決める
   const { width, height, fontScale } = useWindowDimensions();
   const twoColumns = width / fontScale >= twoColumnMinWidth;
@@ -150,6 +154,11 @@ export default function ShopScreen() {
   const disclosure = affiliateDisclosure(shop, appConfig);
   const shopRule = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
   const excludedByShopRule = shopRule?.enabled === true;
+  // 辞書になく、チェーンとは見なさない店だけに出す。訂正を読み込むまでは判定が決まらないので出さない
+  const chainReportUrl =
+    chain.loaded && canReportChain(shop, chain.knowledge)
+      ? buildChainReportUrl(shop, { url: CONTACT_FORM_URL, bodyEntryId: CONTACT_FORM_BODY_ENTRY_ID })
+      : null;
 
   function exclude(target: Shop) {
     // 同じ店のルールを増やさない
@@ -258,6 +267,19 @@ export default function ShopScreen() {
               onPress={() => exclude(shop)}
             />
           )}
+
+          {chainReportUrl ? (
+            <Button
+              title="チェーン店として報告"
+              variant="secondary"
+              accessibilityHint="問い合わせフォームを、この店の店舗IDを入れた状態でブラウザで開きます。送るかどうかはフォームで決められます"
+              onPress={() => {
+                // Web の openBrowserAsync は PC で別ウィンドウ(ポップアップ)になるので、Web は別タブで開く
+                if (Platform.OS === 'web') void Linking.openURL(chainReportUrl);
+                else void WebBrowser.openBrowserAsync(chainReportUrl);
+              }}
+            />
+          ) : null}
         </View>
 
         {/* 右の段(1段のときは下): 店の情報 */}
