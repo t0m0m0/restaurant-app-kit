@@ -1,6 +1,8 @@
 // ブランド辞書の一覧の絞り込み。React やネットワークに依存しない純粋関数
 import { normalizeText } from '../exclusion/normalize';
 
+import { brandKey } from './judge';
+
 /** 絞り込みで比べるためのキー。除外ルールと同じ正規化に加えて、英字の大文字と小文字をそろえる */
 function searchKey(text: string): string {
   return normalizeText(text).toLowerCase();
@@ -23,9 +25,11 @@ export type BrandStateFilter = 'all' | 'excluded' | 'shown';
  * 「除外する」は訂正していないもの、「表示する」は訂正したもの。順は変えない
  */
 export function filterBrandsByState(
-  _names: readonly string[],
-  _shownKeys: ReadonlySet<string>,
-  _filter: BrandStateFilter,
+  names: readonly string[],
+  shownKeys: ReadonlySet<string>,
+  filter: BrandStateFilter,
 ): string[] {
-  throw new Error('not implemented');
+  if (filter === 'all') return [...names];
+  const wantShown = filter === 'shown';
+  return names.filter((name) => shownKeys.has(brandKey(name)) === wantShown);
 }
