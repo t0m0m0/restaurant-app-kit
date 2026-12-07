@@ -1,6 +1,5 @@
 // 除外した店のルールの行。除外ルールの画面(先頭の数件)と、除外した店の一覧の画面(全件)で使う
 import { DeleteRow } from '@/components/grouped-list';
-import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
 import { ruleTitle } from '@/features/exclusion/format';
 import { KEYWORD_PREVIEW_COUNT } from '@/features/exclusion/keyword-rows';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
@@ -17,13 +16,13 @@ export function useShopRules(): ShopRule[] {
   return rules.filter((r): r is ShopRule => r.type === 'shop_id').reverse();
 }
 
-export function ShopRuleRow({ rule }: { rule: ShopRule }) {
-  const { removeRule } = useExclusionRules();
+/** onDelete には useRemoveWithUndo の remove を渡す。削除のあとの取り消しのバーは画面が出す */
+export function ShopRuleRow({ rule, onDelete }: { rule: ShopRule; onDelete: (rule: ShopRule) => void }) {
   const name = ruleTitle(rule);
   return (
     <DeleteRow
       label={name}
-      onDelete={() => confirmRemoveRule(rule, removeRule)}
+      onDelete={() => onDelete(rule)}
       deleteLabel={`${name}を除外した店から削除`}
     />
   );

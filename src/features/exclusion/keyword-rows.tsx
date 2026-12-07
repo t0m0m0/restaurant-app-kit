@@ -1,6 +1,5 @@
 // キーワードの除外ルールの行。除外ルールの画面(先頭の数件)と、キーワードの一覧の画面(全件)で使う
 import { DeleteRow } from '@/components/grouped-list';
-import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
 import { ruleTitle } from '@/features/exclusion/format';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import type { KeywordRule } from '@/lib/exclusion';
@@ -14,12 +13,18 @@ export function useKeywordRules(): KeywordRule[] {
   return rules.filter((r): r is KeywordRule => r.type === 'keyword').reverse();
 }
 
-export function KeywordRuleRow({ rule }: { rule: KeywordRule }) {
-  const { removeRule } = useExclusionRules();
+/** onDelete には useRemoveWithUndo の remove を渡す。削除のあとの取り消しのバーは画面が出す */
+export function KeywordRuleRow({
+  rule,
+  onDelete,
+}: {
+  rule: KeywordRule;
+  onDelete: (rule: KeywordRule) => void;
+}) {
   return (
     <DeleteRow
       label={ruleTitle(rule)}
-      onDelete={() => confirmRemoveRule(rule, removeRule)}
+      onDelete={() => onDelete(rule)}
       deleteLabel={`キーワード「${rule.value}」を削除`}
     />
   );

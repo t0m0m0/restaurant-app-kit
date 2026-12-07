@@ -24,6 +24,8 @@ type Value = {
   /** id が同じルールを置き換える */
   updateRule: (rule: ExclusionRule) => void;
   removeRule: (id: string) => void;
+  /** 削除を取り消すときに、ルールを元の位置(index)に戻す。同じ id のルールがあれば何もしない */
+  insertRule: (rule: ExclusionRule, index: number) => void;
   setEnabled: (id: string, enabled: boolean) => void;
 };
 
@@ -123,6 +125,10 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
       updateRule: (rule) => change((rs) => rs.map((r) => (r.id === rule.id ? rule : r))),
       removeRule: (id) =>
         change((rs) => (rs.some((r) => r.id === id) ? rs.filter((r) => r.id !== id) : rs)),
+      insertRule: (rule, index) =>
+        change((rs) =>
+          rs.some((r) => r.id === rule.id) ? rs : [...rs.slice(0, index), rule, ...rs.slice(index)],
+        ),
       setEnabled: (id, enabled) =>
         change((rs) =>
           rs.map((r) => (r.id === id && r.enabled !== enabled ? { ...r, enabled } : r)),

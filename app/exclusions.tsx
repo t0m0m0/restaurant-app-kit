@@ -13,8 +13,8 @@ import { ThemedText } from '@/components/themed-text';
 import { UndoBar } from '@/components/undo-bar';
 import { useChainVerdicts } from '@/features/chain/chain-context';
 import { errorMessage } from '@/features/search/api';
-import { confirmRemoveRule } from '@/features/exclusion/confirm-remove';
 import { chainReason, ruleKind, ruleTitle } from '@/features/exclusion/format';
+import { useRemoveWithUndo } from '@/features/exclusion/remove-with-undo';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use-filtered-search';
 import { extractBrand, judgeShop } from '@/lib/chain';
@@ -36,15 +36,24 @@ export default function ExclusionsScreen() {
   const router = useRouter();
   const colors = useColors();
   const params = useLocalSearchParams<SearchRouteParams>();
-  const { rules, setEnabled, removeRule } = useExclusionRules();
+  const { rules, setEnabled } = useExclusionRules();
   const { query, breakdown, fetchedCount } = useFilteredSearch(params);
   const { knowledge, setNotChain } = useChainVerdicts();
   // 「検索結果に表示する」と訂正した直後に出す、取り消しのバー
   const [corrected, setCorrected] = useState<string | null>(null);
 
+  // ルールの削除と、その取り消しのバー。取り消しのバーは一度に1つだけ出す
+  const removal = useRemoveWithUndo();
+
   function correct(brand: string) {
     setNotChain(brand, true);
+    removal.dismiss();
     setCorrected(brand);
+  }
+
+  function removeRule(rule: KeywordRule | ShopIdRule) {
+    setCorrected(null);
+    removal.remove(rule);
   }
   // この画面でオフにしたチェーン店のルールも、オンに戻せるように残しておく
   const [shownIds, setShownIds] = useState<string[]>([]);
@@ -86,7 +95,8 @@ export default function ExclusionsScreen() {
         contentContainerStyle={{
           ...readableContent,
           padding: spacing.md,
-          paddingBottom: spacing.md + bottomInset,
+          // 取り消しのバーが最後の行を隠さないように、バーのぶん空ける(検索結果と同じ)
+          paddingBottom: spacing.md + (corrected || removal.visible ? 120 : 0) + bottomInset,
         }}
         sections={sections}
         keyExtractor={(shop, index) => `${shop.id}-${index}`}
@@ -143,7 +153,7 @@ export default function ExclusionsScreen() {
               <DeleteRow
                 label="このルールを削除"
                 deleteLabel={`${ruleTitle(section.rule)}を削除`}
-                onDelete={() => confirmRemoveRule(section.rule as KeywordRule | ShopIdRule, removeRule)}
+                onDelete={() => removeRule(section.rule as KeywordRule | ShopIdRule)}
               />
             )}
             {section.data.length > 0 ? (
@@ -210,6 +220,7 @@ export default function ExclusionsScreen() {
           onClose={() => setCorrected(null)}
         />
       ) : null}
+      {removal.undoBar}
     </>
   );
 }
