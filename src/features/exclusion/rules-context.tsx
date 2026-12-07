@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { openRuleBackend, type RuleBackend } from '@/features/storage/backends';
-import type { ExclusionRule } from '@/lib/exclusion';
+import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
 
 type Value = {
   rules: ExclusionRule[];
@@ -24,14 +24,27 @@ type Value = {
   /** id が同じルールを置き換える */
   updateRule: (rule: ExclusionRule) => void;
   removeRule: (id: string) => void;
-  /** 削除を取り消すときに、ルールを元の位置(index)に戻す。同じ id のルールがあれば何もしない */
-  insertRule: (rule: ExclusionRule, index: number) => void;
+  /**
+   * 削除を取り消すときに、ルールを元の位置に戻す。precedingIds は削除したときに前にあったルールの id で、
+   * そのうち残っている最後のものの直後に入れる(ほかの画面で前のルールが消えていても順が崩れない)。
+   * 同じ id のルールか、同じ内容のルール(sameRule)があれば何もしない
+   */
+  insertRule: (rule: ExclusionRule, precedingIds: string[]) => void;
   setEnabled: (id: string, enabled: boolean) => void;
 };
 
 type Updater = (current: ExclusionRule[]) => ExclusionRule[];
 
 const Context = createContext<Value | null>(null);
+
+/** 内容が同じルールか。キーワードは正規化した値で、店は店舗IDで比べる */
+export function sameRule(a: ExclusionRule, b: ExclusionRule): boolean {
+  if (a.type === 'keyword' && b.type === 'keyword') {
+    return normalizeText(a.value) === normalizeText(b.value);
+  }
+  if (a.type === 'shop_id' && b.type === 'shop_id') return a.value === b.value;
+  return false;
+}
 
 /** ルールの id。端末の中で重ならなければよい */
 export function newRuleId(): string {
@@ -125,10 +138,13 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
       updateRule: (rule) => change((rs) => rs.map((r) => (r.id === rule.id ? rule : r))),
       removeRule: (id) =>
         change((rs) => (rs.some((r) => r.id === id) ? rs.filter((r) => r.id !== id) : rs)),
-      insertRule: (rule, index) =>
-        change((rs) =>
-          rs.some((r) => r.id === rule.id) ? rs : [...rs.slice(0, index), rule, ...rs.slice(index)],
-        ),
+      insertRule: (rule, precedingIds) =>
+        change((rs) => {
+          if (rs.some((r) => r.id === rule.id || sameRule(r, rule))) return rs;
+          const ids = new Set(precedingIds);
+          const at = rs.findLastIndex((r) => ids.has(r.id)) + 1;
+          return [...rs.slice(0, at), rule, ...rs.slice(at)];
+        }),
       setEnabled: (id, enabled) =>
         change((rs) =>
           rs.map((r) => (r.id === id && r.enabled !== enabled ? { ...r, enabled } : r)),
