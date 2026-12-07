@@ -14,3 +14,18 @@ export function searchBrands(names: readonly string[], query: string): string[] 
   if (key === '') return [...names];
   return names.filter((name) => searchKey(name).includes(key));
 }
+
+/** ブランド辞書の一覧をスイッチの状態で絞り込むときの選択 */
+export type BrandStateFilter = 'all' | 'excluded' | 'shown';
+
+/**
+ * ブランド名を、スイッチの状態で絞り込む。shownKeys は「検索結果に表示する」と訂正したブランドの brandKey。
+ * 「除外する」は訂正していないもの、「表示する」は訂正したもの。順は変えない
+ */
+export function filterBrandsByState(
+  _names: readonly string[],
+  _shownKeys: ReadonlySet<string>,
+  _filter: BrandStateFilter,
+): string[] {
+  throw new Error('not implemented');
+}
