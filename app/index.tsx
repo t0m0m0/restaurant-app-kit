@@ -56,15 +56,24 @@ export default function SearchScreen() {
   const colors = useColors();
   const bottomInset = useScrollBottomInset();
   const { rules, loaded: rulesLoaded } = useExclusionRules();
-  const enabledRules = rules.filter((r) => r.enabled).length;
-  // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
+  // 検索の前に、何を外して探すかを見せる(「キーワード2、店1、チェーン店」)
+  const enabledRules = rules.filter((r) => r.enabled);
+  const keywordCount = enabledRules.filter((r) => r.type === 'keyword').length;
+  const shopCount = enabledRules.filter((r) => r.type === 'shop_id').length;
+  const chainOn = enabledRules.some((r) => r.type === 'chain');
   const rulesSummary = !rulesLoaded
     ? undefined
     : rules.length === 0
       ? 'まだありません'
-      : enabledRules === 0
+      : enabledRules.length === 0
         ? 'すべてオフ'
-        : `${enabledRules}件がオン`;
+        : [
+            keywordCount > 0 ? `キーワード${keywordCount}` : null,
+            shopCount > 0 ? `店${shopCount}` : null,
+            chainOn ? 'チェーン店' : null,
+          ]
+            .filter(Boolean)
+            .join('、');
   const { mode, range, middleArea, smallArea, budgetLimit, filters } = conditions;
   const filterCount = countFilters(filters);
   const filterRoute = filtersToRoute(filters);
@@ -133,10 +142,10 @@ export default function SearchScreen() {
           gap: spacing.lg,
         }}
       >
-        <Section title="除外">
+        <Section>
           <NavigationRow
             label="除外ルール"
-            value={rulesSummary}
+            detail={rulesSummary ?? ''}
             accessibilityHint="除外ルールの管理画面を開きます"
             onPress={() => router.push('/rules')}
           />

@@ -80,9 +80,13 @@ const rowStyle = {
   rowGap: spacing.xs,
 } as const;
 
-/** 値は右側に出す。expanded を指定すると、その場で開閉する行になる */
+/**
+ * 値は右側に出す。expanded を指定すると、その場で開閉する行になる。
+ * detail はラベルの下に左寄せで出す補足。右に置くと長い文が折り返して読みにくいときに使う
+ */
 export function NavigationRow({
   label,
+  detail,
   value,
   placeholder,
   disabled = false,
@@ -92,6 +96,7 @@ export function NavigationRow({
   onPress,
 }: {
   label: string;
+  detail?: string;
   value?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -107,6 +112,30 @@ export function NavigationRow({
   // 値がない行は、縦に積んでもシェブロンだけの2行目ができるので積まない
   const stacked = width / fontScale < stackBelowWidth && shown !== '';
   const colors = useColors();
+  if (detail !== undefined) {
+    return (
+      <Pressable
+        ref={ref}
+        accessibilityRole="button"
+        accessibilityLabel={detail === '' ? label : `${label}、${detail}`}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [
+          rowStyle,
+          { flexWrap: 'nowrap', opacity: disabled ? 0.4 : 1 },
+          pressed ? { backgroundColor: colors.placeholder } : null,
+        ]}
+      >
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <ThemedText>{label}</ThemedText>
+          {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
+        </View>
+        <Icon name="chevron" />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       ref={ref}

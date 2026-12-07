@@ -4,7 +4,7 @@
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import { Button as PaperButton, Card } from 'react-native-paper';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
@@ -33,11 +33,15 @@ import {
   radius,
   readableContent,
   spacing,
+  twoColumnMinWidth,
   useColors,
   useScrollBottomInset,
+  wideReadableWidth,
 } from '@/theme';
 
 const PHOTO_HEIGHT = 148;
+/** 2列のときはカードの幅が広いので、写真も高くして細長い帯にならないようにする */
+const WIDE_PHOTO_HEIGHT = 200;
 
 // 除外した店が抜けたあと、下の行が詰まる動き。動きを減らす設定では動かさない
 const reflow = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
@@ -74,10 +78,13 @@ function ShopCard({
   shop,
   onPress,
   onExclude,
+  wide = false,
 }: {
   shop: Shop;
   onPress: () => void;
   onExclude: () => void;
+  /** 2列に並べるとき */
+  wide?: boolean;
 }) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
@@ -85,7 +92,8 @@ function ShopCard({
   const colors = useColors();
   const web = process.env.EXPO_OS === 'web';
   return (
-    <Card mode="elevated" style={{ marginHorizontal: spacing.md }}>
+    // 2列のときは、列の間と画面の端の余白がどちらも spacing.md になるよう、片側を半分にする
+    <Card mode="elevated" style={{ flex: 1, marginHorizontal: wide ? spacing.md / 2 : spacing.md }}>
       <Pressable
         accessibilityRole="button"
         accessibilityHint="店舗の詳細を開きます"
@@ -103,15 +111,25 @@ function ShopCard({
         {photo ? (
           <Image
             source={{ uri: photo }}
-            style={{ height: PHOTO_HEIGHT, backgroundColor: colors.placeholder }}
+            style={{
+              height: wide ? WIDE_PHOTO_HEIGHT : PHOTO_HEIGHT,
+              backgroundColor: colors.placeholder,
+            }}
             contentFit="cover"
             // 店の写真を端末に保存しない(メモリにだけ持つ)
             cachePolicy="memory"
             accessible={false}
           />
         ) : null}
-        <View style={{ padding: spacing.md, gap: spacing.xs }}>
-          <ThemedText variant="headline">{shop.name}</ThemedText>
+        <View
+          style={{
+            padding: spacing.md,
+            // Web は下に「除外」ボタンの行が続くので、間を空けすぎない
+            paddingBottom: web ? spacing.xs : spacing.md,
+            gap: spacing.xs,
+          }}
+        >
+          <ThemedText variant="cardTitle">{shop.name}</ThemedText>
           {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
           <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
             {budget}
@@ -121,7 +139,7 @@ function ShopCard({
       {/* Web はマウスで左にスワイプしにくいので、カードの下に「除外」ボタンを置く。
           詳細を開くボタンの中に入れると入れ子のボタンになって読み上げで操作できないので、外に置く */}
       {web ? (
-        <Card.Actions>
+        <Card.Actions style={{ paddingTop: 0, paddingBottom: spacing.xs }}>
           <PaperButton
             mode="text"
             icon="eye-off-outline"
@@ -138,7 +156,12 @@ function ShopCard({
   );
 }
 
-function ShopRow(props: { shop: Shop; onPress: () => void; onExclude: () => void }) {
+function ShopRow(props: {
+  shop: Shop;
+  onPress: () => void;
+  onExclude: () => void;
+  wide?: boolean;
+}) {
   if (process.env.EXPO_OS === 'web') return <ShopCard {...props} />;
   return (
     <Swipeable
@@ -147,7 +170,7 @@ function ShopRow(props: { shop: Shop; onPress: () => void; onExclude: () => void
       overshootRight={false}
       friction={1.5}
       onSwipeableOpen={props.onExclude}
-      containerStyle={{ overflow: 'visible' }}
+      containerStyle={{ flex: 1, overflow: 'visible' }}
       childrenContainerStyle={{ paddingVertical: spacing.xs }}
     >
       <ShopCard {...props} />
@@ -187,6 +210,9 @@ export default function ResultsScreen() {
   } = query;
 
   const routeParams = searchParamsForRoute(params);
+  // 広い画面ではカードを2列に並べる。文字が大きいときは列が細くなりすぎるので、文字の幅で見た画面幅で決める
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width / fontScale >= twoColumnMinWidth ? 2 : 1;
 
   function exclude(shop: Shop) {
     const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
@@ -282,13 +308,23 @@ export default function ResultsScreen() {
     <>
       {header}
       <Animated.FlatList
+        // 列の数は途中で変えられないので、変わったら作り直す
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? { paddingHorizontal: spacing.md / 2 } : undefined}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ ...readableContent, paddingBottom: (undo ? 120 : 0) + bottomInset }}
+        contentContainerStyle={{
+          ...readableContent,
+          ...(columns > 1 ? { maxWidth: wideReadableWidth } : null),
+          paddingBottom: (undo ? 120 : 0) + bottomInset,
+        }}
         data={kept}
         keyExtractor={(shop) => shop.id}
-        itemLayoutAnimation={reflow}
+        // 詰まる動きは1列のときだけ。2列では店が列をまたいで動き、かえって追いにくい
+        itemLayoutAnimation={columns === 1 ? reflow : undefined}
         renderItem={({ item }) => (
           <ShopRow
+            wide={columns > 1}
             shop={item}
             onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
             onExclude={() => exclude(item)}
@@ -298,7 +334,7 @@ export default function ResultsScreen() {
         ListHeaderComponent={
           <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
             <ThemedText variant="subhead" selectable style={{ fontVariant: ['tabular-nums'] }}>
-              {`${kept.length}件を表示しています(全${resultsAvailable.toLocaleString('ja-JP')}件のうち${fetchedCount.toLocaleString('ja-JP')}件を読み込み)`}
+              {`${kept.length}件(全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み)`}
             </ThemedText>
             {countFilters(filters) > 0 ? (
               <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
@@ -328,7 +364,7 @@ export default function ResultsScreen() {
             {process.env.EXPO_OS === 'web' ? null : (
               <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             )}
-            <CreditFooter withPhotoCredit={hasPhoto} />
+            <CreditFooter withPhotoCredit={hasPhoto} compact />
           </View>
         }
         ListFooterComponent={footer}

@@ -3,7 +3,7 @@
 //
 // 色は useColors() で取るので、ここには色の名前だけを置く
 //
-// 見出し(画面のタイトルと店名)だけ、Zen Kaku Gothic New の Black を使う。本文は OS の書体のまま。
+// 見出し(画面のタイトル、店名、一覧のカードの店名)だけ、Zen Kaku Gothic New の Black を使う。本文は OS の書体のまま。
 // 書体のファイルは1ウェイトだけなので fontWeight は付けない(付けると OS が太さを作ったり、OS の書体に戻ったりする)
 import { Platform, type TextStyle } from 'react-native';
 
@@ -22,6 +22,8 @@ export const fonts = {
 
 export const type = {
   title: { fontSize: 22, lineHeight: 30, fontFamily: fonts.heading },
+  /** 一覧のカードの店名。見出しと同じ書体で、本文と同じ大きさ */
+  cardTitle: { fontSize: 17, lineHeight: 24, fontFamily: fonts.heading },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
@@ -35,6 +37,7 @@ export type TypeVariant = keyof typeof type;
 /** 文字のスタイルごとの、初期の文字色 */
 export const textColor = {
   title: 'label',
+  cardTitle: 'label',
   headline: 'label',
   body: 'label',
   subhead: 'secondaryLabel',
