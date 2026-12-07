@@ -2,7 +2,7 @@
 
 キーワードと除外した店のルールを削除するとき、これまでは OS の確認ダイアログ(Web はブラウザの `confirm`)を出していた。検索結果で店を除外したときと同じく、すぐに削除して「取り消す」のバー(`UndoBar`、Paper の Snackbar)を出すようにした。取り消すと、ルールを元の位置に戻す。
 
-対象の画面: ルール管理(`app/rules/index.tsx`)、すべてのキーワード(`app/rules/keywords.tsx`)、すべての除外した店(`app/rules/shops.tsx`)、除外の内訳(`app/exclusions.tsx`)。
+対象の画面: ルール管理(`app/rules/index.tsx`)、すべてのキーワード(`app/rules/keywords.tsx`)、すべての除外した店(`app/rules/shops.tsx`)、除外の内訳(`app/exclusions/index.tsx`)。
 
 ## 確認したこと
 
