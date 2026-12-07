@@ -39,9 +39,7 @@ import {
   wideReadableWidth,
 } from '@/theme';
 
-const PHOTO_HEIGHT = 148;
-/** 2列のときはカードの幅が広いので、写真も高くして細長い帯にならないようにする */
-const WIDE_PHOTO_HEIGHT = 200;
+const THUMBNAIL = 72;
 
 // 除外した店が抜けたあと、下の行が詰まる動き。動きを減らす設定では動かさない
 const reflow = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
@@ -73,7 +71,7 @@ function ExcludeAction() {
   );
 }
 
-/** 店のカード(React Native Paper の Card)。写真を上に大きく出し、その下に店名と情報を置く */
+/** 店のカード(React Native Paper の Card)。写真を左に小さく置き、右に店名と情報を並べて、1画面で多くの店を見比べられるようにする */
 function ShopCard({
   shop,
   onPress,
@@ -88,60 +86,75 @@ function ShopCard({
 }) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
-  const photo = shop.photo?.large ?? shop.photo?.medium ?? shop.photo?.small;
+  const photo = shop.photo?.medium ?? shop.photo?.small;
   const colors = useColors();
   const web = process.env.EXPO_OS === 'web';
   return (
     // 2列のときは、列の間と画面の端の余白がどちらも spacing.md になるよう、片側を半分にする
-    <Card mode="elevated" style={{ flex: 1, marginHorizontal: wide ? spacing.md / 2 : spacing.md }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="店舗の詳細を開きます"
-        accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'exclude') onExclude();
-        }}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          backgroundColor: pressed ? colors.placeholder : undefined,
-        })}
-      >
-        {photo ? (
-          <Image
-            source={{ uri: photo }}
-            style={{
-              height: wide ? WIDE_PHOTO_HEIGHT : PHOTO_HEIGHT,
-              backgroundColor: colors.placeholder,
-            }}
-            contentFit="cover"
-            // 店の写真を端末に保存しない(メモリにだけ持つ)
-            cachePolicy="memory"
-            accessible={false}
-          />
-        ) : null}
-        <View
-          style={{
-            padding: spacing.md,
-            // Web は下に「除外」ボタンの行が続くので、間を空けすぎない
-            paddingBottom: web ? spacing.xs : spacing.md,
-            gap: spacing.xs,
+    <Card
+      mode="elevated"
+      style={{ flex: 1, marginHorizontal: wide ? spacing.md / 2 : spacing.md }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="店舗の詳細を開きます"
+          accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'exclude') onExclude();
           }}
+          onPress={onPress}
+          style={({ pressed }) => ({
+            flex: 1,
+            borderRadius: radius.md,
+            overflow: 'hidden',
+            backgroundColor: pressed ? colors.placeholder : undefined,
+          })}
         >
-          <ThemedText variant="cardTitle">{shop.name}</ThemedText>
-          {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
-          <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
-            {budget}
-          </ThemedText>
-        </View>
-      </Pressable>
-      {/* Web はマウスで左にスワイプしにくいので、カードの下に「除外」ボタンを置く。
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.sm,
+            }}
+          >
+            <View
+              style={{
+                width: THUMBNAIL,
+                height: THUMBNAIL,
+                borderRadius: radius.sm,
+                borderCurve: 'continuous',
+                overflow: 'hidden',
+                backgroundColor: colors.placeholder,
+              }}
+            >
+              {photo ? (
+                <Image
+                  source={{ uri: photo }}
+                  style={{ width: THUMBNAIL, height: THUMBNAIL }}
+                  contentFit="cover"
+                  // 店の写真を端末に保存しない(メモリにだけ持つ)
+                  cachePolicy="memory"
+                  accessible={false}
+                />
+              ) : null}
+            </View>
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              <ThemedText variant="cardTitle">{shop.name}</ThemedText>
+              {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
+              <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
+                {budget}
+              </ThemedText>
+            </View>
+          </View>
+        </Pressable>
+        {/* Web はマウスで左にスワイプしにくいので、カードの右に「除外」ボタンを並べる(カードの高さを増やさない)。
           詳細を開くボタンの中に入れると入れ子のボタンになって読み上げで操作できないので、外に置く */}
-      {web ? (
-        <Card.Actions style={{ paddingTop: 0, paddingBottom: spacing.xs }}>
+        {web ? (
           <PaperButton
             mode="text"
+            compact
             icon="eye-off-outline"
             onPress={onExclude}
             accessibilityLabel={`${shop.name}を除外`}
@@ -150,8 +163,8 @@ function ShopCard({
           >
             除外
           </PaperButton>
-        </Card.Actions>
-      ) : null}
+        ) : null}
+      </View>
     </Card>
   );
 }
