@@ -238,6 +238,36 @@ function commitsTouchProtected(cwd, args) {
   return commits.some((c) => listsProtected(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c]));
 }
 
+/** PR でだけ変わる共有のブランチ。直接の push は git-guard.mjs が止めるので、ここにあるテストはレビューと CI を通っている */
+const SHARED_BRANCHES = ['develop', 'main'];
+
+/**
+ * ref が、GitHub 上の develop か main の今のコミットそのものか。
+ * 名前だけでなく、git ls-remote でリモートのコミットと一致することを確かめる(ローカルで origin/develop を
+ * 書き換えたり、同じ名前のローカルブランチを作ったりしても通らないように)。確かめられなければ false
+ */
+function isSharedRemoteRef(cwd, ref) {
+  const m = ref.match(/^(?:refs\/remotes\/)?origin\/(.+)$/);
+  if (!m || !SHARED_BRANCHES.includes(m[1])) return false;
+  const local = gitOut(cwd, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${m[1]}^{commit}`])?.trim();
+  if (!local) return false;
+  // 同じ名前のローカルのブランチやタグがあると、ref はそちらを指すことがある。指す先が同じかも確かめる
+  const resolved = gitOut(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])?.trim();
+  if (resolved !== local) return false;
+  let remote;
+  try {
+    remote = execFileSync('git', ['ls-remote', 'origin', `refs/heads/${m[1]}`], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 15000,
+    });
+  } catch {
+    return false;
+  }
+  return remote.split(/\s+/)[0] === local;
+}
+
 /** merge や rebase で取り込む先(refs)の変更に、守るファイルがあるか。HEAD...ref は分かれた点から ref までの差 */
 function incomingProtected(cwd, refs) {
   return refs.some((r) => listsProtected(cwd, ['diff', '--name-only', `HEAD...${r}`, '--']));
@@ -284,7 +314,11 @@ function gitRewritesProtected(sub, args, cwd) {
       }
       if (!args[i].startsWith('-')) refs.push(args[i]);
     }
-    return incomingProtected(cwd, refs.length ? refs : ['@{upstream}']);
+    // develop と main(origin/develop、origin/main)を取り込むのは、競合の解消などでふつうに起きる。
+    // そこにあるテストは PR を通ったもので、このセッションで書き換えたものではないので通す。
+    // 取り込んだあとにテストファイルの競合を直すのは、Edit のフック(guard-tests.sh)とこのフックが止める
+    const targets = (refs.length ? refs : ['@{upstream}']).filter((r) => !isSharedRemoteRef(cwd, r));
+    return targets.length > 0 && incomingProtected(cwd, targets);
   }
   if (sub === 'stash') {
     const action = pos[0] ?? 'push';
