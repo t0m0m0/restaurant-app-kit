@@ -1,4 +1,5 @@
-import { searchBrands } from './dictionary-search';
+import { brandKey } from './judge';
+import { filterBrandsByState, searchBrands } from './dictionary-search';
 
 const NAMES = [
   'CoCo壱番屋',
@@ -63,5 +64,52 @@ describe('searchBrands: 表記の違いを区別しない', () => {
 
   test('空白を区別しない', () => {
     expect(searchBrands(NAMES, 'ドトール コーヒー')).toEqual(['ドトールコーヒーショップ']);
+  });
+});
+
+describe('filterBrandsByState: スイッチの状態で絞り込む', () => {
+  // 「検索結果に表示する」と訂正したブランドの brandKey
+  const SHOWN = new Set([brandKey('ガスト'), brandKey('鳥貴族')]);
+
+  test('「すべて」なら渡したブランドをすべて順のまま返す', () => {
+    expect(filterBrandsByState(NAMES, SHOWN, 'all')).toEqual(NAMES);
+  });
+
+  test('「除外する」なら訂正していないブランドだけを順のまま返す', () => {
+    expect(filterBrandsByState(NAMES, SHOWN, 'excluded')).toEqual([
+      'CoCo壱番屋',
+      'PRONTO',
+      'ステーキガスト',
+      'ドトールコーヒーショップ',
+      'ラーメン山岡家',
+      '丸源ラーメン',
+    ]);
+  });
+
+  test('「表示する」なら訂正したブランドだけを順のまま返す', () => {
+    expect(filterBrandsByState(NAMES, SHOWN, 'shown')).toEqual(['ガスト', '鳥貴族']);
+  });
+
+  test('訂正がなければ「表示する」は空、「除外する」はすべて', () => {
+    expect(filterBrandsByState(NAMES, new Set(), 'shown')).toEqual([]);
+    expect(filterBrandsByState(NAMES, new Set(), 'excluded')).toEqual(NAMES);
+  });
+
+  test('表記の違うブランド名にも訂正を当てる', () => {
+    const shown = new Set([brandKey('がすと')]);
+    expect(filterBrandsByState(['ｶﾞｽﾄ', 'ドトール'], shown, 'shown')).toEqual(['ｶﾞｽﾄ']);
+    expect(filterBrandsByState(['ｶﾞｽﾄ', 'ドトール'], shown, 'excluded')).toEqual(['ドトール']);
+  });
+
+  test('文字の絞り込みと組み合わせられる', () => {
+    expect(filterBrandsByState(searchBrands(NAMES, 'ガスト'), SHOWN, 'excluded')).toEqual([
+      'ステーキガスト',
+    ]);
+  });
+
+  test('渡した一覧を書き換えない', () => {
+    const names = [...NAMES];
+    filterBrandsByState(names, SHOWN, 'shown');
+    expect(names).toEqual(NAMES);
   });
 });
