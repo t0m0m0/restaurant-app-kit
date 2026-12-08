@@ -335,14 +335,18 @@ export default function ResultsScreen() {
         keyExtractor={(shop) => shop.id}
         // 詰まる動きは1列のときだけ。2列では店が列をまたいで動き、かえって追いにくい
         itemLayoutAnimation={columns === 1 ? reflow : undefined}
-        renderItem={({ item }) => (
-          <ShopRow
-            wide={columns > 1}
-            shop={item}
-            onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
-            onExclude={() => exclude(item)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const row = (
+            <ShopRow
+              wide={columns > 1}
+              shop={item}
+              onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
+              onExclude={() => exclude(item)}
+            />
+          );
+          // 2列のときは列の幅に固定する。件数が奇数でも、最後のカードが行いっぱいに伸びない
+          return columns > 1 ? <View style={{ width: `${100 / columns}%` }}>{row}</View> : row;
+        }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListHeaderComponent={
           <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
