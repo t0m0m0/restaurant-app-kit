@@ -3,8 +3,14 @@
 // Paper の Chip は Web で aria-checked を出さず、選んだかどうかが読み上げに伝わらないため(docs/a11y/phase-paper.md)
 // 選択肢が数個で短いもの(距離、予算)に使う。項目が多いものはグループ化したリストの ChoiceRow を使う。
 // 一覧の上に置く絞り込み(ブランド辞書のジャンル)のように、縦の場所を取りたくないときは scroll で横1行に並べる
-import type { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { Icon } from "react-native-paper";
 
 import { minTouchSize, palette, radius, spacing, useColors } from "@/theme";
@@ -23,6 +29,7 @@ export function ChipGroup<T>({
   value,
   onSelect,
   scroll = false,
+  focusKey,
 }: {
   title: string;
   choices: readonly ChipChoice<T>[];
@@ -30,8 +37,25 @@ export function ChipGroup<T>({
   onSelect: (value: T) => void;
   /** true なら折り返さずに横1行に並べ、横にスクロールする */
   scroll?: boolean;
+  /**
+   * このキーのチップにフォーカスを移す。選択肢を増やしたときに、押したボタンが消えても
+   * フォーカスが画面の先頭に飛ばず、増えた選択肢から続けて操作できるようにする
+   */
+  focusKey?: string;
 }) {
   const colors = useColors();
+  const chipRefs = useRef(new Map<string, ComponentRef<typeof Pressable>>());
+  useEffect(() => {
+    if (!focusKey) return;
+    const target = chipRefs.current.get(focusKey);
+    if (!target) return;
+    if (process.env.EXPO_OS === "web") {
+      (target as unknown as { focus?: () => void }).focus?.();
+    } else {
+      const node = findNodeHandle(target);
+      if (node) AccessibilityInfo.setAccessibilityFocus(node);
+    }
+  }, [focusKey]);
   const row = (children: ReactNode) =>
     scroll ? (
       <ScrollView
@@ -78,6 +102,10 @@ export function ChipGroup<T>({
           return (
             <Pressable
               key={choice.key}
+              ref={(node) => {
+                if (node) chipRefs.current.set(choice.key, node);
+                else chipRefs.current.delete(choice.key);
+              }}
               accessibilityRole="radio"
               accessibilityLabel={choice.label}
               accessibilityState={{ checked: selected }}
