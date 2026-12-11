@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
-import { Button as PaperButton, Card } from 'react-native-paper';
+import { Button as PaperButton } from 'react-native-paper';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
@@ -30,6 +30,7 @@ import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 import {
   minTouchSize,
+  palette,
   radius,
   readableContent,
   spacing,
@@ -39,7 +40,8 @@ import {
   wideReadableWidth,
 } from '@/theme';
 
-const THUMBNAIL = 72;
+// 写真を店の顔として大きめに出す。行の高さは文字2〜3行ぶんに収まる
+const THUMBNAIL = 88;
 
 // 除外した店が抜けたあと、下の行が詰まる動き。動きを減らす設定では動かさない
 const reflow = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
@@ -50,13 +52,9 @@ function ExcludeAction() {
     <View
       style={{
         width: 112,
-        marginLeft: -radius.lg,
-        paddingLeft: radius.lg,
         alignItems: 'center',
         justifyContent: 'center',
         gap: spacing.xs,
-        borderTopRightRadius: radius.lg,
-        borderBottomRightRadius: radius.lg,
         backgroundColor: colors.error,
       }}
       // 読み上げではカードのアクション(この店を除外)で同じ操作をする
@@ -71,7 +69,11 @@ function ExcludeAction() {
   );
 }
 
-/** 店のカード(React Native Paper の Card)。写真を左に小さく置き、右に店名と情報を並べて、1画面で多くの店を見比べられるようにする */
+/**
+ * 店の行。影付きのカードで囲まず、画面の地に直接置いて細い線で区切る。
+ * 写真を左に置き、右に店名と情報を並べて、1画面で多くの店を見比べられるようにする。
+ * 主役は店名と写真。予算は本文の色で並べ、朱(tint)は一覧の上の件数だけに使う
+ */
 function ShopCard({
   shop,
   onPress,
@@ -91,9 +93,12 @@ function ShopCard({
   const web = process.env.EXPO_OS === 'web';
   return (
     // 2列のときは、列の間と画面の端の余白がどちらも spacing.md になるよう、片側を半分にする
-    <Card
-      mode="elevated"
-      style={{ flex: 1, marginHorizontal: wide ? spacing.md / 2 : spacing.md }}
+    <View
+      style={{
+        flex: 1,
+        marginHorizontal: wide ? spacing.md / 2 : 0,
+        backgroundColor: colors.background,
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable
@@ -106,8 +111,6 @@ function ShopCard({
           onPress={onPress}
           style={({ pressed }) => ({
             flex: 1,
-            borderRadius: radius.md,
-            overflow: 'hidden',
             backgroundColor: pressed ? colors.placeholder : undefined,
           })}
         >
@@ -116,14 +119,16 @@ function ShopCard({
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.md,
-              padding: spacing.sm,
+              paddingVertical: spacing.md,
+              paddingLeft: wide ? spacing.sm : spacing.md,
+              paddingRight: web ? spacing.xs : spacing.md,
             }}
           >
             <View
               style={{
                 width: THUMBNAIL,
                 height: THUMBNAIL,
-                borderRadius: radius.sm,
+                borderRadius: radius.md,
                 borderCurve: 'continuous',
                 overflow: 'hidden',
                 backgroundColor: colors.placeholder,
@@ -143,7 +148,10 @@ function ShopCard({
             <View style={{ flex: 1, gap: spacing.xs }}>
               <ThemedText variant="cardTitle">{shop.name}</ThemedText>
               {subtitle ? <ThemedText variant="subhead">{subtitle}</ThemedText> : null}
-              <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '600' }}>
+              <ThemedText
+                variant="subhead"
+                style={{ color: colors.label, fontVariant: ['tabular-nums'] }}
+              >
                 {budget}
               </ThemedText>
             </View>
@@ -157,15 +165,19 @@ function ShopCard({
             compact
             icon="eye-off-outline"
             onPress={onExclude}
+            // 行ごとに朱が並ぶと一覧がうるさくなるので、補足の文字の色にする。
+            // Paper は色の値を計算に使うので、CSS 変数ではなく palette の値を渡す(paper-theme.ts と同じ)
+            textColor={palette['secondary-label']}
             accessibilityLabel={`${shop.name}を除外`}
             accessibilityHint="この店を検索結果に出さないようにします"
             contentStyle={{ minHeight: minTouchSize }}
+            style={{ marginRight: wide ? 0 : spacing.sm }}
           >
             除外
           </PaperButton>
         ) : null}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -184,7 +196,6 @@ function ShopRow(props: {
       friction={1.5}
       onSwipeableOpen={props.onExclude}
       containerStyle={{ flex: 1, overflow: 'visible' }}
-      childrenContainerStyle={{ paddingVertical: spacing.xs }}
     >
       <ShopCard {...props} />
     </Swipeable>
@@ -347,12 +358,36 @@ export default function ResultsScreen() {
           // 2列のときは列の幅に固定する。件数が奇数でも、最後のカードが行いっぱいに伸びない
           return columns > 1 ? <View style={{ width: `${100 / columns}%` }}>{row}</View> : row;
         }}
-        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+        // 行の間は細い線だけ。写真の右端から引いて、店ごとのまとまりを見せる
+        ItemSeparatorComponent={() => (
+          <View
+            style={{
+              height: 1,
+              marginLeft: columns > 1 ? spacing.md / 2 + spacing.sm : spacing.md + THUMBNAIL + spacing.md,
+              marginRight: columns > 1 ? spacing.md / 2 : 0,
+              backgroundColor: colors.separator,
+            }}
+          />
+        )}
         ListHeaderComponent={
           <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
-            <ThemedText variant="subhead" selectable style={{ fontVariant: ['tabular-nums'] }}>
-              {`${kept.length}件(全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み)`}
-            </ThemedText>
+            {/* 件数を大きく出して一覧の入口にする。朱はここだけに使う。
+              画面の見出しは題名なので、ここは見出しにせず、1つの文として読む */}
+            <View
+              accessible
+              accessibilityLabel={`${kept.length}件。全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
+              style={{ gap: spacing.xs }}
+            >
+              <ThemedText
+                variant="title"
+                style={{ color: colors.tint, fontVariant: ['tabular-nums'] }}
+              >
+                {`${kept.length.toLocaleString('ja-JP')}件`}
+              </ThemedText>
+              <ThemedText variant="footnote" style={{ fontVariant: ['tabular-nums'] }}>
+                {`全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
+              </ThemedText>
+            </View>
             {countFilters(filters) > 0 ? (
               <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
                 {`絞り込み ${countFilters(filters)}件を指定しています`}
