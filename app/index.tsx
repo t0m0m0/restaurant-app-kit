@@ -1,5 +1,5 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ。
-// 入口なので、一番上で何をするアプリかを伝え、条件は「場所と距離 → 予算と人数 → 絞り込み → 除外ルール」の順に並べて最後に探す
+// 入口なので、一番上で何をするアプリかを伝え、条件は「場所と距離 → 予算 → 絞り込み → 除外ルール」の順に並べて最後に探す
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -37,13 +37,6 @@ const rangeChoices = RANGE_METERS.map((meters) => ({
 const budgetChoices = [
   { key: 'none', label: formatBudgetLimit(null), value: null },
   ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
-];
-
-// 人数(party_capacity)。その人数で入れる店に絞る。少人数は絞る意味が薄いので4人から
-const PARTY_SIZES = [4, 6, 8, 10, 15, 20, 30, 40, 50] as const;
-const partyChoices = [
-  { key: 'none', label: '指定なし', value: null },
-  ...PARTY_SIZES.map((n) => ({ key: String(n), label: `${n}人以上`, value: n })),
 ];
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
@@ -197,20 +190,13 @@ export default function SearchScreen() {
           <AreaDropdowns />
         )}
 
-        <Section title="予算と人数">
+        <Section title="予算">
           <DropdownRow
             label="予算の上限(1人)"
             accessibilityLabel="予算の上限(1人)"
             choices={budgetChoices}
             value={budgetLimit}
             onSelect={conditions.setBudgetLimit}
-          />
-          <DropdownRow
-            label="人数"
-            accessibilityLabel="人数"
-            choices={partyChoices}
-            value={filters.partyCapacity}
-            onSelect={(partyCapacity) => conditions.updateFilters({ partyCapacity })}
           />
         </Section>
 
