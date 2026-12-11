@@ -205,29 +205,33 @@ export default function SearchScreen() {
           <ChipGroup
             title="予算の上限(1人)"
             choices={visibleBudgetChoices(allBudgets, budgetLimit)}
+            // 開いたら、増えた金額の最初(いちばん安い金額)にフォーカスを移す
+            focusKey={allBudgets ? String(BUDGET_LIMIT_OPTIONS[0]) : undefined}
             value={budgetLimit}
             onSelect={conditions.setBudgetLimit}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: allBudgets }}
-            aria-expanded={allBudgets}
-            onPress={() => setAllBudgets((v) => !v)}
-            style={({ pressed }) => ({
-              minHeight: minTouchSize,
-              alignSelf: 'flex-start',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.xs,
-              paddingHorizontal: spacing.md,
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            <ThemedText variant="subhead" style={{ color: colors.link, fontWeight: '600' }}>
-              {allBudgets ? 'よく使う金額だけにする' : 'ほかの金額'}
-            </ThemedText>
-            <Icon name={allBudgets ? 'chevronUp' : 'chevronDown'} color={colors.link} size={18} />
-          </Pressable>
+          {/* 開いたら閉じる操作は置かない。すべての金額を出したままにする */}
+          {allBudgets ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="予算の上限をすべて表示します"
+              onPress={() => setAllBudgets(true)}
+              style={({ pressed }) => ({
+                minHeight: minTouchSize,
+                alignSelf: 'flex-start',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.xs,
+                paddingHorizontal: spacing.md,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <ThemedText variant="subhead" style={{ color: colors.link, fontWeight: '600' }}>
+                ほかの金額
+              </ThemedText>
+              <Icon name="chevronDown" color={colors.link} size={18} />
+            </Pressable>
+          )}
         </View>
 
         <View style={{ gap: spacing.sm }}>
