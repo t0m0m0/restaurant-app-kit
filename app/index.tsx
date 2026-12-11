@@ -1,18 +1,17 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ。
-// 入口なので、一番上で何をするアプリかを伝え、条件は「場所 → 予算 → 絞り込み → 除外ルール」の順に並べて最後に探す
+// 入口なので、一番上で何をするアプリかを伝え、条件は「場所と距離 → 予算と人数 → 絞り込み → 除外ルール」の順に並べて最後に探す
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Linking,
-  Pressable,
   ScrollView,
   View,
   type ScrollViewInstance,
 } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipGroup } from '@/components/chip-group';
+import { DropdownRow } from '@/components/dropdown-row';
 import { SegmentedButtons } from '@/components/segmented-buttons';
 import { TextField } from '@/components/text-field';
 import { NavigationRow, Section } from '@/components/grouped-list';
@@ -26,8 +25,7 @@ import { newSearchId } from '@/features/search/use-filtered-search';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
 import { countFilters, filtersToRoute, MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
-import { Icon } from '@/components/icon';
-import { minTouchSize, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const rangeChoices = RANGE_METERS.map((meters) => ({
   key: String(meters),
@@ -35,22 +33,17 @@ const rangeChoices = RANGE_METERS.map((meters) => ({
   value: meters,
 }));
 
-const noBudgetChoice = { key: 'none', label: formatBudgetLimit(null), value: null };
 const budgetChoices = [
-  noBudgetChoice,
+  { key: 'none', label: formatBudgetLimit(null), value: null },
   ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
 ];
 
-// 予算は、よく使う金額だけを先に見せる。ランチ、ふだんの夕食、少しいい夕食の目安
-const QUICK_BUDGETS: readonly number[] = [1000, 3000, 5000];
-
-/** 閉じているときに見せる予算の選択肢。いま選んでいる金額は、よく使う金額でなくても残す */
-function visibleBudgetChoices(expanded: boolean, selected: number | null) {
-  if (expanded) return budgetChoices;
-  return budgetChoices.filter(
-    (c) => c.value === null || QUICK_BUDGETS.includes(c.value) || c.value === selected,
-  );
-}
+// 人数(party_capacity)。その人数で入れる店に絞る。少人数は絞る意味が薄いので4人から
+const PARTY_SIZES = [4, 6, 8, 10, 15, 20, 30, 40, 50] as const;
+const partyChoices = [
+  { key: 'none', label: '指定なし', value: null },
+  ...PARTY_SIZES.map((n) => ({ key: String(n), label: `${n}人以上`, value: n })),
+];
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -95,7 +88,6 @@ export default function SearchScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
-  const [allBudgets, setAllBudgets] = useState(false);
 
   const budgetParam = budgetLimit === null ? {} : { budget: String(budgetLimit) };
 
@@ -191,48 +183,35 @@ export default function SearchScreen() {
         </View>
 
         {mode === 'current' ? (
-          <ChipGroup
-            title="現在地からの距離"
-            choices={rangeChoices}
-            value={range}
-            onSelect={conditions.setRange}
-          />
+          <Section>
+            <DropdownRow
+              label="現在地からの距離"
+              accessibilityLabel="現在地からの距離"
+              choices={rangeChoices}
+              value={range}
+              onSelect={conditions.setRange}
+            />
+          </Section>
         ) : (
           <AreaDropdowns />
         )}
 
-        <View>
-          <ChipGroup
-            title="予算の上限(1人)"
-            choices={visibleBudgetChoices(allBudgets, budgetLimit)}
-            // 開いたら、増えた金額の最初(いちばん安い金額)にフォーカスを移す
-            focusKey={allBudgets ? String(BUDGET_LIMIT_OPTIONS[0]) : undefined}
+        <Section title="予算と人数">
+          <DropdownRow
+            label="予算の上限(1人)"
+            accessibilityLabel="予算の上限(1人)"
+            choices={budgetChoices}
             value={budgetLimit}
             onSelect={conditions.setBudgetLimit}
           />
-          {/* 開いたら閉じる操作は置かない。すべての金額を出したままにする */}
-          {allBudgets ? null : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="予算の上限をすべて表示します"
-              onPress={() => setAllBudgets(true)}
-              style={({ pressed }) => ({
-                minHeight: minTouchSize,
-                alignSelf: 'flex-start',
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.xs,
-                paddingHorizontal: spacing.md,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <ThemedText variant="subhead" style={{ color: colors.link, fontWeight: '600' }}>
-                ほかの金額
-              </ThemedText>
-              <Icon name="chevronDown" color={colors.link} size={18} />
-            </Pressable>
-          )}
-        </View>
+          <DropdownRow
+            label="人数"
+            accessibilityLabel="人数"
+            choices={partyChoices}
+            value={filters.partyCapacity}
+            onSelect={(partyCapacity) => conditions.updateFilters({ partyCapacity })}
+          />
+        </Section>
 
         <View style={{ gap: spacing.sm }}>
           <ThemedText
