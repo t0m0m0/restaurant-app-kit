@@ -28,9 +28,15 @@ import {
 } from '@/features/search/use-filtered-search';
 import type { ExclusionRule, KeywordRule, ShopIdRule } from '@/lib/exclusion';
 import type { Shop } from '@/lib/shop';
+import { pageMetadata } from '@/lib/seo';
 import { radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 type SectionData = { rule: ExclusionRule; count: number; data: Shop[] };
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('exclusions/index');
+}
 
 export default function ExclusionsScreen() {
   const bottomInset = useScrollBottomInset();

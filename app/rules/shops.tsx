@@ -7,7 +7,13 @@ import { ThemedText } from '@/components/themed-text';
 import { useRemoveWithUndo } from '@/features/exclusion/remove-with-undo';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { ShopRuleRow, useShopRules } from '@/features/exclusion/shop-rows';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('rules/shops');
+}
 
 export default function ShopRulesScreen() {
   const bottomInset = useScrollBottomInset();

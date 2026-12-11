@@ -11,6 +11,7 @@ import { useSearchConditions } from '@/features/search/conditions';
 import { useMasters } from '@/features/search/queries';
 import { MASTER_KINDS, type MasterKind } from '@/lib/api-types';
 import { MAX_CODES, type SearchFilters } from '@/lib/search-conditions';
+import { pageMetadata } from '@/lib/seo';
 import { radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 type CodeField = 'genres' | 'creditCards' | 'specials';
@@ -27,6 +28,11 @@ const KINDS: Record<MasterKind, { title: string; field: CodeField; note?: string
 
 function isKind(value: unknown): value is MasterKind {
   return (MASTER_KINDS as readonly unknown[]).includes(value);
+}
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('filters/[kind]');
 }
 
 export default function MasterChoiceScreen() {

@@ -6,7 +6,13 @@ import { AFFILIATE_PROVIDER_NAME } from '@/components/affiliate-provider';
 import { Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
 import { useAppConfig } from '@/features/shop/config';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('about-revenue');
+}
 
 export default function AboutRevenueScreen() {
   const bottomInset = useScrollBottomInset();

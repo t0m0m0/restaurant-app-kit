@@ -14,7 +14,13 @@ import { ruleKind, ruleTitle } from '@/features/exclusion/format';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { useFilteredSearch, type SearchRouteParams } from '@/features/search/use-filtered-search';
+import { pageMetadata } from '@/lib/seo';
 import { radius, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('exclusions/[rule]');
+}
 
 export default function ExcludedByRuleScreen() {
   const bottomInset = useScrollBottomInset();
