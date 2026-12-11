@@ -12,10 +12,16 @@ import { ContactFormButton } from '@/components/contact-form-button';
 import { Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
 import { ThemedText } from '@/components/themed-text';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
 const EFFECTIVE_DATE = '2026年12月7日';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('privacy');
+}
 
 export default function PrivacyScreen() {
   const bottomInset = useScrollBottomInset();

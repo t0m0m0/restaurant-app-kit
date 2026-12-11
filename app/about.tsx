@@ -4,7 +4,13 @@ import { useRouter } from 'expo-router';
 import { ScrollView } from 'react-native';
 
 import { NavigationRow, Section } from '@/components/grouped-list';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('about');
+}
 
 export default function AboutScreen() {
   const bottomInset = useScrollBottomInset();

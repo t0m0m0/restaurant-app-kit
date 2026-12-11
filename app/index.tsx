@@ -26,6 +26,7 @@ import { newSearchId } from '@/features/search/use-filtered-search';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
 import { countFilters, filtersToRoute, MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const rangeChoices = RANGE_METERS.map((meters) => ({
@@ -50,6 +51,11 @@ const LOCATION_ERRORS = {
 
 function countLabel(count: number): string {
   return count === 0 ? '指定なし' : `${count}件`;
+}
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('index');
 }
 
 export default function SearchScreen() {
