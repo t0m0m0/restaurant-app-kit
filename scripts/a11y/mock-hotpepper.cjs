@@ -31,6 +31,13 @@ const SMALL = {
     { code: 'X150', name: '東口・歌舞伎町方面' },
     { code: 'X151', name: '西口・都庁方面' },
     { code: 'X152', name: '南口・代々木方面' },
+    { code: 'X153', name: '新宿三丁目' },
+    { code: 'X154', name: '新宿御苑' },
+    { code: 'X155', name: '西武新宿' },
+    { code: 'X156', name: '代々木' },
+    { code: 'X157', name: '参宮橋' },
+    { code: 'X158', name: '千駄ヶ谷' },
+    { code: 'X159', name: '北参道' },
   ],
 };
 

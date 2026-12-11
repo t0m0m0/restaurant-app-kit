@@ -1,5 +1,12 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { Button } from '@/components/button';
 import { NavigationRow, Section } from '@/components/grouped-list';
@@ -7,7 +14,7 @@ import { Icon } from '@/components/icon';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import type { Area, AreaLevel } from '@/lib/api-types';
-import { minTouchSize, radius, spacing, useColors } from '@/theme';
+import { minTouchSize, readableWidth, spacing, useColors } from '@/theme';
 
 import { errorMessage } from './api';
 import { useSearchConditions } from './conditions';
@@ -132,6 +139,10 @@ function AreaOptions({
   const [filter, setFilter] = useState('');
   const list = useRef<ScrollViewInstance>(null);
   const colors = useColors();
+  const { width, height, fontScale } = useWindowDimensions();
+  // 一覧は画面の高さの半分まで広げ、幅に余裕があれば2列で並べる(ホットペッパーと同じく一度に多く見せる)
+  const listHeight = Math.max(minTouchSize * 4, Math.round(height * 0.5));
+  const columns = Math.min(width, readableWidth) / fontScale >= 340 ? 2 : 1;
   const filterLabel = `${AREA_LABELS[level]}名で絞り込む`;
   const query = filter.normalize('NFKC').trim().toLowerCase();
   const areas = data?.areas ?? [];
@@ -159,14 +170,7 @@ function AreaOptions({
       }}
     >
       {areas.length > 0 ? (
-        <View
-          style={{
-            marginHorizontal: spacing.md,
-            borderColor: colors.secondaryLabel,
-            borderWidth: 1,
-            borderRadius: radius.md,
-          }}
-        >
+        <View style={{ paddingHorizontal: spacing.md }}>
           <TextField
             label={filterLabel}
             hideLabel
@@ -202,7 +206,8 @@ function AreaOptions({
           ref={list}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
-          style={{ maxHeight: minTouchSize * 4 }}
+          style={{ maxHeight: listHeight }}
+          contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap' }}
         >
           {options.map((area) => {
             const selected = area.code === selectedCode;
@@ -213,6 +218,7 @@ function AreaOptions({
                 accessibilityLabel={selected ? `${area.name}、選択中` : area.name}
                 onPress={() => onSelect(area)}
                 style={({ pressed }) => ({
+                  width: columns === 2 && area.code !== '' ? '50%' : '100%',
                   minHeight: minTouchSize,
                   paddingHorizontal: spacing.md,
                   paddingVertical: spacing.sm,
