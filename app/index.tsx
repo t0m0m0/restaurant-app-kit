@@ -1,5 +1,5 @@
 // 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ。
-// 入口なので、一番上で何をするアプリかを伝え、条件は「場所 → 予算と人数 → 絞り込み → 除外ルール」の順に並べて最後に探す
+// 入口なので、一番上で何をするアプリかを伝え、条件は「場所と距離 → 予算と人数 → 絞り込み → 除外ルール」の順に並べて最後に探す
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipGroup } from '@/components/chip-group';
 import { DropdownRow } from '@/components/dropdown-row';
 import { SegmentedButtons } from '@/components/segmented-buttons';
 import { TextField } from '@/components/text-field';
@@ -184,12 +183,15 @@ export default function SearchScreen() {
         </View>
 
         {mode === 'current' ? (
-          <ChipGroup
-            title="現在地からの距離"
-            choices={rangeChoices}
-            value={range}
-            onSelect={conditions.setRange}
-          />
+          <Section>
+            <DropdownRow
+              label="現在地からの距離"
+              accessibilityLabel="現在地からの距離"
+              choices={rangeChoices}
+              value={range}
+              onSelect={conditions.setRange}
+            />
+          </Section>
         ) : (
           <AreaDropdowns />
         )}
