@@ -52,10 +52,25 @@ export function PhotoCredit() {
   );
 }
 
-/** 一覧や詳細の末尾に置く、クレジットのまとまり */
-export function CreditFooter({ withPhotoCredit }: { withPhotoCredit: boolean }) {
+/**
+ * 一覧や詳細の末尾に置く、クレジットのまとまり。
+ * compact は一覧の上に置くとき。上下の余白をなくし、店がすぐ見えるようにする(リンクの高さは変えない)
+ */
+export function CreditFooter({
+  withPhotoCredit,
+  compact = false,
+}: {
+  withPhotoCredit: boolean;
+  compact?: boolean;
+}) {
   return (
-    <View style={{ alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md }}>
+    <View
+      style={{
+        alignItems: 'center',
+        gap: spacing.xs,
+        paddingVertical: compact ? 0 : spacing.md,
+      }}
+    >
       {withPhotoCredit ? <PhotoCredit /> : null}
       <HotpepperCredit />
     </View>

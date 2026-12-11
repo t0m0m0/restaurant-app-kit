@@ -159,15 +159,17 @@ ASPはバリューコマース。アプリを出し直さずに切り替えら�
 
 これに `vc_url`(飛び先のURL)を足したディープリンクで、店舗ページに直接飛ばす。リンク形式には `https:` を付ける(https でない形式は使わない)。サイトIDとプログラムIDは公開されるリンクに入る値なので、秘密ではない。1×1 の画像(`gifbanner`)は表示回数を数えるためのもので、アプリでは使わない。
 
+`pid` は、管理画面の「広告リンク作成」でホットペッパーグルメのプログラム(URL の `campaignOids` が `2028047`)のテキスト広告を選んだときのリンクコードから取る。LinkSwitch の設定にある `vc_pid` は Web ページに貼るスクリプト用の別の ID なので、ここには使わない(2026-12-07 に、本番の `pid` がテキスト広告のものと違っていたため直した)。
+
 | 変数 | 値 |
 |---|---|
-| `AFFILIATE_LINK_FORMAT` | `https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892767101&vc_url={url}` |
+| `AFFILIATE_LINK_FORMAT` | `https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892768862&vc_url={url}` |
 | `AFFILIATE_ID` | `3791603`(サイトID) |
 | `AFFILIATE_VOS` | `nhppvccp99002`。店舗URLの `vos` をこの値に置き換えてから `vc_url` に入れる。APIが返す店舗URLには、APIから来たことを示す別の `vos` が付いているため |
 | `AFFILIATE_ENABLED` | `true` |
 
 ```bash
-npx eas-cli@latest env:create --name AFFILIATE_LINK_FORMAT --value 'https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892767101&vc_url={url}' --environment production --visibility plaintext
+npx eas-cli@latest env:create --name AFFILIATE_LINK_FORMAT --value 'https://ck.jp.ap.valuecommerce.com/servlet/referral?sid={affiliateId}&pid=892768862&vc_url={url}' --environment production --visibility plaintext
 ```
 
 ```bash

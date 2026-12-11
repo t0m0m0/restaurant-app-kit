@@ -3,9 +3,10 @@
 // 拡大したときや長いタイトル(検索した場所の名前など)でも読めるよう、2行まで折り返す。
 // iOS と Android では使わない
 import { useIsFocused } from 'expo-router';
-import { HeaderTitle } from 'expo-router/react-navigation';
+import type { HeaderTitle } from 'expo-router/react-navigation';
 import { useEffect, type ComponentProps } from 'react';
 
+import { SiteHeaderTitle } from '@/components/site-header-title';
 import { SITE_NAME } from '@/components/site-name';
 
 export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
@@ -14,5 +15,5 @@ export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
   useEffect(() => {
     if (focused && title) document.title = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   }, [focused, title]);
-  return <HeaderTitle {...props} numberOfLines={2} />;
+  return <SiteHeaderTitle {...props} />;
 }

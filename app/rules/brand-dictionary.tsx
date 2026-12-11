@@ -1,5 +1,5 @@
 // チェーン店(同梱のブランド辞書)の一覧。ジャンルの見出しで区切ってブランド名を並べ、
-// ジャンルのチップと、入力した文字で絞り込める。
+// ジャンルのチップ、入力した文字、スイッチの状態で絞り込める。
 // ブランドごとに、チェーン店として除外するか(オン)、検索結果に表示するか(オフ)を選べる。
 // 辞書にブランドを足したり消したりはしない。店舗データは出さないのでクレジットも出さない
 import { useRouter } from "expo-router";
@@ -8,6 +8,7 @@ import { AccessibilityInfo, SectionList, View } from "react-native";
 
 import { ChipGroup, type ChipChoice } from "@/components/chip-group";
 import { NavigationRow, Section, ToggleRow } from "@/components/grouped-list";
+import { SegmentedButtons, type Segment } from "@/components/segmented-buttons";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useChainVerdicts } from "@/features/chain/chain-context";
@@ -19,9 +20,11 @@ import {
 import {
   BRAND_GENRES,
   brandKey,
+  filterBrandsByState,
   groupBrandsByGenre,
   searchBrands,
   type BrandGenre,
+  type BrandStateFilter,
 } from "@/lib/chain";
 import {
   radius,
@@ -38,6 +41,18 @@ const GENRE_CHOICES: readonly ChipChoice<GenreFilter>[] = [
   ...BRAND_GENRES.map((genre) => ({ key: genre, label: genre, value: genre })),
 ];
 
+const STATE_SEGMENTS: readonly Segment<BrandStateFilter>[] = [
+  { value: "all", label: "すべて", icon: "format-list-bulleted" },
+  { value: "excluded", label: "除外する", icon: "eye-off-outline" },
+  { value: "shown", label: "表示する", icon: "eye-outline" },
+];
+
+/** 状態で絞り込んで1件もないときの文言に使う、状態の言い方 */
+const STATE_PHRASES: Record<Exclude<BrandStateFilter, "all">, string> = {
+  excluded: "除外する",
+  shown: "検索結果に表示する",
+};
+
 export default function BrandDictionaryScreen() {
   const router = useRouter();
   const colors = useColors();
@@ -49,6 +64,22 @@ export default function BrandDictionaryScreen() {
   );
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState<GenreFilter>("all");
+  const [stateFilter, setStateFilter] = useState<BrandStateFilter>("all");
+  // 状態での絞り込みに使う、表示すると訂正したブランド。絞り込みの選択か入力を変えたときにだけ取り直す。
+  // 絞り込んでいる間にスイッチを切り替えた行が、指の下や読み上げのフォーカスから消えないようにするため
+  const [filterKeys, setFilterKeys] = useState<ReadonlySet<string>>(shownKeys);
+  function changeQuery(text: string) {
+    setQuery(text);
+    setFilterKeys(shownKeys);
+  }
+  function changeGenre(value: GenreFilter) {
+    setGenre(value);
+    setFilterKeys(shownKeys);
+  }
+  function changeStateFilter(value: BrandStateFilter) {
+    setStateFilter(value);
+    setFilterKeys(shownKeys);
+  }
   // 辞書にないブランドも、店の数で外れて「検索結果に表示する」と訂正したものは末尾に出す。
   // この画面で訂正を取り消したものも、戻せるように残す
   const [keptKeys, setKeptKeys] = useState<string[]>([]);
@@ -74,11 +105,16 @@ export default function BrandDictionaryScreen() {
     [records, keptKeys],
   );
   const brands = useMemo(
-    () => [
-      ...searchBrands(BRAND_NAMES, query),
-      ...searchBrands(extraNames, query),
-    ],
-    [query, extraNames],
+    () =>
+      filterBrandsByState(
+        [
+          ...searchBrands(BRAND_NAMES, query),
+          ...searchBrands(extraNames, query),
+        ],
+        filterKeys,
+        stateFilter,
+      ),
+    [query, extraNames, filterKeys, stateFilter],
   );
   const sections = useMemo(
     () =>
@@ -90,7 +126,8 @@ export default function BrandDictionaryScreen() {
     [brands, genre],
   );
   const shownCount = sections.reduce((n, s) => n + s.brands.length, 0);
-  const filtering = query.trim() !== "" || genre !== "all";
+  const filtering =
+    query.trim() !== "" || genre !== "all" || stateFilter !== "all";
 
   const countText = filtering
     ? `${BRAND_NAMES.length}ブランドのうち${shownCount}件`
@@ -148,7 +185,7 @@ export default function BrandDictionaryScreen() {
             label="ブランド名で絞り込む"
             placeholder="例: ラーメン、すき家"
             value={query}
-            onChangeText={setQuery}
+            onChangeText={changeQuery}
             returnKeyType="search"
             autoCorrect={false}
             clearButtonMode="while-editing"
@@ -157,9 +194,25 @@ export default function BrandDictionaryScreen() {
             title="ジャンル"
             choices={GENRE_CHOICES}
             value={genre}
-            onSelect={setGenre}
+            onSelect={changeGenre}
             scroll
           />
+          {/* ジャンルのチップと同じ形の見出しを付け、2つの「すべて」を見分けられるようにする */}
+          <View style={{ gap: spacing.sm }}>
+            <ThemedText
+              variant="sectionTitle"
+              accessibilityRole="header"
+              style={{ paddingHorizontal: spacing.md }}
+            >
+              除外のオンオフ
+            </ThemedText>
+            <SegmentedButtons
+              label="除外のオンオフ"
+              segments={STATE_SEGMENTS}
+              value={stateFilter}
+              onSelect={changeStateFilter}
+            />
+          </View>
           {/* 絞り込むたびに件数が変わるので、スクリーンリーダーに知らせる */}
           <View accessibilityLiveRegion="polite" aria-live="polite">
             <ThemedText
@@ -230,11 +283,7 @@ export default function BrandDictionaryScreen() {
             }}
           >
             <ThemedText variant="subhead" selectable>
-              {query.trim() === ""
-                ? `「${genre}」のブランドは辞書にありません。`
-                : genre === "all"
-                  ? `「${query.trim()}」を含むブランドは辞書にありません。`
-                  : `「${genre}」に「${query.trim()}」を含むブランドはありません。`}
+              {emptyText(query.trim(), genre, stateFilter)}
             </ThemedText>
           </View>
         </Section>
@@ -251,4 +300,21 @@ export default function BrandDictionaryScreen() {
       }
     />
   );
+}
+
+/** 一致するブランドがないときの文言 */
+function emptyText(
+  query: string,
+  genre: GenreFilter,
+  state: BrandStateFilter,
+): string {
+  if (state === "all") {
+    if (query === "") return `「${genre}」のブランドは辞書にありません。`;
+    return genre === "all"
+      ? `「${query}」を含むブランドは辞書にありません。`
+      : `「${genre}」に「${query}」を含むブランドはありません。`;
+  }
+  const genrePart = genre === "all" ? "" : `「${genre}」の`;
+  const queryPart = query === "" ? "" : `「${query}」を含む、`;
+  return `${genrePart}${queryPart}${STATE_PHRASES[state]}ブランドはありません。`;
 }

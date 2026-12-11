@@ -41,7 +41,7 @@ export function DropdownRow<T>({
           maxWidth: '100%',
           minHeight: minTouchSize,
           padding: `0 ${spacing.sm}px`,
-          border: '1px solid var(--secondary-label)',
+          border: 'none',
           borderRadius: radius.sm,
           color: 'inherit',
           backgroundColor: 'var(--grouped-row)',

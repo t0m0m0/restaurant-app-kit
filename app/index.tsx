@@ -1,4 +1,5 @@
-// 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
+// 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ。
+// 入口なので、一番上で何をするアプリかを伝え、条件は「場所と距離 → 予算 → 絞り込み → 除外ルール」の順に並べて最後に探す
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -9,8 +10,9 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { AffiliateBanner } from '@/components/affiliate-banner';
 import { Button } from '@/components/button';
-import { ChipGroup } from '@/components/chip-group';
+import { DropdownRow } from '@/components/dropdown-row';
 import { SegmentedButtons } from '@/components/segmented-buttons';
 import { TextField } from '@/components/text-field';
 import { NavigationRow, Section } from '@/components/grouped-list';
@@ -56,15 +58,24 @@ export default function SearchScreen() {
   const colors = useColors();
   const bottomInset = useScrollBottomInset();
   const { rules, loaded: rulesLoaded } = useExclusionRules();
-  const enabledRules = rules.filter((r) => r.enabled).length;
-  // 検索の前に、どのくらい外すかを見せる(デザイン案の「除外ルール 〇件がオン」)
+  // 検索の前に、何を外して探すかを見せる(「キーワード2、店1、チェーン店」)
+  const enabledRules = rules.filter((r) => r.enabled);
+  const keywordCount = enabledRules.filter((r) => r.type === 'keyword').length;
+  const shopCount = enabledRules.filter((r) => r.type === 'shop_id').length;
+  const chainOn = enabledRules.some((r) => r.type === 'chain');
   const rulesSummary = !rulesLoaded
     ? undefined
     : rules.length === 0
       ? 'まだありません'
-      : enabledRules === 0
+      : enabledRules.length === 0
         ? 'すべてオフ'
-        : `${enabledRules}件がオン`;
+        : [
+            keywordCount > 0 ? `キーワード${keywordCount}` : null,
+            shopCount > 0 ? `店${shopCount}` : null,
+            chainOn ? 'チェーン店' : null,
+          ]
+            .filter(Boolean)
+            .join('、');
   const { mode, range, middleArea, smallArea, budgetLimit, filters } = conditions;
   const filterCount = countFilters(filters);
   const filterRoute = filtersToRoute(filters);
@@ -133,36 +144,10 @@ export default function SearchScreen() {
           gap: spacing.lg,
         }}
       >
-        <Section title="除外">
-          <NavigationRow
-            label="除外ルール"
-            value={rulesSummary}
-            accessibilityHint="除外ルールの管理画面を開きます"
-            onPress={() => router.push('/rules')}
-          />
-        </Section>
-
-        <View style={{ gap: spacing.sm }}>
-          <ThemedText
-            variant="sectionTitle"
-            accessibilityRole="header"
-            style={{ paddingHorizontal: spacing.md }}
-          >
-            キーワード
-          </ThemedText>
-          <TextField
-            label="キーワード"
-            hideLabel
-            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
-            value={filters.keyword}
-            maxLength={MAX_KEYWORD_LENGTH}
-            returnKeyType="done"
-            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
-          />
-          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
-            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
-          </ThemedText>
-        </View>
+        {/* 何をするアプリかを、条件より先に一文で伝える。チェーン店の除外は初めはオフなので「外せます」と書く */}
+        <ThemedText style={{ paddingHorizontal: spacing.md }}>
+          チェーン店や行かない店を外して、地元のお店を探せます。
+        </ThemedText>
 
         <View style={{ gap: spacing.sm }}>
           <ThemedText
@@ -192,37 +177,70 @@ export default function SearchScreen() {
         </View>
 
         {mode === 'current' ? (
-          <ChipGroup
-            title="現在地からの距離"
-            choices={rangeChoices}
-            value={range}
-            onSelect={conditions.setRange}
-          />
+          <Section>
+            <DropdownRow
+              label="現在地からの距離"
+              accessibilityLabel="現在地からの距離"
+              choices={rangeChoices}
+              value={range}
+              onSelect={conditions.setRange}
+            />
+          </Section>
         ) : (
           <AreaDropdowns />
         )}
 
-        <ChipGroup
-          title="予算の上限(1人)"
-          choices={budgetChoices}
-          value={budgetLimit}
-          onSelect={conditions.setBudgetLimit}
-        />
-
-        <Section
-          title="絞り込み"
-          footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}
-        >
-          <NavigationRow
-            label="ジャンル"
-            value={countLabel(filters.genres.length)}
-            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+        <Section title="予算">
+          <DropdownRow
+            label="予算の上限(1人)"
+            accessibilityLabel="予算の上限(1人)"
+            choices={budgetChoices}
+            value={budgetLimit}
+            onSelect={conditions.setBudgetLimit}
           />
+        </Section>
+
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            絞り込み
+          </ThemedText>
+          <TextField
+            label="キーワード"
+            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
+          />
+          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
+          </ThemedText>
+          <Section footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}>
+            <NavigationRow
+              label="ジャンル"
+              value={countLabel(filters.genres.length)}
+              onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+            />
+            <NavigationRow
+              label="こだわり"
+              value={countLabel(filters.flags.length)}
+              accessibilityHint="個室、飲み放題、禁煙席などを選びます"
+              onPress={() => router.push('/filters/flags')}
+            />
+          </Section>
+        </View>
+
+        {/* 探す直前に、何を外して探すかを見せる */}
+        <Section>
           <NavigationRow
-            label="こだわり"
-            value={countLabel(filters.flags.length)}
-            accessibilityHint="個室、飲み放題、禁煙席などを選びます"
-            onPress={() => router.push('/filters/flags')}
+            label="除外ルール"
+            detail={rulesSummary ?? ''}
+            accessibilityHint="除外ルールの管理画面を開きます"
+            onPress={() => router.push('/rules')}
           />
         </Section>
 
@@ -255,9 +273,10 @@ export default function SearchScreen() {
           ) : null}
         </View>
 
-        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
+        {/* バナー広告と、アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
             検索の操作の邪魔をしないよう、余った高さを上に取って画面の一番下に置く */}
-        <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xl, gap: spacing.lg }}>
+          <AffiliateBanner />
           <Section>
             <NavigationRow
               label="このアプリについて"
