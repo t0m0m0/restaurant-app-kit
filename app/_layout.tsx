@@ -1,9 +1,7 @@
-import { ZenKakuGothicNew_900Black } from '@expo-google-fonts/zen-kaku-gothic-new/900Black';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFonts } from 'expo-font';
-import { SplashScreen, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Appearance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
@@ -15,23 +13,14 @@ import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
-import {
-  WebColorStyle,
-  fonts,
-  headingFontName,
-  navigationTheme,
-  paperTheme,
-  useColors,
-} from '@/theme';
+import { WebColorStyle, navigationTheme, paperTheme, useColors } from '@/theme';
 
 if (process.env.EXPO_OS !== 'web') {
   Appearance.setColorScheme('light');
-  // 見出しの書体を読み込むまでスプラッシュを出しておく
-  SplashScreen.preventAutoHideAsync();
 }
 
-// 見出しの書体は1ウェイトだけなので、太さは書体に任せる
-const headingStyle = { fontFamily: fonts.heading, fontWeight: 'normal' } as const;
+// ヘッダーの題名は OS の書体の太字。Web と Android の標準は太さが足りず、本文と見分けにくい
+const headingStyle = { fontWeight: '700' } as const;
 
 // 店舗データはメモリにだけ持ち、端末に保存しない。ガイドラインの「24時間以内に破棄」より短くしている
 function createQueryClient() {
@@ -51,16 +40,6 @@ function createQueryClient() {
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
   const colors = useColors();
-  const [fontsLoaded, fontError] = useFonts({ [headingFontName]: ZenKakuGothicNew_900Black });
-  const fontsSettled = fontsLoaded || fontError != null;
-
-  useEffect(() => {
-    if (fontsSettled && process.env.EXPO_OS !== 'web') SplashScreen.hideAsync();
-  }, [fontsSettled]);
-
-  // 読み込みに失敗したときは、OS の書体のまま出す
-  if (!fontsSettled && process.env.EXPO_OS !== 'web') return null;
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <PaperProvider theme={paperTheme}>

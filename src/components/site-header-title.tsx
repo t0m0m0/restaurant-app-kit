@@ -14,7 +14,8 @@ export function SiteHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
   const children = (
     <>
       {SITE_NAME}
-      <Text style={{ fontSize: TAGLINE_FONT_SIZE }}>{` ${SITE_TAGLINE}`}</Text>
+      {/* 説明は題名の太字を継がず、本文の太さにする */}
+      <Text style={{ fontSize: TAGLINE_FONT_SIZE, fontWeight: '400' }}>{` ${SITE_TAGLINE}`}</Text>
     </>
   ) as unknown as string;
   return <HeaderTitle {...props} numberOfLines={2} children={children} />;
