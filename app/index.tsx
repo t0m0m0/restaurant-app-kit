@@ -10,6 +10,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { AffiliateBanner } from '@/components/affiliate-banner';
 import { Button } from '@/components/button';
 import { DropdownRow } from '@/components/dropdown-row';
 import { SegmentedButtons } from '@/components/segmented-buttons';
@@ -286,9 +287,10 @@ export default function SearchScreen() {
           ) : null}
         </View>
 
-        {/* アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
+        {/* バナー広告と、アプリ全体の案内(収益、プライバシーポリシー、問い合わせ、ライセンス)への入口。
             検索の操作の邪魔をしないよう、余った高さを上に取って画面の一番下に置く */}
-        <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xl, gap: spacing.lg }}>
+          <AffiliateBanner />
           <Section>
             <NavigationRow
               label="このアプリについて"

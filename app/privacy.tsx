@@ -15,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
-const EFFECTIVE_DATE = '2026年12月5日';
+const EFFECTIVE_DATE = '2026年12月7日';
 
 export default function PrivacyScreen() {
   const bottomInset = useScrollBottomInset();
@@ -86,6 +86,7 @@ export default function PrivacyScreen() {
           items={[
             '店の写真は、ホットペッパーグルメの画像サーバーから端末が直接読み込みます。',
             `「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。`,
+            `アフィリエイトリンクにしているときは、検索画面の下にバナー広告を出します。バナーの画像は、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})のサーバーから端末が直接読み込みます。このとき、その事業者に、IPアドレスや端末とブラウザの種類などが届き、事業者が Cookie などを使うことがあります。運営者からその事業者に、検索の条件、位置情報、除外ルールは送りません。バナーを押すと、事業者を経由して広告の飛び先を開きます。`,
             '移った先での情報の扱いは、それぞれのサービスのプライバシーポリシーによります。',
           ]}
         />
