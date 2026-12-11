@@ -7,6 +7,7 @@ import { errorMessage } from '@/features/search/api';
 import { useSearchConditions } from '@/features/search/conditions';
 import { useAreas } from '@/features/search/queries';
 import type { Area, AreaLevel } from '@/lib/api-types';
+import { pageMetadata } from '@/lib/seo';
 
 const TITLES: Record<AreaLevel, string> = {
   large: '大エリア',
@@ -20,6 +21,11 @@ function isLevel(value: unknown): value is AreaLevel {
 
 /** 小エリアの「指定しない」を表す行 */
 const WHOLE_MIDDLE_AREA = { code: '', name: '指定しない(中エリア全体)' } satisfies Area;
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('area/[level]');
+}
 
 export default function AreaScreen() {
   const router = useRouter();

@@ -29,6 +29,7 @@ import { createShopIdRule } from '@/lib/exclusion';
 import { sendReserveTap } from '@/lib/analytics';
 import { affiliateDisclosure, buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
+import { pageMetadata } from '@/lib/seo';
 import {
   palette,
   radius,
@@ -103,6 +104,11 @@ function budgetText(shop: Shop): string {
   if (isBudgetUnknown(shop)) return BUDGET_UNKNOWN;
   const { name, average } = shop.budget ?? {};
   return [name, average ? `平均 ${average}` : undefined].filter(Boolean).join('\n');
+}
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('shop/[id]');
 }
 
 export default function ShopScreen() {

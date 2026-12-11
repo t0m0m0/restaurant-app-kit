@@ -10,7 +10,13 @@ import { ContactFormButton } from '@/components/contact-form-button';
 import { NavigationRow, Section } from '@/components/grouped-list';
 import { Paragraphs } from '@/components/paragraphs';
 import { ThemedText } from '@/components/themed-text';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('support');
+}
 
 export default function SupportScreen() {
   const bottomInset = useScrollBottomInset();

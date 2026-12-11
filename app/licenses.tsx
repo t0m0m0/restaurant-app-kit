@@ -5,7 +5,13 @@ import { HotpepperCredit } from '@/components/hotpepper-credit';
 import { NavigationRow, Section } from '@/components/grouped-list';
 import { ThemedText } from '@/components/themed-text';
 import { LICENSE_NOTICES } from '@/features/licenses/notices';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('licenses');
+}
 
 export default function LicensesScreen() {
   const bottomInset = useScrollBottomInset();

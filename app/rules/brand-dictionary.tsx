@@ -26,6 +26,7 @@ import {
   type BrandGenre,
   type BrandStateFilter,
 } from "@/lib/chain";
+import { pageMetadata } from "@/lib/seo";
 import {
   radius,
   readableContent,
@@ -52,6 +53,11 @@ const STATE_PHRASES: Record<Exclude<BrandStateFilter, "all">, string> = {
   excluded: "除外する",
   shown: "検索結果に表示する",
 };
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('rules/brand-dictionary');
+}
 
 export default function BrandDictionaryScreen() {
   const router = useRouter();

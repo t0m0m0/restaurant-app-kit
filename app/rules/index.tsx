@@ -24,6 +24,7 @@ import {
   normalizeText,
   type ChainRule,
 } from '@/lib/exclusion';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 function EmptyRow({ text }: { text: string }) {
@@ -32,6 +33,11 @@ function EmptyRow({ text }: { text: string }) {
       <ThemedText variant="subhead">{text}</ThemedText>
     </View>
   );
+}
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('rules/index');
 }
 
 export default function RulesScreen() {

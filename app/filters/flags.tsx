@@ -6,9 +6,15 @@ import { Button } from '@/components/button';
 import { Section, ToggleRow } from '@/components/grouped-list';
 import { useSearchConditions } from '@/features/search/conditions';
 import { SEARCH_FLAGS } from '@/lib/search-conditions';
+import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 const GROUPS = [...new Set(SEARCH_FLAGS.map((f) => f.group))];
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('filters/flags');
+}
 
 export default function FlagsScreen() {
   const { filters, updateFilters } = useSearchConditions();

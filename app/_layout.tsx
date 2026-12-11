@@ -7,12 +7,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 
 import { SiteHeaderTitle } from '@/components/site-header-title';
-import { SITE_NAME } from '@/components/site-name';
 import { WebHeaderTitle } from '@/components/web-document-title';
 import { ChainVerdictsProvider } from '@/features/chain/chain-context';
 import { ExclusionRulesProvider } from '@/features/exclusion/rules-context';
 import { SearchConditionsProvider } from '@/features/search/conditions';
 import { prefetchAppConfig } from '@/features/shop/config';
+import { PAGES } from '@/lib/seo';
 import { WebColorStyle, navigationTheme, paperTheme, useColors } from '@/theme';
 
 if (process.env.EXPO_OS !== 'web') {
@@ -65,7 +65,7 @@ export default function RootLayout() {
                     <Stack.Screen
                       name="index"
                       options={{
-                        title: SITE_NAME,
+                        title: PAGES.index.title,
                         // アプリ名のあとに小さい文字で説明を添える。iOS の大きいタイトルは
                         // 文字の大きさを分けられないので、通常のヘッダーにする。
                         // Web は上の headerTitle(WebHeaderTitle)が同じ見出しを出す
@@ -74,23 +74,23 @@ export default function RootLayout() {
                           : { headerTitle: (props) => <SiteHeaderTitle {...props} /> }),
                       }}
                     />
-                    <Stack.Screen name="area/[level]" options={{ title: 'エリア' }} />
-                    <Stack.Screen name="filters/[kind]" options={{ title: '絞り込み' }} />
-                    <Stack.Screen name="filters/flags" options={{ title: 'こだわり' }} />
-                    <Stack.Screen name="results" options={{ title: '検索結果' }} />
-                    <Stack.Screen name="shop/[id]" options={{ title: '店舗詳細' }} />
-                    <Stack.Screen name="exclusions/index" options={{ title: '除外の内訳' }} />
-                    <Stack.Screen name="exclusions/[rule]" options={{ title: '除外した店' }} />
-                    <Stack.Screen name="rules/index" options={{ title: '除外ルール' }} />
-                    <Stack.Screen name="rules/keywords" options={{ title: '除外するキーワード' }} />
-                    <Stack.Screen name="rules/shops" options={{ title: '除外した店' }} />
-                    <Stack.Screen name="rules/brand-dictionary" options={{ title: 'チェーン店' }} />
-                    <Stack.Screen name="about" options={{ title: 'このアプリについて' }} />
-                    <Stack.Screen name="licenses" options={{ title: 'ライセンス' }} />
-                    <Stack.Screen name="about-revenue" options={{ title: '収益について' }} />
-                    <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
-                    <Stack.Screen name="support" options={{ title: '問い合わせ' }} />
-                    <Stack.Screen name="+not-found" options={{ title: 'ページが見つかりません' }} />
+                    <Stack.Screen name="area/[level]" options={{ title: PAGES['area/[level]'].title }} />
+                    <Stack.Screen name="filters/[kind]" options={{ title: PAGES['filters/[kind]'].title }} />
+                    <Stack.Screen name="filters/flags" options={{ title: PAGES['filters/flags'].title }} />
+                    <Stack.Screen name="results" options={{ title: PAGES['results'].title }} />
+                    <Stack.Screen name="shop/[id]" options={{ title: PAGES['shop/[id]'].title }} />
+                    <Stack.Screen name="exclusions/index" options={{ title: PAGES['exclusions/index'].title }} />
+                    <Stack.Screen name="exclusions/[rule]" options={{ title: PAGES['exclusions/[rule]'].title }} />
+                    <Stack.Screen name="rules/index" options={{ title: PAGES['rules/index'].title }} />
+                    <Stack.Screen name="rules/keywords" options={{ title: PAGES['rules/keywords'].title }} />
+                    <Stack.Screen name="rules/shops" options={{ title: PAGES['rules/shops'].title }} />
+                    <Stack.Screen name="rules/brand-dictionary" options={{ title: PAGES['rules/brand-dictionary'].title }} />
+                    <Stack.Screen name="about" options={{ title: PAGES['about'].title }} />
+                    <Stack.Screen name="licenses" options={{ title: PAGES['licenses'].title }} />
+                    <Stack.Screen name="about-revenue" options={{ title: PAGES['about-revenue'].title }} />
+                    <Stack.Screen name="privacy" options={{ title: PAGES['privacy'].title }} />
+                    <Stack.Screen name="support" options={{ title: PAGES['support'].title }} />
+                    <Stack.Screen name="+not-found" options={{ title: PAGES['+not-found'].title }} />
                   </Stack>
                 </SearchConditionsProvider>
               </ChainVerdictsProvider>

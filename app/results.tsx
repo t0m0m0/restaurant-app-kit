@@ -28,6 +28,7 @@ import { budgetLabel, shopSubtitle } from '@/features/shop/format';
 import { createShopIdRule } from '@/lib/exclusion';
 import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
+import { pageMetadata } from '@/lib/seo';
 import {
   minTouchSize,
   palette,
@@ -200,6 +201,11 @@ function ShopRow(props: {
       <ShopCard {...props} />
     </Swipeable>
   );
+}
+
+// Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
+export function generateMetadata() {
+  return pageMetadata('results');
 }
 
 export default function ResultsScreen() {

@@ -362,6 +362,34 @@ Web 版をパソコンやタブレットの広い画面でも読みやすくす�
 - ロジックの変更はないので、テストで固める振る舞いはない
 - 完了条件: `scripts/check.sh` が通る。ブラウザで 375 と 1280 の幅、200% 拡大と同じ幅で、検索、検索結果、取り消しのバー、店舗詳細を撮り、アクセシビリティレビューを通っている(`docs/a11y/phase-paper.md`)
 
+### フェーズ9 SEO(Web版)
+Web 版を検索エンジンで見つけてもらえるようにする。画面の見た目と機能、ネイティブ版の動きは変えない。
+- 検索エンジンに載せる(index)のは、誰が開いても同じ内容のページだけにする: トップ(`/`)、このアプリについて(`/about`)、収益について(`/about-revenue`)、プライバシーポリシー(`/privacy`)、ライセンス(`/licenses`)、問い合わせ(`/support`)
+- ほかの画面(検索結果、店舗詳細、エリアと絞り込みの選択、除外の内訳、除外ルール、見つからないページ)は `noindex` にする
+  - 店舗詳細を載せない理由: 店の情報をサーバーで HTML に入れると、検索エンジンの索引に店舗データが残り、ホットペッパーの規約(保存しない、キャッシュは24時間以内)にかかるおそれがあるため。サーバーの HTML に店舗データを入れない
+  - 検索結果や除外ルールは、利用者ごとの条件と端末の中のルールで内容が変わるため
+- 各ページのサーバーの HTML の head に、次を入れる。Expo Router の `generateMetadata`(画面のファイルから export する)で出す。値は `src/lib/seo.ts` の画面の一覧(画面名、題名、説明、載せるかどうか)から作る
+  - title: トップは「ジモトメシ | 地元の飲食店を検索」、ほかは「<画面の題名> | ジモトメシ」。ヘッダーの題名と同じ一覧から作り、ブラウザで画面を移ったときにタブに出す title も同じ形にする。`+html.tsx` には title を書かない(二重になるため)
+  - description: 載せるページは、ページごとに書いた説明。載せないページはサイト共通の説明
+  - 載せるページ: canonical(`https://jimoto-meshi.expo.app` + パス。クエリは付けない)、OGP(og:title、og:description、og:url、og:site_name、og:locale `ja_JP`、og:type `website`、og:image)、Twitter カード(`summary`)
+  - 載せないページ: `robots` に `noindex`。canonical と og:url は付けない
+  - og:image はアプリのアイコンを `public/og-image.png` に置いて使う
+- サイトの URL(`https://jimoto-meshi.expo.app`)は `src/lib/seo.ts` に1か所だけ置き、`app.json` の expo-router の `origin` と同じにする
+- `/robots.txt`(`app/robots.txt+api.ts`): すべてのクローラーに、`/api/` だけを禁止し、sitemap の URL を書く。`noindex` のページは禁止しない(禁止すると `noindex` が読まれないため)。`/api/` を禁止するのは、クローラーが検索プロキシ経由でホットペッパーを呼ばないようにするため
+- `/sitemap.xml`(`app/sitemap.xml+api.ts`): 載せるページの URL だけを並べる。更新日(lastmod)は書かない
+- develop の Web 版(preview)は Basic 認証で守られていて、`/robots.txt` も含めて検索エンジンが読めないので、別の対応はしない
+- テストで固める振る舞い
+  - サイトの URL が `app.json` の expo-router の `origin` と同じ
+  - title の形: トップは「ジモトメシ | 地元の飲食店を検索」、ほかは「<題名> | ジモトメシ」
+  - 載せるページがちょうどトップ、このアプリについて、収益について、プライバシーポリシー、ライセンス、問い合わせの6つ
+  - 載せるページのメタデータ: title、ページごとの説明、canonical、OGP(og:url は canonical と同じ、og:image はサイトの URL の `/og-image.png`)、Twitter カード `summary` があり、`noindex` がない
+  - 載せないページのメタデータ: title とサイト共通の説明があり、`robots` が `noindex`。canonical と og:url がない
+  - `app/` の画面のファイル(`_layout`、`+html`、`+middleware`、API Routes を除く)がすべて `generateMetadata` を export し、画面の一覧にない画面も、ファイルのない画面名もない。`+html.tsx` に title がない
+  - robots.txt: `User-agent: *`、`Disallow: /api/`、sitemap の URL があり、ほかに `Disallow` がない
+  - sitemap.xml: 載せるページの URL だけが `<loc>` に並ぶ
+  - `GET /robots.txt` は `text/plain`、`GET /sitemap.xml` は `application/xml` で上の内容を返し、ホットペッパーを呼ばない
+- 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。`npx expo export -p web` の出力を `npx expo serve` で配信し、載せるページと載せないページの HTML の head、`/robots.txt`、`/sitemap.xml` を curl で確かめる。ブラウザで画面を移るとタブの title が変わる。title を変えたので、トップと載せないページの1つでアクセシビリティレビュー(ページの題名と言語)を通っている(`docs/a11y/seo.md`)
+
 ## エンドツーエンドの確認
 全フェーズが終わったら次を通しで確認する。
 1. エリアで新宿(中エリア)を選び、予算の上限を3000円にして検索する。現在地検索でも同じ流れを試す
