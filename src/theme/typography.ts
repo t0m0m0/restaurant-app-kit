@@ -17,7 +17,7 @@ export const type = {
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  /** 区切りの見出し(Material 3 の title-small)。色は tint */
+  /** 区切りの見出し(Material 3 の title-small)。色は本文と同じ。朱は画面の一番大事な1か所にだけ使う */
   sectionTitle: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
@@ -31,5 +31,5 @@ export const textColor = {
   body: 'label',
   subhead: 'secondaryLabel',
   footnote: 'secondaryLabel',
-  sectionTitle: 'tint',
+  sectionTitle: 'label',
 } as const satisfies Record<TypeVariant, keyof Colors>;

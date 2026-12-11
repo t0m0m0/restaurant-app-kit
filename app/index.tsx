@@ -1,9 +1,11 @@
-// 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ
+// 検索画面。場所(現在地とその範囲、またはエリア)と予算の上限を選ぶ。
+// 入口なので、一番上で何をするアプリかを伝え、条件は「場所 → 予算 → 絞り込み → 除外ルール」の順に並べて最後に探す
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Linking,
+  Pressable,
   ScrollView,
   View,
   type ScrollViewInstance,
@@ -24,7 +26,8 @@ import { newSearchId } from '@/features/search/use-filtered-search';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
 import { countFilters, filtersToRoute, MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
-import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
+import { Icon } from '@/components/icon';
+import { minTouchSize, readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
 const rangeChoices = RANGE_METERS.map((meters) => ({
   key: String(meters),
@@ -32,10 +35,22 @@ const rangeChoices = RANGE_METERS.map((meters) => ({
   value: meters,
 }));
 
+const noBudgetChoice = { key: 'none', label: formatBudgetLimit(null), value: null };
 const budgetChoices = [
-  { key: 'none', label: formatBudgetLimit(null), value: null },
+  noBudgetChoice,
   ...BUDGET_LIMIT_OPTIONS.map((yen) => ({ key: String(yen), label: formatBudgetLimit(yen), value: yen })),
 ];
+
+// 予算は、よく使う金額だけを先に見せる。ランチ、ふだんの夕食、少しいい夕食の目安
+const QUICK_BUDGETS: readonly number[] = [1000, 3000, 5000];
+
+/** 閉じているときに見せる予算の選択肢。いま選んでいる金額は、よく使う金額でなくても残す */
+function visibleBudgetChoices(expanded: boolean, selected: number | null) {
+  if (expanded) return budgetChoices;
+  return budgetChoices.filter(
+    (c) => c.value === null || QUICK_BUDGETS.includes(c.value) || c.value === selected,
+  );
+}
 
 // Web ではアプリから設定を開けないので、ブラウザでの許可を案内する
 const LOCATION_ERRORS = {
@@ -80,6 +95,7 @@ export default function SearchScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<'denied' | 'unavailable' | null>(null);
+  const [allBudgets, setAllBudgets] = useState(false);
 
   const budgetParam = budgetLimit === null ? {} : { budget: String(budgetLimit) };
 
@@ -142,36 +158,10 @@ export default function SearchScreen() {
           gap: spacing.lg,
         }}
       >
-        <Section>
-          <NavigationRow
-            label="除外ルール"
-            detail={rulesSummary ?? ''}
-            accessibilityHint="除外ルールの管理画面を開きます"
-            onPress={() => router.push('/rules')}
-          />
-        </Section>
-
-        <View style={{ gap: spacing.sm }}>
-          <ThemedText
-            variant="sectionTitle"
-            accessibilityRole="header"
-            style={{ paddingHorizontal: spacing.md }}
-          >
-            キーワード
-          </ThemedText>
-          <TextField
-            label="キーワード"
-            hideLabel
-            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
-            value={filters.keyword}
-            maxLength={MAX_KEYWORD_LENGTH}
-            returnKeyType="done"
-            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
-          />
-          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
-            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
-          </ThemedText>
-        </View>
+        {/* 何をするアプリかを、条件より先に一文で伝える。チェーン店の除外は初めはオフなので「外せます」と書く */}
+        <ThemedText style={{ paddingHorizontal: spacing.md }}>
+          チェーン店や行かない店を外して、地元のお店を探せます。
+        </ThemedText>
 
         <View style={{ gap: spacing.sm }}>
           <ThemedText
@@ -211,27 +201,76 @@ export default function SearchScreen() {
           <AreaDropdowns />
         )}
 
-        <ChipGroup
-          title="予算の上限(1人)"
-          choices={budgetChoices}
-          value={budgetLimit}
-          onSelect={conditions.setBudgetLimit}
-        />
-
-        <Section
-          title="絞り込み"
-          footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}
-        >
-          <NavigationRow
-            label="ジャンル"
-            value={countLabel(filters.genres.length)}
-            onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+        <View>
+          <ChipGroup
+            title="予算の上限(1人)"
+            choices={visibleBudgetChoices(allBudgets, budgetLimit)}
+            value={budgetLimit}
+            onSelect={conditions.setBudgetLimit}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: allBudgets }}
+            aria-expanded={allBudgets}
+            onPress={() => setAllBudgets((v) => !v)}
+            style={({ pressed }) => ({
+              minHeight: minTouchSize,
+              alignSelf: 'flex-start',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.xs,
+              paddingHorizontal: spacing.md,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <ThemedText variant="subhead" style={{ color: colors.link, fontWeight: '600' }}>
+              {allBudgets ? 'よく使う金額だけにする' : 'ほかの金額'}
+            </ThemedText>
+            <Icon name={allBudgets ? 'chevronUp' : 'chevronDown'} color={colors.link} size={18} />
+          </Pressable>
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
+          <ThemedText
+            variant="sectionTitle"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: spacing.md }}
+          >
+            絞り込み
+          </ThemedText>
+          <TextField
+            label="キーワード"
+            accessibilityHint="店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります"
+            value={filters.keyword}
+            maxLength={MAX_KEYWORD_LENGTH}
+            returnKeyType="done"
+            onChangeText={(keyword) => conditions.updateFilters({ keyword })}
+          />
+          <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+            店名、住所、駅名などで探します。空白で区切ると、すべての語を含む店に絞ります。
+          </ThemedText>
+          <Section footer={filterCount === 0 ? undefined : `${filterCount}件の条件で探します。`}>
+            <NavigationRow
+              label="ジャンル"
+              value={countLabel(filters.genres.length)}
+              onPress={() => router.push({ pathname: '/filters/[kind]', params: { kind: 'genre' } })}
+            />
+            <NavigationRow
+              label="こだわり"
+              value={countLabel(filters.flags.length)}
+              accessibilityHint="個室、飲み放題、禁煙席などを選びます"
+              onPress={() => router.push('/filters/flags')}
+            />
+          </Section>
+        </View>
+
+        {/* 探す直前に、何を外して探すかを見せる */}
+        <Section>
           <NavigationRow
-            label="こだわり"
-            value={countLabel(filters.flags.length)}
-            accessibilityHint="個室、飲み放題、禁煙席などを選びます"
-            onPress={() => router.push('/filters/flags')}
+            label="除外ルール"
+            detail={rulesSummary ?? ''}
+            accessibilityHint="除外ルールの管理画面を開きます"
+            onPress={() => router.push('/rules')}
           />
         </Section>
 
