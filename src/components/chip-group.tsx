@@ -2,13 +2,15 @@
 // 見た目は React Native Paper の Chip にそろえ、作りは Pressable にしている。
 // Paper の Chip は Web で aria-checked を出さず、選んだかどうかが読み上げに伝わらないため(docs/a11y/phase-paper.md)
 // 選択肢が数個で短いもの(距離、予算)に使う。項目が多いものはグループ化したリストの ChoiceRow を使う。
-// 一覧の上に置く絞り込み(ブランド辞書のジャンル)のように、縦の場所を取りたくないときは scroll で横1行に並べる
+// 一覧の上に置く絞り込み(ブランド辞書のジャンル)のように、縦の場所を取りたくないときは scroll で横1行に並べる。
+// Web ではマウスで送れるように、左右に送るボタンが付く(horizontal-scroll-row.web.tsx)
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Icon } from "react-native-paper";
 
 import { minTouchSize, palette, radius, spacing, useColors } from "@/theme";
 
+import { HorizontalScrollRow } from "./horizontal-scroll-row";
 import { ThemedText } from "./themed-text";
 
 export type ChipChoice<T> = { key: string; label: string; value: T };
@@ -34,20 +36,7 @@ export function ChipGroup<T>({
   const colors = useColors();
   const row = (children: ReactNode) =>
     scroll ? (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        // 入れ子の ScrollView は外側の設定を受け継がない。キーボードが開いていても、1回のタップでチップを選べるようにする
-        keyboardShouldPersistTaps="handled"
-        accessibilityRole="radiogroup"
-        accessibilityLabel={title}
-        contentContainerStyle={{
-          columnGap: spacing.sm,
-          paddingHorizontal: spacing.xs,
-        }}
-      >
-        {children}
-      </ScrollView>
+      <HorizontalScrollRow label={title}>{children}</HorizontalScrollRow>
     ) : (
       <View
         accessibilityRole="radiogroup"
