@@ -6,10 +6,19 @@ import type { Shop } from '../shop';
 
 import { extractBrand } from './brand';
 
+/** 別名のリストの1項目。names はどれも brand(辞書のブランド)にまとめる */
+export type BrandAlias = { brand: string; names: readonly string[] };
+
+/**
+ * ブランド辞書。has で引けるのは辞書のブランドの brandKey だけ(別名は入らない)。
+ * aliases は、別名の brandKey から、まとめた先のブランドの brandKey を引く
+ */
+export type BrandDictionary = ReadonlySet<string> & { readonly aliases?: ReadonlyMap<string, string> };
+
 /** 判定に使う、端末とアプリが持っている情報。キーはどれも brandKey で正規化したブランド名 */
 export type ChainKnowledge = {
   /** 同梱のブランド辞書 */
-  dictionary: ReadonlySet<string>;
+  dictionary: BrandDictionary;
   /** ユーザーが「検索結果に表示する」と訂正したブランド */
   notChain: ReadonlySet<string>;
 };
@@ -27,8 +36,11 @@ export function brandKey(brand: string): string {
   return normalizeText(brand);
 }
 
-/** 辞書のブランド名の一覧を、brandKey の集合にする */
-export function createBrandDictionary(names: readonly string[]): ReadonlySet<string> {
+/**
+ * 辞書のブランド名の一覧を、brandKey の集合にする。
+ * aliases はフェーズ12の別名(まだ使わない。Green で実装する)
+ */
+export function createBrandDictionary(names: readonly string[], aliases: readonly BrandAlias[] = []): BrandDictionary {
   return new Set(names.map(brandKey).filter((key) => key !== ''));
 }
 

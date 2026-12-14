@@ -1,4 +1,4 @@
-import { mergeBrandNames } from './brand-lists';
+import { mergeBrandNames, removeAliasNames } from './brand-lists';
 import { createBrandDictionary, judgeBrand } from './judge';
 
 describe('mergeBrandNames', () => {
@@ -31,5 +31,26 @@ describe('mergeBrandNames', () => {
     const knowledge = { dictionary, notChain: new Set<string>() };
     expect(judgeBrand('土間土間', knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
     expect(judgeBrand('とりいちず 恵比寿', knowledge)).toEqual({ isChain: true, reason: 'dictionary' });
+  });
+});
+
+describe('removeAliasNames', () => {
+  test('一覧から別名を除き、順は変えない', () => {
+    expect(
+      removeAliasNames(['しゃぶしゃぶ温野菜', '温野菜', 'プロント', 'PRONTO', '鳥貴族'], [
+        { brand: 'しゃぶしゃぶ温野菜', names: ['温野菜'] },
+        { brand: 'プロント', names: ['PRONTO', 'キッサカバ PRONTO プロント'] },
+      ]),
+    ).toEqual(['しゃぶしゃぶ温野菜', 'プロント', '鳥貴族']);
+  });
+
+  test('表記の違い(brandKey が同じ)も別名と見なす', () => {
+    expect(removeAliasNames(['ﾌﾟﾛﾝﾄ', 'すき家', 'ＰＲＯＮＴＯ'], [{ brand: 'すき家', names: ['プロント', 'PRONTO'] }])).toEqual([
+      'すき家',
+    ]);
+  });
+
+  test('別名がなければそのまま', () => {
+    expect(removeAliasNames(['すき家', '鳥貴族'], [])).toEqual(['すき家', '鳥貴族']);
   });
 });
