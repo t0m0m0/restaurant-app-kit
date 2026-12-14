@@ -84,7 +84,7 @@ describe('GET /api/search: 絞り込み条件(フェーズ7)', () => {
   });
 
   test('予算や条件にないパラメータは、条件と一緒でも渡さない', async () => {
-    await search(`${area}&genre=G001&budget=B002&order=1&type=lite&name=abc`);
+    await search(`${area}&genre=G001&budget=B002&order=4&type=lite&name=abc`);
 
     const params = upstreamParams();
     for (const name of ['budget', 'order', 'type', 'name']) expect(params.has(name)).toBe(false);

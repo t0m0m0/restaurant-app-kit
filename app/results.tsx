@@ -3,7 +3,7 @@
 // Web は行の右の「除外」ボタンで除外する
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import { Button as PaperButton } from 'react-native-paper';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -25,6 +25,7 @@ import {
   type SearchRouteParams,
 } from '@/features/search/use-filtered-search';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
+import { distanceToShop, formatDistance, type DistanceLabel, type LatLng } from '@/lib/distance';
 import { createShopIdRule } from '@/lib/exclusion';
 import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
@@ -77,11 +78,14 @@ function ExcludeAction() {
  */
 function ShopCard({
   shop,
+  origin,
   onPress,
   onExclude,
   wide = false,
 }: {
   shop: Shop;
+  /** 現在地で探したときの、検索に使った現在地。距離を出す(エリア検索では undefined) */
+  origin?: LatLng;
   onPress: () => void;
   onExclude: () => void;
   /** 2列に並べるとき */
@@ -89,6 +93,8 @@ function ShopCard({
 }) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
+  const meters = origin ? distanceToShop(origin, shop) : undefined;
+  const distance: DistanceLabel | undefined = meters === undefined ? undefined : formatDistance(meters);
   const photo = shop.photo?.medium ?? shop.photo?.small;
   const colors = useColors();
   const web = process.env.EXPO_OS === 'web';
@@ -104,6 +110,10 @@ function ShopCard({
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
+          // 距離は読み上げでは「直線で〇メートル」と読ませたいので、カードの名前を組み立てて渡す
+          accessibilityLabel={[shop.name, subtitle, budget, distance?.accessibilityLabel]
+            .filter(Boolean)
+            .join('、')}
           accessibilityHint="店舗の詳細を開きます"
           accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
           onAccessibilityAction={(e) => {
@@ -155,6 +165,11 @@ function ShopCard({
               >
                 {budget}
               </ThemedText>
+              {distance ? (
+                <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
+                  {distance.text}
+                </ThemedText>
+              ) : null}
             </View>
           </View>
         </Pressable>
@@ -184,6 +199,7 @@ function ShopCard({
 
 function ShopRow(props: {
   shop: Shop;
+  origin?: LatLng;
   onPress: () => void;
   onExclude: () => void;
   wide?: boolean;
@@ -243,6 +259,9 @@ export default function ResultsScreen() {
   // 広い画面ではカードを2列に並べる。文字が大きいときは列が細くなりすぎるので、文字の幅で見た画面幅で決める
   const { width, fontScale } = useWindowDimensions();
   const columns = width / fontScale >= twoColumnMinWidth ? 2 : 1;
+  // カードの距離は、検索に使った現在地から測る(エリア検索では出さない)
+  const origin: LatLng | undefined =
+    place?.kind === 'current' ? { lat: place.lat, lng: place.lng } : undefined;
 
   function exclude(shop: Shop) {
     const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
@@ -357,6 +376,7 @@ export default function ResultsScreen() {
             <ShopRow
               wide={columns > 1}
               shop={item}
+              origin={origin}
               onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
               onExclude={() => exclude(item)}
             />

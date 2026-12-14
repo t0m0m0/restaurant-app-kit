@@ -54,6 +54,7 @@ function toUpstreamParams(query: URLSearchParams): ParseResult {
     params.lat = lat;
     params.lng = lng;
     params.range = toRangeCode(meters as RangeMeters);
+    // order は渡さない。現在地検索ではAPIが距離順に、エリア検索ではおすすめ順に並べる(フェーズ11)
     return { ok: true, params };
   }
 

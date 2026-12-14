@@ -16,6 +16,7 @@ export const DEFAULT_RANGE_METERS: RangeMeters = 1000;
  * - 絞り込み条件(フェーズ7。すべて任意): genre、credit_card、special(繰り返しかカンマ区切り)、
  *   keyword、party_capacity、こだわりのオンオフ(例: private_room=1)。詳しくは src/lib/search-conditions.ts
  * 予算はクエリに含めない(予算の上限による絞り込みはクライアントで行う)
+ * 並び順(order)は受け付けない。現在地検索は近い順、エリア検索はおすすめ順(APIの初期値。フェーズ11)
  */
 export type SearchResponse = {
   shops: Shop[];
