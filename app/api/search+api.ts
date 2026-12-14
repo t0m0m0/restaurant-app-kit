@@ -2,7 +2,6 @@
 import {
   DEFAULT_RANGE_METERS,
   RANGE_METERS,
-  SEARCH_ORDERS,
   type RangeMeters,
   type SearchResponse,
 } from '../../src/lib/api-types';
@@ -11,9 +10,6 @@ import { callHotpepper, errorResponse } from '../../src/lib/hotpepper/client';
 import { toShops } from '../../src/lib/hotpepper/map-shop';
 
 const PAGE_SIZE = 100;
-
-/** おすすめ順のホットペッパーの order。近い順は付けない(現在地検索ではAPIが距離順にする) */
-const RECOMMEND_ORDER_CODE = '4';
 
 /** メートルをホットペッパーの range(1〜5)に変換する */
 function toRangeCode(meters: RangeMeters): string {
@@ -44,11 +40,6 @@ function toUpstreamParams(query: URLSearchParams): ParseResult {
   if (!filters.ok) return { ok: false, message: filters.message };
   Object.assign(params, filters.params);
 
-  const order = query.get('order');
-  if (order !== null && !(SEARCH_ORDERS as readonly string[]).includes(order)) {
-    return { ok: false, message: `order は ${SEARCH_ORDERS.join(', ')} のどちらかで指定してください` };
-  }
-
   const lat = query.get('lat');
   const lng = query.get('lng');
   if (lat !== null || lng !== null) {
@@ -63,13 +54,8 @@ function toUpstreamParams(query: URLSearchParams): ParseResult {
     params.lat = lat;
     params.lng = lng;
     params.range = toRangeCode(meters as RangeMeters);
-    if (order === 'recommend') params.order = RECOMMEND_ORDER_CODE;
+    // order は渡さない。現在地検索ではAPIが距離順に、エリア検索ではおすすめ順に並べる(フェーズ11)
     return { ok: true, params };
-  }
-
-  // エリア検索には距離の基準になる点がないので、並び順は受け付けない(APIの初期値のおすすめ順)
-  if (order !== null) {
-    return { ok: false, message: 'order は現在地で探すときだけ指定できます' };
   }
 
   let hasArea = false;

@@ -6,7 +6,6 @@ import { useExclusionRules } from '@/features/exclusion/rules-context';
 import { createIsChain } from '@/lib/chain';
 import { summarizeExclusions, type ExclusionContext } from '@/lib/exclusion';
 import { filterShops } from '@/lib/filter-shops';
-import { DEFAULT_SEARCH_ORDER, SEARCH_ORDERS, type SearchOrder } from '@/lib/api-types';
 import { filtersFromRoute } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 
@@ -17,8 +16,6 @@ export type SearchRouteParams = {
   lat?: string;
   lng?: string;
   range?: string;
-  /** 現在地検索の並び順(distance か recommend)。ないときは近い順(フェーズ10) */
-  order?: string;
   middle_area?: string;
   small_area?: string;
   label?: string;
@@ -42,13 +39,6 @@ export function newSearchId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** ルートのパラメータの並び順。知らない値は近い順にする */
-export function orderOf(params: SearchRouteParams): SearchOrder {
-  return (SEARCH_ORDERS as readonly string[]).includes(params.order ?? '')
-    ? (params.order as SearchOrder)
-    : DEFAULT_SEARCH_ORDER;
-}
-
 export function placeOf(params: SearchRouteParams): SearchPlace | undefined {
   if (params.lat && params.lng) {
     return {
@@ -56,7 +46,6 @@ export function placeOf(params: SearchRouteParams): SearchPlace | undefined {
       lat: Number(params.lat),
       lng: Number(params.lng),
       range: Number(params.range) || 1000,
-      order: orderOf(params),
     };
   }
   if (params.middle_area) {
@@ -72,7 +61,6 @@ export function searchParamsForRoute(params: SearchRouteParams): Record<string, 
     'lat',
     'lng',
     'range',
-    'order',
     'middle_area',
     'small_area',
     'label',
