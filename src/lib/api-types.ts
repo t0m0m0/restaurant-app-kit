@@ -8,10 +8,16 @@ export const RANGE_METERS = [300, 500, 1000, 2000, 3000] as const;
 export type RangeMeters = (typeof RANGE_METERS)[number];
 export const DEFAULT_RANGE_METERS: RangeMeters = 1000;
 
+/** 現在地検索の並び順(フェーズ10)。distance は近い順、recommend はおすすめ順 */
+export const SEARCH_ORDERS = ['distance', 'recommend'] as const;
+export type SearchOrder = (typeof SEARCH_ORDERS)[number];
+export const DEFAULT_SEARCH_ORDER: SearchOrder = 'distance';
+
 /**
  * GET /api/search のクエリ
  * - 現在地: lat, lng, range(メートル。省略時は1000)
  * - エリア: large_area, middle_area, small_area(どれか1つ以上)
+ * - order: 現在地検索の並び順(distance か recommend。省略時は distance)。エリア検索では受け付けない(フェーズ10)
  * - start: 取得の開始位置(1始まり。省略時は1)
  * - 絞り込み条件(フェーズ7。すべて任意): genre、credit_card、special(繰り返しかカンマ区切り)、
  *   keyword、party_capacity、こだわりのオンオフ(例: private_room=1)。詳しくは src/lib/search-conditions.ts

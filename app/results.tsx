@@ -2,8 +2,9 @@
 // 店を左にスワイプすると除外する(スワイプできない人は詳細画面のボタンか、読み上げのアクションで同じ操作ができる)
 // Web は行の右の「除外」ボタンで除外する
 import { Image } from 'expo-image';
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import { Button as PaperButton } from 'react-native-paper';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -11,6 +12,7 @@ import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimate
 
 import { Button } from '@/components/button';
 import { NavigationRow, Section } from '@/components/grouped-list';
+import { SegmentedButtons } from '@/components/segmented-buttons';
 import { CreditFooter } from '@/components/hotpepper-credit';
 import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
@@ -19,12 +21,15 @@ import { UndoBar } from '@/components/undo-bar';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
+import { searchQueryKey } from '@/features/search/queries';
 import {
   searchParamsForRoute,
   useFilteredSearch,
   type SearchRouteParams,
 } from '@/features/search/use-filtered-search';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
+import type { SearchOrder } from '@/lib/api-types';
+import { distanceToShop, formatDistance, type DistanceLabel, type LatLng } from '@/lib/distance';
 import { createShopIdRule } from '@/lib/exclusion';
 import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
@@ -77,11 +82,14 @@ function ExcludeAction() {
  */
 function ShopCard({
   shop,
+  origin,
   onPress,
   onExclude,
   wide = false,
 }: {
   shop: Shop;
+  /** 現在地で探したときの、検索に使った現在地。距離を出す(エリア検索では undefined) */
+  origin?: LatLng;
   onPress: () => void;
   onExclude: () => void;
   /** 2列に並べるとき */
@@ -89,6 +97,8 @@ function ShopCard({
 }) {
   const subtitle = shopSubtitle(shop);
   const budget = budgetLabel(shop);
+  const meters = origin ? distanceToShop(origin, shop) : undefined;
+  const distance: DistanceLabel | undefined = meters === undefined ? undefined : formatDistance(meters);
   const photo = shop.photo?.medium ?? shop.photo?.small;
   const colors = useColors();
   const web = process.env.EXPO_OS === 'web';
@@ -104,6 +114,10 @@ function ShopCard({
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
+          // 距離は読み上げでは「直線で〇メートル」と読ませたいので、カードの名前を組み立てて渡す
+          accessibilityLabel={[shop.name, subtitle, budget, distance?.accessibilityLabel]
+            .filter(Boolean)
+            .join('、')}
           accessibilityHint="店舗の詳細を開きます"
           accessibilityActions={[{ name: 'exclude', label: 'この店を除外' }]}
           onAccessibilityAction={(e) => {
@@ -155,6 +169,11 @@ function ShopCard({
               >
                 {budget}
               </ThemedText>
+              {distance ? (
+                <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
+                  {distance.text}
+                </ThemedText>
+              ) : null}
             </View>
           </View>
         </Pressable>
@@ -184,6 +203,7 @@ function ShopCard({
 
 function ShopRow(props: {
   shop: Shop;
+  origin?: LatLng;
   onPress: () => void;
   onExclude: () => void;
   wide?: boolean;
@@ -203,6 +223,48 @@ function ShopRow(props: {
   );
 }
 
+const ORDER_SEGMENTS = [
+  { value: 'distance', label: '近い順', icon: 'map-marker-distance' },
+  { value: 'recommend', label: 'おすすめ順', icon: 'thumb-up-outline' },
+] as const;
+
+/**
+ * 現在地検索の並び順。一覧の外(上)に置き、読み込み中も消さない(切り替えた直後に操作した部品が消えないようにする)。
+ * 並べるのはAPIに任せ、切り替えたら1ページ目から取り直す
+ */
+function OrderControl({
+  value,
+  onSelect,
+  wide,
+}: {
+  value: SearchOrder;
+  onSelect: (order: SearchOrder) => void;
+  /** カードを2列に並べるとき。一覧と同じ幅にそろえる */
+  wide: boolean;
+}) {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        borderBottomWidth: 1,
+        borderColor: colors.separator,
+        backgroundColor: colors.background,
+      }}
+    >
+      <View
+        style={{
+          ...readableContent,
+          ...(wide ? { maxWidth: wideReadableWidth } : null),
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+        }}
+      >
+        <SegmentedButtons label="並び順" segments={ORDER_SEGMENTS} value={value} onSelect={onSelect} />
+      </View>
+    </View>
+  );
+}
+
 // Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
 export function generateMetadata() {
   return pageMetadata('results');
@@ -213,6 +275,7 @@ export default function ResultsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<SearchRouteParams>();
   const colors = useColors();
+  const queryClient = useQueryClient();
   const { rules, addRule, removeRule } = useExclusionRules();
   // 取り消すときに、作ったルールを消す
   const [undo, setUndo] = useState<{ ruleId: string; name: string } | null>(null);
@@ -243,6 +306,29 @@ export default function ResultsScreen() {
   // 広い画面ではカードを2列に並べる。文字が大きいときは列が細くなりすぎるので、文字の幅で見た画面幅で決める
   const { width, fontScale } = useWindowDimensions();
   const columns = width / fontScale >= twoColumnMinWidth ? 2 : 1;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const origin: LatLng | undefined =
+    place?.kind === 'current' ? { lat: place.lat, lng: place.lng } : undefined;
+  const orderControl =
+    place?.kind === 'current' ? (
+      <OrderControl
+        // Web 版はサーバーで描いた HTML を引き継ぐとき、幅の違いが反映されない。
+        // 画面に出たあとと、列の数が変わったときに作り直して、一覧と同じ幅にする
+        key={`${columns}-${mounted}`}
+        value={place.order}
+        wide={columns > 1}
+        onSelect={(order) => {
+          if (order === place.order) return;
+          // 前にその並び順で読み込んだ結果が残っていても使わず、1ページ目から取り直す
+          queryClient.removeQueries({
+            queryKey: searchQueryKey({ ...place, order }, filters, budgetLimit),
+            exact: true,
+          });
+          router.setParams({ order });
+        }}
+      />
+    ) : null;
 
   function exclude(shop: Shop) {
     const existing = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
@@ -285,6 +371,7 @@ export default function ResultsScreen() {
     return (
       <>
         {header}
+        {orderControl}
         {error ? (
           <MessageState
             title="店舗を読み込めませんでした"
@@ -337,9 +424,10 @@ export default function ResultsScreen() {
   return (
     <>
       {header}
+      {orderControl}
       <Animated.FlatList
-        // 列の数は途中で変えられないので、変わったら作り直す
-        key={columns}
+        // 列の数は途中で変えられないので、変わったら作り直す。並び順を変えたら一覧の先頭から見せる
+        key={`${columns}-${place.kind === 'current' ? place.order : 'area'}`}
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { paddingHorizontal: spacing.md / 2 } : undefined}
         contentInsetAdjustmentBehavior="automatic"
@@ -357,6 +445,7 @@ export default function ResultsScreen() {
             <ShopRow
               wide={columns > 1}
               shop={item}
+              origin={origin}
               onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id } })}
               onExclude={() => exclude(item)}
             />
