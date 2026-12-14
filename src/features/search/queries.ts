@@ -13,7 +13,6 @@ import type {
   AreasResponse,
   MasterKind,
   MastersResponse,
-  SearchOrder,
   SearchResponse,
   ShopResponse,
 } from '@/lib/api-types';
@@ -25,7 +24,7 @@ import { ApiRequestError, getJson } from './api';
 
 /** 検索プロキシに渡す場所の指定 */
 export type SearchPlace =
-  | { kind: 'current'; lat: number; lng: number; range: number; order: SearchOrder }
+  | { kind: 'current'; lat: number; lng: number; range: number }
   | { kind: 'area'; middleArea: string; smallArea?: string };
 
 export function searchParamsOf(
@@ -38,7 +37,6 @@ export function searchParamsOf(
     params.set('lat', String(place.lat));
     params.set('lng', String(place.lng));
     params.set('range', String(place.range));
-    params.set('order', place.order);
   } else {
     params.set('middle_area', place.middleArea);
     if (place.smallArea) params.set('small_area', place.smallArea);
@@ -49,7 +47,7 @@ export function searchParamsOf(
 
 const SEARCH_KEY = 'search';
 
-/** 検索結果のクエリキー。並び順は場所(place)に入っている */
+/** 検索結果のクエリキー */
 export function searchQueryKey(place: SearchPlace | undefined, filters: SearchFilters, budgetLimit: number | null) {
   return [SEARCH_KEY, place, filters, budgetLimit] as const;
 }
@@ -60,7 +58,6 @@ export function searchQueryKey(place: SearchPlace | undefined, filters: SearchFi
  *
  * countKept は、取った店のうち絞り込み(予算と除外)のあとに残る件数を返す関数。
  * 予算の上限は何ページ取るかに関わるのでクエリキーに入れる。絞り込み条件はAPIに渡すのでクエリキーに入れる。
- * 並び順は場所(place)に入っているので、並び順ごとに別のキャッシュになる。
  * 除外ルールはクエリキーに入れない。ルールを変えても取り直さず、取った店を絞り直す
  */
 export function useShopSearch(
