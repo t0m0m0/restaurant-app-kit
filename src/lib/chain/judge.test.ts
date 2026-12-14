@@ -2,11 +2,19 @@ import { applyExclusions } from '../exclusion/apply';
 import type { ExclusionRule } from '../exclusion/types';
 import type { Shop } from '../shop';
 
-import { brandKey, createBrandDictionary, createIsChain, judgeBrand, judgeShop, type ChainKnowledge } from './judge';
+import {
+  brandKey,
+  createBrandDictionary,
+  createIsChain,
+  judgeBrand,
+  judgeShop,
+  type BrandAlias,
+  type ChainKnowledge,
+} from './judge';
 
-function knowledge(parts: { dictionary?: string[]; notChain?: string[] } = {}): ChainKnowledge {
+function knowledge(parts: { dictionary?: string[]; aliases?: BrandAlias[]; notChain?: string[] } = {}): ChainKnowledge {
   return {
-    dictionary: createBrandDictionary(parts.dictionary ?? []),
+    dictionary: createBrandDictionary(parts.dictionary ?? [], parts.aliases ?? []),
     notChain: new Set((parts.notChain ?? []).map(brandKey)),
   };
 }
@@ -163,5 +171,106 @@ describe('judgeBrand: 辞書との空白区切りの前方一致', () => {
     const k = knowledge({ dictionary: ['四代目とりマル'] });
 
     expect(judgeShop({ name: '四代目とりマル 新宿東口 ゴリラロード店' }, k).isChain).toBe(true);
+  });
+});
+
+describe('ブランドの別名(フェーズ12)', () => {
+  const onyasai: BrandAlias = { brand: 'しゃぶしゃぶ温野菜', names: ['温野菜'] };
+  const chiba: BrandAlias = { brand: 'ちばチャン', names: ['大衆酒場 ちばチャン', 'イタリアン酒場 ちばチャンバル'] };
+
+  test('別名に一致するブランド名はチェーン', () => {
+    const k = knowledge({ dictionary: ['しゃぶしゃぶ温野菜'], aliases: [onyasai] });
+
+    expect(judgeBrand('温野菜', k)).toEqual({ isChain: true, reason: 'dictionary' });
+    expect(judgeBrand('しゃぶしゃぶ温野菜', k)).toEqual({ isChain: true, reason: 'dictionary' });
+  });
+
+  test('空白で区切った複数の語の別名にも、空白区切りの前方一致で一致する', () => {
+    const k = knowledge({ dictionary: ['ちばチャン'], aliases: [chiba] });
+
+    expect(judgeShop({ name: '大衆酒場 ちばチャン 新宿東口店' }, k).isChain).toBe(true);
+    expect(judgeShop({ name: 'イタリアン酒場 ちばチャンバル 新宿店' }, k).isChain).toBe(true);
+    expect(judgeBrand('大衆酒場ちばチャン 歌舞伎町', k).isChain).toBe(true);
+  });
+
+  test('別名も表記の揺れをそろえて比べる', () => {
+    const k = knowledge({ dictionary: ['しゃぶしゃぶ温野菜'], aliases: [onyasai] });
+
+    expect(judgeBrand('温野菜　別館', k).isChain).toBe(true);
+  });
+
+  test('別名でも語の途中では一致しない', () => {
+    const k = knowledge({ dictionary: ['しゃぶしゃぶ温野菜'], aliases: [onyasai] });
+
+    expect(judgeBrand('温野菜園 キッチン', k)).toEqual({ isChain: false, reason: 'none' });
+  });
+
+  test('別名でも、先頭でない語に一致するだけでは前方一致とは見なさない', () => {
+    const k = knowledge({ dictionary: ['しゃぶしゃぶ温野菜'], aliases: [onyasai] });
+
+    expect(judgeBrand('焼肉 温野菜', k).isChain).toBe(false);
+  });
+
+  test('まとめた先が辞書にない別名では、チェーンと判定しない', () => {
+    const k = knowledge({ dictionary: ['鳥貴族'], aliases: [onyasai] });
+
+    expect(judgeBrand('温野菜', k)).toEqual({ isChain: false, reason: 'none' });
+  });
+
+  test('別名は辞書のブランドとして数えない。辞書のリストにある名前も、別名にすれば数えない', () => {
+    const dictionary = createBrandDictionary(['プロント', 'PRONTO', 'しゃぶしゃぶ温野菜'], [
+      onyasai,
+      { brand: 'プロント', names: ['PRONTO'] },
+    ]);
+
+    expect(dictionary.has(brandKey('しゃぶしゃぶ温野菜'))).toBe(true);
+    expect(dictionary.has(brandKey('プロント'))).toBe(true);
+    expect(dictionary.has(brandKey('温野菜'))).toBe(false);
+    expect(dictionary.has(brandKey('PRONTO'))).toBe(false);
+    expect(dictionary.size).toBe(2);
+  });
+
+  test('辞書のリストから別名に移した名前にも、今までどおり一致する', () => {
+    const k = knowledge({ dictionary: ['プロント', 'PRONTO'], aliases: [{ brand: 'プロント', names: ['PRONTO'] }] });
+
+    expect(judgeShop({ name: 'PRONTO プロント 新橋店' }, k).isChain).toBe(true);
+  });
+
+  test('まとめた先のブランドを訂正すると、別名で一致する店も表示する', () => {
+    const k = knowledge({ dictionary: ['ちばチャン'], aliases: [chiba], notChain: ['ちばチャン'] });
+
+    expect(judgeShop({ name: '大衆酒場 ちばチャン 新宿東口店' }, k)).toEqual({ isChain: false, reason: 'corrected' });
+    expect(judgeShop({ name: 'イタリアン酒場 ちばチャンバル 新宿店' }, k).isChain).toBe(false);
+    expect(judgeShop({ name: 'ちばチャン 新宿店' }, k).isChain).toBe(false);
+  });
+
+  test('別名の形の訂正は、その形で一致する店に効き、まとめた先の形の店には効かない', () => {
+    const k = knowledge({ dictionary: ['しゃぶしゃぶ温野菜'], aliases: [onyasai], notChain: ['温野菜'] });
+
+    expect(judgeShop({ name: '温野菜 新宿東口店' }, k)).toEqual({ isChain: false, reason: 'corrected' });
+    expect(judgeBrand('温野菜 別館', k)).toEqual({ isChain: false, reason: 'corrected' });
+    expect(judgeShop({ name: 'しゃぶしゃぶ温野菜 渋谷店' }, k)).toEqual({ isChain: true, reason: 'dictionary' });
+  });
+
+  test('辞書のリストから別名に移したブランドを前に訂正していれば、その名前で一致する店に効く', () => {
+    const k = knowledge({
+      dictionary: ['プロント', 'PRONTO'],
+      aliases: [{ brand: 'プロント', names: ['PRONTO'] }],
+      notChain: ['PRONTO'],
+    });
+
+    expect(judgeShop({ name: 'PRONTO プロント 新橋店' }, k).isChain).toBe(false);
+    expect(judgeShop({ name: 'プロント 銀座店' }, k).isChain).toBe(true);
+  });
+
+  test('別名とブランド名が両方一致するときは、いちばん長く一致するもので決める', () => {
+    const k = knowledge({
+      dictionary: ['IKEA', 'IKEA Bistro'],
+      aliases: [{ brand: 'IKEA Bistro', names: ['イケア ビストロ'] }],
+      notChain: ['IKEA'],
+    });
+
+    expect(judgeBrand('イケア ビストロ 新三郷', k).isChain).toBe(true);
+    expect(judgeBrand('IKEA Tokyo', k).isChain).toBe(false);
   });
 });

@@ -8,7 +8,8 @@ import {
   type GenreTable,
 } from './brand-genres';
 import { brandKey } from './judge';
-import { mergeBrandNames } from './brand-lists';
+import aliases from './brand-aliases.json';
+import { mergeBrandNames, removeAliasNames } from './brand-lists';
 import collected from './chain-list.json';
 import manual from './manual-chains.json';
 
@@ -69,11 +70,9 @@ describe('groupBrandsByGenre', () => {
 
 describe('ジャンルの表(brand-genres.json)', () => {
   const genres: GenreTable = table.genres;
-  const dictionary = mergeBrandNames([
-    nsi.brands,
-    collected.brands,
-    manual.brands.map((b) => b.name),
-  ]);
+  // 辞書の一覧に出るブランド(別名を除いたもの。フェーズ12)
+  const listed = () =>
+    removeAliasNames(mergeBrandNames([nsi.brands, collected.brands, manual.brands.map((b) => b.name)]), aliases.aliases);
 
   it('ジャンルは決めた分類のどれか', () => {
     const known: readonly string[] = BRAND_GENRES;
@@ -85,12 +84,13 @@ describe('ジャンルの表(brand-genres.json)', () => {
     for (const names of Object.values(genres)) {
       for (const name of names) count.set(brandKey(name), (count.get(brandKey(name)) ?? 0) + 1);
     }
+    const dictionary = listed();
     expect(dictionary.filter((name) => count.get(brandKey(name)) === undefined)).toEqual([]);
     expect(dictionary.filter((name) => (count.get(brandKey(name)) ?? 0) > 1)).toEqual([]);
   });
 
-  it('表のブランドはすべて辞書にある', () => {
-    const keys = new Set(dictionary.map(brandKey));
+  it('表のブランドはすべて辞書の一覧にある。別名は表に入れない', () => {
+    const keys = new Set(listed().map(brandKey));
     expect(
       Object.values(genres)
         .flat()

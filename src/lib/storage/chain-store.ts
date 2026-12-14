@@ -1,6 +1,6 @@
 // ブランドのチェーン判定結果の端末保存。expo-sqlite の SQLiteDatabase を受け取る。
 // 保存するのは、ユーザーが「チェーンではない」と訂正したブランド名だけ。店舗データは保存しない
-import { brandKey, type ChainKnowledge } from '../chain/judge';
+import { brandKey, type BrandDictionary, type ChainKnowledge } from '../chain/judge';
 
 import type { SqlDatabase } from './rules-store';
 
@@ -55,7 +55,7 @@ export async function setNotChain(db: SqlDatabase, brand: string, notChain: bool
 /** 保存した訂正と辞書から、判定に使う情報を作る */
 export function toChainKnowledge(
   records: readonly BrandRecord[],
-  dictionary: ReadonlySet<string>,
+  dictionary: BrandDictionary,
 ): ChainKnowledge {
   const notChain = new Set<string>();
   for (const record of records) if (record.notChain) notChain.add(record.key);
