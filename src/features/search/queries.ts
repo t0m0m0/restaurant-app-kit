@@ -49,6 +49,11 @@ export function searchParamsOf(
 
 const SEARCH_KEY = 'search';
 
+/** 検索結果のクエリキー。並び順は場所(place)に入っている */
+export function searchQueryKey(place: SearchPlace | undefined, filters: SearchFilters, budgetLimit: number | null) {
+  return [SEARCH_KEY, place, filters, budgetLimit] as const;
+}
+
 /**
  * 検索結果を読み込む。1回の読み込み(1ページ分のデータ)は loadBatch で、
  * 絞り込みのあとに20件残るまで、最大5ページを取る。続きは fetchNextPage で読む。
@@ -70,7 +75,7 @@ export function useShopSearch(
   });
 
   return useInfiniteQuery({
-    queryKey: [SEARCH_KEY, place, filters, budgetLimit],
+    queryKey: searchQueryKey(place, filters, budgetLimit),
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       loadBatch(

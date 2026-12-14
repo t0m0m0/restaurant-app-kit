@@ -2,6 +2,7 @@
 // 店を左にスワイプすると除外する(スワイプできない人は詳細画面のボタンか、読み上げのアクションで同じ操作ができる)
 // Web は行の右の「除外」ボタンで除外する
 import { Image } from 'expo-image';
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
@@ -20,6 +21,7 @@ import { UndoBar } from '@/components/undo-bar';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
+import { searchQueryKey } from '@/features/search/queries';
 import {
   searchParamsForRoute,
   useFilteredSearch,
@@ -273,6 +275,7 @@ export default function ResultsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<SearchRouteParams>();
   const colors = useColors();
+  const queryClient = useQueryClient();
   const { rules, addRule, removeRule } = useExclusionRules();
   // 取り消すときに、作ったルールを消す
   const [undo, setUndo] = useState<{ ruleId: string; name: string } | null>(null);
@@ -316,7 +319,13 @@ export default function ResultsScreen() {
         value={place.order}
         wide={columns > 1}
         onSelect={(order) => {
-          if (order !== place.order) router.setParams({ order });
+          if (order === place.order) return;
+          // 前にその並び順で読み込んだ結果が残っていても使わず、1ページ目から取り直す
+          queryClient.removeQueries({
+            queryKey: searchQueryKey({ ...place, order }, filters, budgetLimit),
+            exact: true,
+          });
+          router.setParams({ order });
         }}
       />
     ) : null;
