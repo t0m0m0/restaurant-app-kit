@@ -21,5 +21,6 @@ export function mergeBrandNames(lists: readonly (readonly string[])[]): string[]
  * 辞書のブランドの一覧から、別名(brandKey が同じものを含む)を除く。順は変えない
  */
 export function removeAliasNames(names: readonly string[], aliases: readonly BrandAlias[]): string[] {
-  throw new Error('not implemented');
+  const aliasKeys = new Set(aliases.flatMap((a) => a.names.map(brandKey)));
+  return names.filter((name) => !aliasKeys.has(brandKey(name)));
 }
