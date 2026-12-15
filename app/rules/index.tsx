@@ -2,9 +2,8 @@
 // ルールごとの詳細の画面は作らず、削除はこの一覧の各行でする。削除の直後に「取り消す」のバーを出す。キーワードと店にオンオフはない(チェーン店だけオンオフがある)。
 // キーワードと除外した店は新しい順で数件だけ出し、全件は「すべてのキーワード」「すべての除外した店」の画面で見る。
 // 設定画面なので店舗データは出さない(除外した店はユーザーが付けたラベルで出す)。クレジットも出さない
-import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { AccessibilityInfo, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { NavigationRow, Section } from '@/components/grouped-list';
@@ -16,14 +15,11 @@ import {
   KeywordRuleRow,
   useKeywordRules,
 } from '@/features/exclusion/keyword-rows';
+import { useKeywordAdder } from '@/features/exclusion/keyword-adder';
 import { useRemoveWithUndo } from '@/features/exclusion/remove-with-undo';
 import { SHOP_PREVIEW_COUNT, ShopRuleRow, useShopRules } from '@/features/exclusion/shop-rows';
-import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
-import {
-  createKeywordRule,
-  normalizeText,
-  type ChainRule,
-} from '@/lib/exclusion';
+import { useExclusionRules } from '@/features/exclusion/rules-context';
+import type { ChainRule } from '@/lib/exclusion';
 import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useColors, useScrollBottomInset } from '@/theme';
 
@@ -44,41 +40,13 @@ export default function RulesScreen() {
   const router = useRouter();
   const bottomInset = useScrollBottomInset();
   const colors = useColors();
-  const { rules, setEnabled, addRule, saveFailed } = useExclusionRules();
-  const [keyword, setKeyword] = useState('');
-  const [keywordError, setKeywordError] = useState<string | null>(null);
+  const { rules, loaded, setChainEnabled, saveFailed } = useExclusionRules();
+  const keyword = useKeywordAdder();
 
   const keywords = useKeywordRules();
   const shops = useShopRules();
   const { remove, undoBar, visible } = useRemoveWithUndo();
   const chainRule = rules.find((r): r is ChainRule => r.type === 'chain');
-
-  function addKeyword() {
-    const value = keyword.trim();
-    let error: string | null = null;
-    if (normalizeText(value) === '') {
-      error = '除外するキーワードを入力してください';
-    } else if (keywords.some((r) => normalizeText(r.value) === normalizeText(value))) {
-      error = `「${value}」はもう追加しています`;
-    }
-    setKeywordError(error);
-    if (error) {
-      AccessibilityInfo.announceForAccessibility(error);
-      return;
-    }
-    addRule(createKeywordRule(newRuleId(), value));
-    setKeyword('');
-    AccessibilityInfo.announceForAccessibility(`「${value}」を含む店を除外します`);
-  }
-
-  // チェーン除外のルールは1つだけ。初めてオンにしたときに作る
-  function setChainEnabled(enabled: boolean) {
-    if (chainRule) {
-      setEnabled(chainRule.id, enabled);
-    } else if (enabled) {
-      addRule({ id: newRuleId(), type: 'chain', enabled: true });
-    }
-  }
 
   return (
     <>
@@ -103,22 +71,18 @@ export default function RulesScreen() {
           <TextField
             label="除外するキーワード"
             placeholder="例: 居酒屋、もつ鍋"
-            value={keyword}
-            onChangeText={(t) => {
-              setKeyword(t);
-              if (keywordError) setKeywordError(null);
-            }}
-            // 空のまま確定キーを押したときは、キーボードを閉じるだけにする
-            onSubmitEditing={() => (normalizeText(keyword) === '' ? undefined : addKeyword())}
+            value={keyword.value}
+            onChangeText={keyword.onChangeText}
+            onSubmitEditing={keyword.onSubmitEditing}
             returnKeyType="done"
             submitBehavior="blurAndSubmit"
           />
-          {keywordError ? (
+          {keyword.error ? (
             <ThemedText selectable style={{ color: colors.error, paddingHorizontal: spacing.md }}>
-              {keywordError}
+              {keyword.error}
             </ThemedText>
           ) : null}
-          <Button title="キーワードを追加" variant="secondary" onPress={addKeyword} />
+          <Button title="キーワードを追加" variant="secondary" onPress={keyword.add} />
         </View>
         <Section
           title="キーワードで除外"
@@ -150,7 +114,7 @@ export default function RulesScreen() {
           ) : null}
         </Section>
 
-        <ChainRuleSections rule={chainRule} onEnabledChange={setChainEnabled} />
+        <ChainRuleSections rule={chainRule} disabled={!loaded} onEnabledChange={setChainEnabled} />
       </ScrollView>
       {undoBar}
     </>

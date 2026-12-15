@@ -12,7 +12,12 @@ import {
 } from 'react';
 
 import { openRuleBackend, type RuleBackend } from '@/features/storage/backends';
-import { normalizeText, type ExclusionRule } from '@/lib/exclusion';
+import {
+  addRuleOnce,
+  normalizeText,
+  setChainEnabled,
+  type ExclusionRule,
+} from '@/lib/exclusion';
 
 type Value = {
   rules: ExclusionRule[];
@@ -20,6 +25,7 @@ type Value = {
   loaded: boolean;
   /** 保存に失敗したら true。ルールはメモリに残っているので、この起動中は使える */
   saveFailed: boolean;
+  /** 同じ内容のルール(キーワードは正規化した値、店は店舗ID、チェーン店は種類)があれば足さない */
   addRule: (rule: ExclusionRule) => void;
   /** id が同じルールを置き換える */
   updateRule: (rule: ExclusionRule) => void;
@@ -31,6 +37,11 @@ type Value = {
    */
   insertRule: (rule: ExclusionRule, precedingIds: string[]) => void;
   setEnabled: (id: string, enabled: boolean) => void;
+  /**
+   * チェーン店の除外のオンオフ。ルールは1つだけで、なければオンにするときに作る。
+   * 読み込みの前に押されても、読み込んだルールに当て直すので2つ目を作らない
+   */
+  setChainEnabled: (enabled: boolean) => void;
 };
 
 type Updater = (current: ExclusionRule[]) => ExclusionRule[];
@@ -134,7 +145,7 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
       rules,
       loaded,
       saveFailed,
-      addRule: (rule) => change((rs) => [...rs, rule]),
+      addRule: (rule) => change((rs) => addRuleOnce(rs, rule)),
       updateRule: (rule) => change((rs) => rs.map((r) => (r.id === rule.id ? rule : r))),
       removeRule: (id) =>
         change((rs) => (rs.some((r) => r.id === id) ? rs.filter((r) => r.id !== id) : rs)),
@@ -149,6 +160,11 @@ export function ExclusionRulesProvider({ children }: { children: ReactNode }) {
         change((rs) =>
           rs.map((r) => (r.id === id && r.enabled !== enabled ? { ...r, enabled } : r)),
         ),
+      setChainEnabled: (enabled) => {
+        // id は当てる前に決める(読み込みのあとに当て直しても同じ id になるように)
+        const id = newRuleId();
+        change((rs) => setChainEnabled(rs, enabled, id));
+      },
     }),
     [rules, loaded, saveFailed, change],
   );

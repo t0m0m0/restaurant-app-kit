@@ -239,6 +239,7 @@ export function ToggleRow({
   value,
   onValueChange,
   accessibilityLabel,
+  disabled = false,
 }: {
   label: string;
   detail?: string;
@@ -246,6 +247,8 @@ export function ToggleRow({
   accessibilityLabel?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  /** 操作できないとき(読み込み中など)。読み上げにも無効と伝える */
+  disabled?: boolean;
 }) {
   const colors = useColors();
   // スイッチは見た目だけに使い、操作と読み上げは囲んだ Pressable が受け持つ
@@ -253,17 +256,62 @@ export function ToggleRow({
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={(accessibilityLabel ?? label) + (detail ? `、${detail}` : '')}
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
       // Web では accessibilityState が aria 属性にならないので、直接渡す
       aria-checked={value}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={() => onValueChange(!value)}
-      style={({ pressed }) => [rowStyle, pressed ? { backgroundColor: colors.placeholder } : null]}
+      style={({ pressed }) => [
+        rowStyle,
+        { opacity: disabled ? 0.4 : 1 },
+        pressed ? { backgroundColor: colors.placeholder } : null,
+      ]}
     >
       <View style={{ flex: 1, gap: spacing.xs }}>
         <ThemedText>{label}</ThemedText>
         {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
       </View>
       <ToggleSwitch value={value} />
+    </Pressable>
+  );
+}
+
+/**
+ * その場で中身を開閉する行(右端に + と −)。開いた中身は、この行のすぐ下に呼び出し側が置く。
+ * 開いているかどうかは aria-expanded で読み上げに伝える
+ */
+export function DisclosureRow({
+  label,
+  expanded,
+  accessibilityLabel,
+  ref,
+  onPress,
+}: {
+  label: string;
+  ref?: Ref<ComponentRef<typeof View>>;
+  expanded: boolean;
+  /** 読み上げの名前。見た目の label と違う言い方にしたいとき */
+  accessibilityLabel?: string;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ expanded }}
+      aria-expanded={expanded}
+      onPress={onPress}
+      style={({ pressed }) => [
+        rowStyle,
+        { flexWrap: 'nowrap' },
+        pressed ? { backgroundColor: colors.placeholder } : null,
+      ]}
+    >
+      <ThemedText style={{ flex: 1 }}>{label}</ThemedText>
+      <Icon name={expanded ? 'minus' : 'plus'} color={colors.label} />
     </Pressable>
   );
 }

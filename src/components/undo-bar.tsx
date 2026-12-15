@@ -22,10 +22,13 @@ export function UndoBar({
   message,
   onUndo,
   onClose,
+  bottomOffset = 0,
 }: {
   message: string;
   onUndo: () => void;
   onClose: () => void;
+  /** 画面の下に固定したボタンなどの高さ。その上に出して重ならないようにする */
+  bottomOffset?: number;
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -51,7 +54,7 @@ export function UndoBar({
         right: sideInset,
         // Paper の既定は width: '100%' で、左右の余白を足すと右にはみ出す。余白の間に収める
         width: 'auto',
-        bottom: insets.bottom + spacing.sm,
+        bottom: bottomOffset > 0 ? bottomOffset : insets.bottom + spacing.sm,
       }}
       contentStyle={{ marginLeft: spacing.md, marginRight: spacing.xs, marginVertical: spacing.xs }}
     >
