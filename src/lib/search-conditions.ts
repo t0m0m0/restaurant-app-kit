@@ -1,6 +1,7 @@
 // 検索の絞り込み条件(ジャンル、こだわり、宴会の人数、クレジットカード、特集、キーワード)。
 // クライアントとサーバーの両方から使う純粋関数。ネットワークや React には触れない。
-import type { RangeMeters } from './api-types';
+import { DEFAULT_RANGE_METERS, RANGE_METERS, type RangeMeters } from './api-types';
+import { BUDGET_LIMIT_OPTIONS } from './budget';
 
 export type SearchFlagKey = string;
 
@@ -207,17 +208,77 @@ export type UnknownCondition = 'range' | 'budget' | 'area';
 
 export type RestoredConditions = RouteConditions & { unknown: UnknownCondition[] };
 
+/** エリアのコードの形(ホットペッパーの Z011、Y055、X150 など) */
+const AREA_CODE_PATTERN = /^[A-Za-z0-9]{1,10}$/;
+
 /** ホームから検索結果を開くときのルートのパラメータ。現在地で探すときは coords を渡す */
 export function conditionsToRoute(
-  _conditions: RouteConditions,
-  _extra: { label: string; coords?: { lat: number; lng: number } },
+  conditions: RouteConditions,
+  extra: { label: string; coords?: { lat: number; lng: number } },
 ): Record<string, string> {
-  throw new Error('not implemented');
+  const place: Record<string, string> =
+    conditions.mode === 'current'
+      ? {
+          ...(extra.coords
+            ? { lat: String(extra.coords.lat), lng: String(extra.coords.lng) }
+            : {}),
+          range: String(conditions.range),
+        }
+      : {
+          ...(conditions.largeArea ? { large_area: conditions.largeArea } : {}),
+          ...(conditions.middleArea ? { middle_area: conditions.middleArea } : {}),
+          ...(conditions.smallArea ? { small_area: conditions.smallArea } : {}),
+        };
+  return {
+    ...place,
+    label: extra.label,
+    ...(conditions.budgetLimit === null ? {} : { budget: String(conditions.budgetLimit) }),
+    ...filtersToRoute(conditions.filters),
+  };
 }
 
 /** 検索結果のルートのパラメータから条件を復元する。場所がまったくなければ undefined */
 export function conditionsFromRoute(
-  _params: Record<string, string | undefined>,
+  params: Record<string, string | undefined>,
 ): RestoredConditions | undefined {
-  throw new Error('not implemented');
+  const unknown: UnknownCondition[] = [];
+  const isCurrent = Boolean(params.lat && params.lng);
+  const isArea = !isCurrent && Boolean(params.middle_area || params.large_area);
+  if (!isCurrent && !isArea) return undefined;
+
+  let range: RangeMeters = DEFAULT_RANGE_METERS;
+  if (isCurrent) {
+    const value = (RANGE_METERS as readonly number[]).find((m) => String(m) === params.range);
+    if (value === undefined) unknown.push('range');
+    else range = value as RangeMeters;
+  }
+
+  let budgetLimit: number | null = null;
+  if (params.budget !== undefined && params.budget !== '') {
+    const value = (BUDGET_LIMIT_OPTIONS as readonly number[]).find((y) => String(y) === params.budget);
+    if (value === undefined) unknown.push('budget');
+    else budgetLimit = value;
+  }
+
+  const restored: RestoredConditions = {
+    mode: isCurrent ? 'current' : 'area',
+    range,
+    budgetLimit,
+    filters: filtersFromRoute(params),
+    unknown,
+  };
+
+  if (isArea) {
+    const valid = (code: string | undefined) => code !== undefined && AREA_CODE_PATTERN.test(code);
+    if (valid(params.large_area) && valid(params.middle_area)) {
+      restored.largeArea = params.large_area;
+      restored.middleArea = params.middle_area;
+      // 小エリアの形が正しくないときは、中エリア全体として復元する
+      restored.smallArea = valid(params.small_area) ? params.small_area : undefined;
+      if (params.small_area && restored.smallArea === undefined) unknown.push('area');
+    } else {
+      unknown.push('area');
+    }
+  }
+  return restored;
 }
