@@ -13,10 +13,13 @@ import { BRAND_NAMES } from './dictionary';
 
 export function ChainRuleSections({
   rule,
+  disabled = false,
   onEnabledChange,
 }: {
   /** まだ一度もオンにしていなければ undefined */
   rule: ChainRule | undefined;
+  /** 端末からルールを読み込むまでは操作できないようにする */
+  disabled?: boolean;
   onEnabledChange: (enabled: boolean) => void;
 }) {
   const router = useRouter();
@@ -38,6 +41,7 @@ export function ChainRuleSections({
           label="チェーン店を除外する"
           detail={rule ? chainRuleSummary(rule) : undefined}
           value={rule?.enabled ?? false}
+          disabled={disabled}
           onValueChange={onEnabledChange}
         />
         <NavigationRow

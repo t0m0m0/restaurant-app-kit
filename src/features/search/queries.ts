@@ -158,9 +158,10 @@ export function useAreas(level: AreaLevel, parentCode?: string) {
   });
 }
 
-/** ジャンル、クレジットカード、特集のマスタ */
-export function useMasters(kind: MasterKind) {
+/** ジャンル、クレジットカード、特集のマスタ。enabled が false の間は取りにいかない */
+export function useMasters(kind: MasterKind, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['masters', kind],
     queryFn: ({ signal }) =>
       getJson<MastersResponse>('/api/masters', new URLSearchParams({ kind }), signal),

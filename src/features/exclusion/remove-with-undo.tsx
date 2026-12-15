@@ -17,7 +17,8 @@ function ruleName(rule: KeywordRule | ShopIdRule): string {
   return rule.type === 'keyword' ? `キーワード「${rule.value}」` : `「${ruleTitle(rule)}」`;
 }
 
-export function useRemoveWithUndo() {
+/** bottomOffset: 画面の下に固定したボタンの高さ。取り消しのバーをその上に出す */
+export function useRemoveWithUndo({ bottomOffset = 0 }: { bottomOffset?: number } = {}) {
   const { rules, removeRule, insertRule } = useExclusionRules();
   const [removed, setRemoved] = useState<Removed | null>(null);
 
@@ -35,6 +36,7 @@ export function useRemoveWithUndo() {
     <UndoBar
       // 続けて削除したときも、新しいバーとして読み上げる
       key={pending.rule.id}
+      bottomOffset={bottomOffset}
       message={`${ruleName(pending.rule)}を削除しました`}
       onUndo={() => {
         insertRule(pending.rule, pending.precedingIds);
