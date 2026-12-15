@@ -53,8 +53,19 @@ export default function EditConditionsScreen() {
     // エリアの名前を引き終えたときに一度だけ入れる
   }, [restored.status]);
 
+  // 閉じたかどうか。現在地を取っている間にキャンセルや戻る操作で閉じたら、取り終えても一覧を開かない
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
   /** 新しい検索の一覧を開き、この画面と元の一覧を履歴から外す。戻ると検索画面に戻る */
   function openResults(next: Record<string, string>) {
+    // 閉じたあとや、エリアなどの選択の画面を開いている間に現在地が取れたときは、履歴を変えない
+    if (closed.current || !navigation.isFocused()) return;
     searched.current = true;
     const state = navigation.getState();
     if (!state) {
