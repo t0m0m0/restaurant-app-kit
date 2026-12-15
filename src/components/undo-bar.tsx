@@ -4,6 +4,7 @@
 // - スクリーンリーダーがオンのとき(iOS と Android)
 // - バーにポインターが乗っているとき、バーのボタンにフォーカスがあるとき(主に Web)
 // 時間を止めたあとに再開したときは、また autoHideMs だけ出す
+// 新しい操作のバーを出すときは、呼ぶ側で操作ごとに key を変えて作り直す(文言が同じでも時間を数え直すため)
 // Paper の action と閉じるアイコンは高さが 38 と 40 で、タップ領域の 48 に届かないので、中身はこちらで組む
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, Platform, useWindowDimensions, View } from 'react-native';

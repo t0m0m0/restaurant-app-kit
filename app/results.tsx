@@ -550,6 +550,8 @@ export default function ResultsScreen() {
       />
       {undo ? (
         <UndoBar
+          // 同じ店名の店を続けて除外したときも、新しいバーとして時間を数え直し、読み上げ直す
+          key={undo.ruleId}
           message={`「${undo.name}」を除外しました`}
           onUndo={() => {
             removeRule(undo.ruleId);
