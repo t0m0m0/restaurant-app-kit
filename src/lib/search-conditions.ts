@@ -1,5 +1,6 @@
 // 検索の絞り込み条件(ジャンル、こだわり、宴会の人数、クレジットカード、特集、キーワード)。
 // クライアントとサーバーの両方から使う純粋関数。ネットワークや React には触れない。
+import type { RangeMeters } from './api-types';
 
 export type SearchFlagKey = string;
 
@@ -185,4 +186,38 @@ export function countFilters(filters: SearchFilters): number {
     (filters.partyCapacity !== null ? 1 : 0) +
     (filters.keyword.trim() !== '' ? 1 : 0)
   );
+}
+
+/** 検索結果のルートに入れる、場所と予算と絞り込みの条件(フェーズ14)。現在地の座標と除外ルールは含めない */
+export type RouteConditions = {
+  mode: 'current' | 'area';
+  /** 現在地からの距離(メートル)。エリアで探すときも、フォームの値として持つ */
+  range: RangeMeters;
+  largeArea?: string;
+  middleArea?: string;
+  /** 任意。指定しなければ中エリア全体 */
+  smallArea?: string;
+  /** 予算の上限(円)。null は指定なし */
+  budgetLimit: number | null;
+  filters: SearchFilters;
+};
+
+/** 復元できなかった項目。決めた値(距離は1km、予算は指定なし、エリアは未選択)に戻してある */
+export type UnknownCondition = 'range' | 'budget' | 'area';
+
+export type RestoredConditions = RouteConditions & { unknown: UnknownCondition[] };
+
+/** ホームから検索結果を開くときのルートのパラメータ。現在地で探すときは coords を渡す */
+export function conditionsToRoute(
+  _conditions: RouteConditions,
+  _extra: { label: string; coords?: { lat: number; lng: number } },
+): Record<string, string> {
+  throw new Error('not implemented');
+}
+
+/** 検索結果のルートのパラメータから条件を復元する。場所がまったくなければ undefined */
+export function conditionsFromRoute(
+  _params: Record<string, string | undefined>,
+): RestoredConditions | undefined {
+  throw new Error('not implemented');
 }
