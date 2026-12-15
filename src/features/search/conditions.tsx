@@ -31,6 +31,8 @@ type Actions = {
   /** 指定した項目だけを変える */
   updateFilters: (patch: Partial<SearchFilters>) => void;
   clearFilters: () => void;
+  /** すべての条件を入れ替える(条件の変更の画面で、一覧の条件を入れ、閉じたら元に戻す) */
+  replaceAll: (conditions: SearchConditions) => void;
 };
 
 const Context = createContext<(SearchConditions & Actions) | null>(null);
@@ -65,11 +67,25 @@ export function SearchConditionsProvider({ children }: { children: ReactNode }) 
       updateFilters: (patch: Partial<SearchFilters>) =>
         setState((s) => ({ ...s, filters: { ...s.filters, ...patch } })),
       clearFilters: () => setState((s) => ({ ...s, filters: EMPTY_FILTERS })),
+      replaceAll: (conditions: SearchConditions) => setState(conditions),
     }),
     [state],
   );
 
   return <Context value={value}>{children}</Context>;
+}
+
+/** 条件の値だけを取り出す(操作の関数を除く) */
+export function pickConditions(c: SearchConditions): SearchConditions {
+  return {
+    mode: c.mode,
+    range: c.range,
+    largeArea: c.largeArea,
+    middleArea: c.middleArea,
+    smallArea: c.smallArea,
+    budgetLimit: c.budgetLimit,
+    filters: c.filters,
+  };
 }
 
 export function useSearchConditions() {

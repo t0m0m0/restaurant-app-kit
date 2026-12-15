@@ -2,7 +2,7 @@
 // ホームと、検索結果から開く条件の変更の画面(フェーズ14)で同じものを使う。
 // 「この条件で探す」のボタンは画面の下に固定するので、ここには入れない(bottom-action.tsx)
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DropdownRow } from '@/components/dropdown-row';
@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { HomeExclusions } from '@/features/exclusion/home-exclusions';
 import { RANGE_METERS } from '@/lib/api-types';
 import { BUDGET_LIMIT_OPTIONS } from '@/lib/budget';
-import { summarizeConditions, type MasterNames } from '@/lib/condition-summary';
+import { summarizeConditions } from '@/lib/condition-summary';
 import type { KeywordRule } from '@/lib/exclusion';
 import { MAX_KEYWORD_LENGTH } from '@/lib/search-conditions';
 import { spacing } from '@/theme';
@@ -20,7 +20,7 @@ import { spacing } from '@/theme';
 import { AreaDropdowns } from './area-dropdowns';
 import { useSearchConditions, type PlaceMode } from './conditions';
 import { formatBudgetLimit, formatRange } from './format';
-import { useMasters } from './queries';
+import { useMasterNames } from './master-names';
 
 const modeChoices = [
   { key: 'current', label: '現在地の近く', value: 'current' as PlaceMode },
@@ -89,25 +89,12 @@ function PlaceAndBudget({ onModeChange }: { onModeChange?: (mode: PlaceMode) => 
   );
 }
 
-/** 要約に使うマスタの名前。選んでいる種類のマスタだけを取る(取れていなければ件数で出る) */
-function useMasterNames(enabled: { genre: boolean }): MasterNames {
-  const genre = useMasters('genre', enabled.genre);
-  return useMemo(
-    () => ({
-      genre: genre.data
-        ? Object.fromEntries(genre.data.items.map((item) => [item.code, item.name]))
-        : undefined,
-    }),
-    [genre.data],
-  );
-}
-
 /** キーワード(絞り込み)、ジャンル、こだわりを1つの開閉する行にまとめる。閉じていても検索に使う */
 function MoreFilters() {
   const router = useRouter();
   const { filters, updateFilters } = useSearchConditions();
   const [open, setOpen] = useState(false);
-  const names = useMasterNames({ genre: filters.genres.length > 0 });
+  const names = useMasterNames(filters);
   // 予算は「場所と予算」にあるので要約に入れない
   const summary = summarizeConditions({ budgetLimit: null, filters }, { includeBudget: false, names });
   const label = summary === '' ? '店名・ジャンル・こだわり' : summary;
