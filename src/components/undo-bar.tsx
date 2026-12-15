@@ -23,8 +23,8 @@ import {
 
 import { ThemedText } from './themed-text';
 
-/** バーを出しておく時間。Material 3 のスナックバーの目安(4〜10秒)の長いほう */
-const autoHideMs = 10_000;
+/** バーを出しておく時間。Material 3 のスナックバーの目安(4〜10秒)の中で、Paper の既定(DURATION_MEDIUM)と同じ */
+const autoHideMs = 7_000;
 
 /** スクリーンリーダーがオンか。Web の react-native-web は常に true を返すので、Web では見ない */
 function useScreenReaderEnabled(): boolean {
