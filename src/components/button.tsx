@@ -1,13 +1,14 @@
 // ボタン(Material 3 の Common button)。見た目は React Native Paper の Button にそろえ、作りは Pressable にしている。
 // Paper の Button は文言を1行に固定するので、文字を大きくしたときに「ホットペッパーで予約する」が切れるため。
-// primary は塗り(Filled)、secondary は控えめな塗り(Tonal)、destructive は枠線とエラーの色(Outlined)
+// primary は塗り(Filled)、secondary は控えめな塗り(Tonal)、outlined は枠線と朱の文字(Outlined)、
+// destructive は枠線とエラーの色(Outlined)
 import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
 import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
-type Variant = 'primary' | 'secondary' | 'destructive';
+type Variant = 'primary' | 'secondary' | 'outlined' | 'destructive';
 
 function variantColors(colors: Colors, variant: Variant) {
   switch (variant) {
@@ -19,6 +20,8 @@ function variantColors(colors: Colors, variant: Variant) {
         color: colors.onSecondaryContainer,
         borderColor: 'transparent',
       };
+    case 'outlined':
+      return { backgroundColor: 'transparent', color: colors.tint, borderColor: colors.tint };
     case 'destructive':
       return { backgroundColor: 'transparent', color: colors.error, borderColor: colors.outline };
   }

@@ -22,6 +22,7 @@ export type PageName =
   | 'filters/[kind]'
   | 'filters/flags'
   | 'results'
+  | 'edit-conditions'
   | 'shop/[id]'
   | 'exclusions/index'
   | 'exclusions/[rule]'
@@ -55,6 +56,7 @@ export const PAGES: Record<PageName, Page> = {
   'filters/[kind]': { title: '絞り込み', index: false },
   'filters/flags': { title: 'こだわり', index: false },
   results: { title: '検索結果', index: false },
+  'edit-conditions': { title: '条件を変更', index: false },
   'shop/[id]': { title: '店舗詳細', index: false },
   'exclusions/index': { title: '除外の内訳', index: false },
   'exclusions/[rule]': { title: '除外した店', index: false },

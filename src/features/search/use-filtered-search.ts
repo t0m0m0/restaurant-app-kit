@@ -16,6 +16,8 @@ export type SearchRouteParams = {
   lat?: string;
   lng?: string;
   range?: string;
+  /** エリアで探したときの大エリア(フェーズ14。条件の変更でエリアを復元するのに使う) */
+  large_area?: string;
   middle_area?: string;
   small_area?: string;
   label?: string;
@@ -61,6 +63,7 @@ export function searchParamsForRoute(params: SearchRouteParams): Record<string, 
     'lat',
     'lng',
     'range',
+    'large_area',
     'middle_area',
     'small_area',
     'label',

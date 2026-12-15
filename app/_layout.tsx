@@ -78,6 +78,7 @@ export default function RootLayout() {
                     <Stack.Screen name="filters/[kind]" options={{ title: PAGES['filters/[kind]'].title }} />
                     <Stack.Screen name="filters/flags" options={{ title: PAGES['filters/flags'].title }} />
                     <Stack.Screen name="results" options={{ title: PAGES['results'].title }} />
+                    <Stack.Screen name="edit-conditions" options={{ title: PAGES['edit-conditions'].title }} />
                     <Stack.Screen name="shop/[id]" options={{ title: PAGES['shop/[id]'].title }} />
                     <Stack.Screen name="exclusions/index" options={{ title: PAGES['exclusions/index'].title }} />
                     <Stack.Screen name="exclusions/[rule]" options={{ title: PAGES['exclusions/[rule]'].title }} />
