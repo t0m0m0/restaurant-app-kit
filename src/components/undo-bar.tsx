@@ -1,8 +1,13 @@
 // 操作の直後に出す「取り消す」のバー。React Native Paper の Snackbar を使う。
-// 時間では消さない(読み上げや操作に時間がかかる人のため)。閉じるボタンか、次の操作で消える。
+// しばらく(autoHideMs)たつと自然に消える。閉じるボタンでもすぐ消せる。
+// 読み上げや操作に時間がかかる人のため、次のあいだは時間を止めて出したままにする。
+// - スクリーンリーダーがオンのとき(iOS と Android)
+// - バーにポインターが乗っているとき、バーのボタンにフォーカスがあるとき(主に Web)
+// 時間を止めたあとに再開したときは、また autoHideMs だけ出す
+// 新しい操作のバーを出すときは、呼ぶ側で操作ごとに key を変えて作り直す(文言が同じでも時間を数え直すため)
 // Paper の action と閉じるアイコンは高さが 38 と 40 で、タップ領域の 48 に届かないので、中身はこちらで組む
-import { useEffect } from 'react';
-import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { AccessibilityInfo, Platform, useWindowDimensions, View } from 'react-native';
 import { Button, IconButton, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,6 +22,27 @@ import {
 } from '@/theme';
 
 import { ThemedText } from './themed-text';
+
+/** バーを出しておく時間。Material 3 のスナックバーの目安(4〜10秒)の長いほう */
+const autoHideMs = 10_000;
+
+/** スクリーンリーダーがオンか。Web の react-native-web は常に true を返すので、Web では見ない */
+function useScreenReaderEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (active) setEnabled(on);
+    });
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setEnabled);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
+}
 
 export function UndoBar({
   message,
@@ -43,6 +69,18 @@ export function UndoBar({
     AccessibilityInfo.announceForAccessibility(`${message}。取り消すこともできます`);
   }, [message]);
 
+  const screenReader = useScreenReaderEnabled();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = screenReader || hovered || focused;
+  // onClose は呼ぶ側で毎回作り直されるので、タイマーの依存に入れない
+  const hide = useEffectEvent(onClose);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(hide, autoHideMs);
+    return () => clearTimeout(timer);
+  }, [paused, message]);
+
   return (
     <Snackbar
       visible
@@ -59,6 +97,10 @@ export function UndoBar({
       contentStyle={{ marginLeft: spacing.md, marginRight: spacing.xs, marginVertical: spacing.xs }}
     >
       <View
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         style={{
           flexDirection: stacked ? 'column' : 'row',
           alignItems: stacked ? 'stretch' : 'center',
