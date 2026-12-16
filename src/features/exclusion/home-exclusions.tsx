@@ -1,15 +1,17 @@
-// ホームの「検索から外すお店」(フェーズ13)。除外ルールの画面を開かずに、チェーン店のオンオフと
-// キーワードの追加・削除ができる。保存は除外ルールの画面と同じ処理(rules-context、keyword-adder)を使う。
+// ホームの「検索から外すお店」(フェーズ13、15)。除外の設定はここだけでする。
+// チェーン店のオンオフ、キーワードの追加と削除をここでし、ブランド辞書と除外した店の一覧はここから開く。
+// 条件の変更の画面(フェーズ14)も同じフォームを使う。
 // 削除のあとの「取り消す」のバーは、画面が出す(useRemoveWithUndo の undoBar)
 import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { DisclosureRow, Section, ToggleRow } from '@/components/grouped-list';
+import { DisclosureRow, NavigationRow, Section, ToggleRow } from '@/components/grouped-list';
 import { Icon } from '@/components/icon';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { BRAND_NAMES } from '@/features/chain/dictionary';
 import type { KeywordRule } from '@/lib/exclusion';
 import { minTouchSize, radius, spacing, useColors } from '@/theme';
 
@@ -98,8 +100,9 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
   const [adding, setAdding] = useState(false);
   const addRow = useRef<ComponentRef<typeof View>>(null);
   const chainOn = rules.some((r) => r.type === 'chain' && r.enabled);
-  // 追加した順(ルールの順)。除外ルールの画面は新しい順だが、ここは並びが動かないほうが見やすい
+  // 追加した順(ルールの順)。チップは並びが動かないほうが見やすい
   const keywords = rules.filter((r): r is KeywordRule => r.type === 'keyword');
+  const shopCount = rules.filter((r) => r.type === 'shop_id').length;
 
   return (
     <View style={{ gap: spacing.sm }}>
@@ -122,6 +125,13 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
           // 端末から読み込む前に押すと、保存してあるルールの状態がわからないので待つ
           disabled={!loaded}
           onValueChange={setChainEnabled}
+        />
+        {/* オフのときも出す。辞書を見てからオンにできるように */}
+        <NavigationRow
+          label="チェーン店の一覧"
+          value={`${BRAND_NAMES.length}ブランド`}
+          accessibilityHint="チェーン店とするブランドの一覧を開きます"
+          onPress={() => router.push('/rules/brand-dictionary')}
         />
         <View>
           <DisclosureRow
@@ -162,30 +172,19 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
             </View>
           ) : null}
         </View>
+        {/* 0件のときも出す。除外した店をどこで見るかを伝えるため */}
+        <NavigationRow
+          label="除外した店"
+          value={shopCount === 0 ? 'なし' : `${shopCount}件`}
+          accessibilityHint="除外した店の一覧を開きます"
+          onPress={() => router.push('/rules/shops')}
+        />
       </Section>
       <KeywordChips
         rules={keywords}
         onRemove={onRemoveKeyword}
         onEmptied={() => addRow.current?.focus()}
       />
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="除外ルールを管理"
-        accessibilityHint="登録した店、キーワード、チェーン店の一覧を管理します"
-        onPress={() => router.push('/rules')}
-        style={({ pressed }) => ({
-          minHeight: minTouchSize,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: spacing.md,
-          gap: spacing.sm,
-          borderRadius: radius.md,
-          backgroundColor: pressed ? colors.placeholder : undefined,
-        })}
-      >
-        <ThemedText style={{ flex: 1, color: colors.tint }}>除外ルールを管理</ThemedText>
-        <Icon name="chevron" color={colors.tint} />
-      </Pressable>
     </View>
   );
 }

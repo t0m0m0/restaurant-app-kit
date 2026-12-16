@@ -291,7 +291,7 @@ export default function ResultsScreen() {
 
   const header = (
     <Stack.Screen
-      // 除外ルールへの入口は一覧の上に置く。ヘッダーに置くと、文字が大きいときに題名が切れる
+      // 条件の変更と除外の内訳への入口は一覧の上に置く。ヘッダーに置くと、文字が大きいときに題名が切れる
       options={{ title: params.label ?? '検索結果' }}
     />
   );
@@ -447,20 +447,16 @@ export default function ResultsScreen() {
                 {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
               </ThemedText>
             ) : null}
-            <Section>
-              {breakdown.total > 0 ? (
+            {/* 除外を変えるのは「条件を変更」(ホームと同じフォーム)か、この内訳から(フェーズ15) */}
+            {breakdown.total > 0 ? (
+              <Section>
                 <NavigationRow
                   label={`除外した${breakdown.total}件の内訳`}
                   accessibilityHint="どの除外ルールで外したかを開きます"
                   onPress={openBreakdown}
                 />
-              ) : null}
-              <NavigationRow
-                label="除外ルール"
-                accessibilityHint="除外ルールの管理画面を開きます"
-                onPress={() => router.push('/rules')}
-              />
-            </Section>
+              </Section>
+            ) : null}
             {process.env.EXPO_OS === 'web' ? null : (
               <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             )}

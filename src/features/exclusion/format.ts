@@ -26,11 +26,6 @@ export function ruleKind(rule: ExclusionRule): string {
   }
 }
 
-/** チェーン除外のルールの中身の要約 */
-export function chainRuleSummary(_rule: Extract<ExclusionRule, { type: 'chain' }>): string {
-  return 'チェーン店の一覧にあるブランド';
-}
-
 /** チェーンの判定の理由。除外の内訳で、店ごとに出す */
 export function chainReason(judgement: ChainJudgement): string | undefined {
   switch (judgement.reason) {
