@@ -168,9 +168,6 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
         onRemove={onRemoveKeyword}
         onEmptied={() => addRow.current?.focus()}
       />
-      <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
-        除外設定は次の検索にも使います。
-      </ThemedText>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="除外ルールを管理"
