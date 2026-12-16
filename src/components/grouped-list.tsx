@@ -1,5 +1,5 @@
 // 設定画面のような、グループ化した行のリスト。検索条件の入力に使う
-import { Children, Fragment, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Children, Fragment, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/theme';
@@ -109,8 +109,15 @@ export function NavigationRow({
   // 文字が大きいときは、ラベルを1行に置き、値をその下に左寄せで出す。
   // 横に並べたままだと値の欄が細くなり、「1km」が「1」と「km」に割れる
   const { width, fontScale } = useWindowDimensions();
+  // Web はサーバーで描いた HTML(画面の幅を 0 として描く)を引き継ぐので、画面に出るまでは積まない。
+  // 最初から幅で分けると、サーバーの「積む」形の style がブラウザに残り、広い画面でも値がラベルの下に出る
+  // (React の hydration は食い違った style を直さない。src/components/bottom-action.tsx と同じ)
+  const [mounted, setMounted] = useState(process.env.EXPO_OS !== 'web');
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   // 値がない行は、縦に積んでもシェブロンだけの2行目ができるので積まない
-  const stacked = width / fontScale < stackBelowWidth && shown !== '';
+  const stacked = mounted && width / fontScale < stackBelowWidth && shown !== '';
   const colors = useColors();
   if (detail !== undefined) {
     return (
