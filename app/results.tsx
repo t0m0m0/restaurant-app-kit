@@ -19,6 +19,7 @@ import { UndoBar } from '@/components/undo-bar';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { errorMessage } from '@/features/search/api';
 import { formatBudgetLimit } from '@/features/search/format';
+import { useMasterNames } from '@/features/search/master-names';
 import {
   searchParamsForRoute,
   useFilteredSearch,
@@ -26,8 +27,8 @@ import {
 } from '@/features/search/use-filtered-search';
 import { budgetLabel, shopSubtitle } from '@/features/shop/format';
 import { distanceToShop, formatDistance, type DistanceLabel, type LatLng } from '@/lib/distance';
+import { summarizeConditions } from '@/lib/condition-summary';
 import { createShopIdRule } from '@/lib/exclusion';
-import { countFilters } from '@/lib/search-conditions';
 import type { Shop } from '@/lib/shop';
 import { pageMetadata } from '@/lib/seo';
 import {
@@ -256,6 +257,9 @@ export default function ResultsScreen() {
   } = query;
 
   const routeParams = searchParamsForRoute(params);
+  const names = useMasterNames(filters);
+  // 一覧の上に出す、予算と絞り込みの要約(4項目まで)
+  const summary = summarizeConditions({ budgetLimit, filters }, { includeBudget: true, names, maxItems: 4 });
   // 広い画面ではカードを2列に並べる。文字が大きいときは列が細くなりすぎるので、文字の幅で見た画面幅で決める
   const { width, fontScale } = useWindowDimensions();
   const columns = width / fontScale >= twoColumnMinWidth ? 2 : 1;
@@ -271,6 +275,11 @@ export default function ResultsScreen() {
     setUndo({ ruleId: rule.id, name: shop.name });
   }
 
+  /** 条件の変更を開く。表示している一覧のルートの条件を渡す(ブラウザの戻る・進むで別の検索に戻ったあとも) */
+  function openEditConditions() {
+    router.push({ pathname: '/edit-conditions', params: routeParams });
+  }
+
   /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でルールを外せる */
   function openBreakdown() {
     router.push({ pathname: '/exclusions', params: routeParams });
@@ -282,7 +291,7 @@ export default function ResultsScreen() {
 
   const header = (
     <Stack.Screen
-      // 除外ルールへの入口は一覧の上に置く。ヘッダーに置くと、文字が大きいときに題名が切れる
+      // 条件の変更と除外の内訳への入口は一覧の上に置く。ヘッダーに置くと、文字が大きいときに題名が切れる
       options={{ title: params.label ?? '検索結果' }}
     />
   );
@@ -396,49 +405,58 @@ export default function ResultsScreen() {
           />
         )}
         ListHeaderComponent={
-          <View style={{ padding: spacing.md, gap: spacing.sm }} accessibilityLiveRegion="polite">
-            {/* 件数を大きく出して一覧の入口にする。朱はここだけに使う。
-              画面の見出しは題名なので、ここは見出しにせず、1つの文として読む */}
+          <View style={{ padding: spacing.md, gap: spacing.sm }}>
+            {/* 件数を大きく出して一覧の入口にする。朱はここだけに使う。横に「条件を変更」を置き、
+              文字が大きくて並ばないときは次の行に折り返す。画面の見出しは題名なので、件数は見出しにしない */}
             <View
-              accessible
-              accessibilityLabel={`${kept.length}件。全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
-              style={{ gap: spacing.xs }}
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                columnGap: spacing.md,
+                rowGap: spacing.sm,
+              }}
             >
               <ThemedText
                 variant="title"
+                accessibilityLiveRegion="polite"
+                accessibilityLabel={`候補${kept.length}件`}
                 style={{ color: colors.tint, fontVariant: ['tabular-nums'] }}
               >
-                {`${kept.length.toLocaleString('ja-JP')}件`}
+                {`候補 ${kept.length.toLocaleString('ja-JP')}件`}
               </ThemedText>
-              <ThemedText variant="footnote" style={{ fontVariant: ['tabular-nums'] }}>
-                {`全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
-              </ThemedText>
+              <Button
+                title="条件を変更"
+                variant="outlined"
+                accessibilityHint="この検索の条件を変えて、探し直します"
+                onPress={openEditConditions}
+              />
             </View>
-            {countFilters(filters) > 0 ? (
-              <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
-                {`絞り込み ${countFilters(filters)}件を指定しています`}
+            {/* 指定した予算と絞り込みの要約。場所と距離は題名にあるので入れない */}
+            {summary !== '' ? (
+              <ThemedText variant="subhead" style={{ color: colors.label }}>
+                {summary}
               </ThemedText>
             ) : null}
+            <ThemedText variant="footnote" style={{ fontVariant: ['tabular-nums'] }}>
+              {`全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
+            </ThemedText>
             {budgetLimit !== null ? (
               <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
                 {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
               </ThemedText>
             ) : null}
-            <Section>
-              {breakdown.total > 0 ? (
+            {/* 除外を変えるのは「条件を変更」(ホームと同じフォーム)か、この内訳から(フェーズ15) */}
+            {breakdown.total > 0 ? (
+              <Section>
                 <NavigationRow
-                  label={`${breakdown.total}件を除外しました`}
-                  value="内訳"
-                  accessibilityHint="除外の内訳を開きます"
+                  label={`除外した${breakdown.total}件の内訳`}
+                  accessibilityHint="どの除外ルールで外したかを開きます"
                   onPress={openBreakdown}
                 />
-              ) : null}
-              <NavigationRow
-                label="除外ルール"
-                accessibilityHint="除外ルールの管理画面を開きます"
-                onPress={() => router.push('/rules')}
-              />
-            </Section>
+              </Section>
+            ) : null}
             {process.env.EXPO_OS === 'web' ? null : (
               <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
             )}
@@ -463,14 +481,14 @@ export default function ResultsScreen() {
                 ? '続きを読み込む'
                 : breakdown.total > 0
                   ? '除外の内訳を見る'
-                  : '条件を変える'
+                  : '条件を変更'
             }
             onAction={
               hasNextPage
                 ? () => fetchNextPage()
                 : breakdown.total > 0
                   ? openBreakdown
-                  : () => router.back()
+                  : openEditConditions
             }
           />
         }
@@ -481,6 +499,8 @@ export default function ResultsScreen() {
       />
       {undo ? (
         <UndoBar
+          // 同じ店名の店を続けて除外したときも、新しいバーとして時間を数え直し、読み上げ直す
+          key={undo.ruleId}
           message={`「${undo.name}」を除外しました`}
           onUndo={() => {
             removeRule(undo.ruleId);

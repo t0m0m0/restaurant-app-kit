@@ -143,7 +143,8 @@ export function useShop(id: string | undefined) {
   };
 }
 
-export function useAreas(level: AreaLevel, parentCode?: string) {
+/** エリアマスタ。enabled が false の間は取りにいかない(条件の変更でエリアの名前を引くとき) */
+export function useAreas(level: AreaLevel, parentCode?: string, enabled = true) {
   return useQuery({
     queryKey: ['areas', level, parentCode ?? null],
     queryFn: ({ signal }) => {
@@ -152,15 +153,16 @@ export function useAreas(level: AreaLevel, parentCode?: string) {
       if (level === 'small' && parentCode) params.set('middle_area', parentCode);
       return getJson<AreasResponse>('/api/areas', params, signal);
     },
-    enabled: level === 'large' || parentCode !== undefined,
+    enabled: enabled && (level === 'large' || parentCode !== undefined),
     // エリアマスタは変わりにくいので長めに使い回す(24時間以内)
     staleTime: 1000 * 60 * 60,
   });
 }
 
-/** ジャンル、クレジットカード、特集のマスタ */
-export function useMasters(kind: MasterKind) {
+/** ジャンル、クレジットカード、特集のマスタ。enabled が false の間は取りにいかない */
+export function useMasters(kind: MasterKind, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['masters', kind],
     queryFn: ({ signal }) =>
       getJson<MastersResponse>('/api/masters', new URLSearchParams({ kind }), signal),

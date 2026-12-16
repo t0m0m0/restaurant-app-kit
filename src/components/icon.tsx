@@ -14,6 +14,9 @@ const ICONS = {
   close: 'close',
   hide: 'eye-off-outline',
   trash: 'delete-outline',
+  plus: 'plus',
+  minus: 'minus',
+  info: 'information-outline',
 } as const;
 
 export type IconName = keyof typeof ICONS;

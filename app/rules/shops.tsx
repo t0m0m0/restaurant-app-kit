@@ -1,4 +1,4 @@
-// 除外した店の全件。除外ルールの画面には新しい数件しか出さないので、残りはここで見る。
+// 除外した店の全件。ホームの「除外した店」の行から開く(フェーズ15)。
 // 削除は各行でする。店舗データは出さないのでクレジットも出さない
 import { ScrollView, View } from 'react-native';
 
@@ -41,8 +41,13 @@ export default function ShopRulesScreen() {
         ) : null}
         <Section title={`${shops.length}件(新しい順)`}>
           {shops.length === 0 ? (
-            <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs }}>
+            <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs, gap: spacing.xs }}>
               <ThemedText variant="subhead">まだありません</ThemedText>
+              <ThemedText variant="footnote">
+                {process.env.EXPO_OS === 'web'
+                  ? '検索結果の「除外」ボタンか、店舗詳細の「この店を除外」で外せます。'
+                  : '検索結果で店を左にスワイプするか、店舗詳細の「この店を除外」で外せます。'}
+              </ThemedText>
             </View>
           ) : null}
           {shops.map((rule) => (

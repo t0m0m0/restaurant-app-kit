@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -27,7 +27,19 @@ const AREA_LABELS: Record<AreaLevel, string> = {
   small: '小エリア',
 };
 
-export function AreaDropdowns() {
+/**
+ * エリアの段階選択(大エリア → 中エリア → 小エリア)。before と after に渡した行と一緒に、1つのグループに並べる
+ * (ホームの「場所と予算」で、探す場所と予算の行の間に置くため)
+ */
+export function AreaDropdowns({
+  title,
+  before = [],
+  after = [],
+}: {
+  title?: string;
+  before?: ReactNode[];
+  after?: ReactNode[];
+}) {
   const { largeArea, middleArea, smallArea, setLargeArea, setMiddleArea, setSmallArea } =
     useSearchConditions();
   const [openLevel, setOpenLevel] = useState<AreaLevel>();
@@ -37,7 +49,8 @@ export function AreaDropdowns() {
   }
 
   return (
-    <Section title="エリア">
+    <Section title={title}>
+      {before}
       <AreaDropdown
         level="large"
         selected={largeArea}
@@ -73,6 +86,7 @@ export function AreaDropdowns() {
           setOpenLevel(undefined);
         }}
       />
+      {after}
     </Section>
   );
 }

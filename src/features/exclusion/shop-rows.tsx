@@ -1,12 +1,8 @@
-// 除外した店のルールの行。除外ルールの画面(先頭の数件)と、除外した店の一覧の画面(全件)で使う
+// 除外した店のルールの行。除外した店の一覧の画面で使う
 import { DeleteRow } from '@/components/grouped-list';
 import { ruleTitle } from '@/features/exclusion/format';
-import { KEYWORD_PREVIEW_COUNT } from '@/features/exclusion/keyword-rows';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
 import type { ExclusionRule } from '@/lib/exclusion';
-
-/** 除外ルールの画面に出す、除外した店の数。キーワードと同じ数にそろえる */
-export const SHOP_PREVIEW_COUNT = KEYWORD_PREVIEW_COUNT;
 
 type ShopRule = Extract<ExclusionRule, { type: 'shop_id' }>;
 
