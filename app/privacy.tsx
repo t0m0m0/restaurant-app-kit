@@ -16,7 +16,7 @@ import { pageMetadata } from '@/lib/seo';
 import { readableContent, spacing, useScrollBottomInset } from '@/theme';
 
 /** このポリシーを定めた日。内容を変えたら更新する */
-const EFFECTIVE_DATE = '2026年12月7日';
+const EFFECTIVE_DATE = '2026年12月17日';
 
 // Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
 export function generateMetadata() {
@@ -92,6 +92,7 @@ export default function PrivacyScreen() {
           items={[
             '店の写真は、ホットペッパーグルメの画像サーバーから端末が直接読み込みます。',
             `「ホットペッパーで予約する」ボタンは、ホットペッパーグルメの店舗ページを開きます。アフィリエイトリンクにしているときは、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})を経由して開き、その事業者が予約の成立を確かめるために Cookie などを使うことがあります。`,
+            '店舗詳細の「Google マップで見る」ボタンは、店名と住所(住所がない店では緯度と経度)を入れた Google マップの検索を開きます。このとき、Google にその店名と住所が届きます。運営者から Google に、位置情報、検索の条件、除外ルールは送りません。',
             `アフィリエイトリンクにしているときは、検索画面の下にバナー広告を出します。バナーの画像は、アフィリエイトの事業者(${AFFILIATE_PROVIDER_NAME})のサーバーから端末が直接読み込みます。このとき、その事業者に、IPアドレスや端末とブラウザの種類などが届き、事業者が Cookie などを使うことがあります。運営者からその事業者に、検索の条件、位置情報、除外ルールは送りません。バナーを押すと、事業者を経由して広告の飛び先を開きます。`,
             '移った先での情報の扱いは、それぞれのサービスのプライバシーポリシーによります。',
           ]}

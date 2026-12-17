@@ -97,5 +97,21 @@ export function affiliateDisclosure(shop: Shop, config: AppConfig): string | und
  * 住所があれば「店名,住所」、なければ「緯度,経度」で探す。どちらもなければ undefined
  */
 export function buildGoogleMapsLink(shop: Shop): string | undefined {
-  throw new Error('not implemented');
+  const query = googleMapsQuery(shop);
+  if (query === undefined) return undefined;
+  // URLSearchParams がエンコードする(空白は +、カンマは %2C、& と # も)
+  const params = new URLSearchParams({ api: '1', query });
+  return `${GOOGLE_MAPS_SEARCH_URL}?${params.toString()}`;
+}
+
+const GOOGLE_MAPS_SEARCH_URL = 'https://www.google.com/maps/search/';
+
+/** Maps URLs の query。店の詳細を出すときに勧められている「店名,住所」を優先する */
+function googleMapsQuery(shop: Shop): string | undefined {
+  const name = shop.name.trim();
+  const address = shop.address?.trim();
+  if (address) return name ? `${name},${address}` : address;
+  const { lat, lng } = shop;
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return `${lat},${lng}`;
+  return undefined;
 }

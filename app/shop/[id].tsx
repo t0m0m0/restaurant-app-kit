@@ -27,7 +27,7 @@ import { isBudgetUnknown } from '@/lib/budget';
 import { buildChainReportUrl, canReportChain } from '@/lib/chain';
 import { createShopIdRule } from '@/lib/exclusion';
 import { sendReserveTap } from '@/lib/analytics';
-import { affiliateDisclosure, buildShopLink } from '@/lib/links';
+import { affiliateDisclosure, buildGoogleMapsLink, buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
 import { pageMetadata } from '@/lib/seo';
 import {
@@ -158,6 +158,7 @@ export default function ShopScreen() {
 
   const link = buildShopLink(shop, appConfig);
   const disclosure = affiliateDisclosure(shop, appConfig);
+  const mapsLink = buildGoogleMapsLink(shop);
   const shopRule = rules.find((r) => r.type === 'shop_id' && r.value === shop.id);
   const excludedByShopRule = shopRule?.enabled === true;
   // 辞書になく、チェーンとは見なさない店だけに出す。訂正を読み込むまでは判定が決まらないので出さない
@@ -258,6 +259,19 @@ export default function ShopScreen() {
               />
               {disclosure ? <AdDisclosure text={disclosure} /> : null}
             </View>
+          ) : null}
+
+          {mapsLink ? (
+            <Button
+              title="Google マップで見る"
+              variant="secondary"
+              accessibilityHint="Google マップで、この店を店名と住所から探します。営業時間などを Google マップで確かめられます"
+              onPress={() => {
+                // アプリ内のブラウザではなく openURL で開く(Google マップのアプリが入っていればアプリで開くため)。
+                // Web では別タブで開く
+                void Linking.openURL(mapsLink);
+              }}
+            />
           ) : null}
 
           {excludedByShopRule ? (
