@@ -1,4 +1,4 @@
-import { affiliateDisclosure, buildShopLink, type AppConfig } from './links';
+import { affiliateDisclosure, buildGoogleMapsLink, buildShopLink, type AppConfig } from './links';
 import type { Shop } from './shop';
 
 const shop: Shop = {
@@ -224,5 +224,79 @@ describe('affiliateDisclosure: 広告であることの表記', () => {
       const text = affiliateDisclosure(shop, onConfig({ disclosureText }));
       expect(text).toEqual(expect.stringContaining('広告'));
     }
+  });
+});
+
+describe('buildGoogleMapsLink: Google マップで店を探すリンク', () => {
+  const PREFIX = 'https://www.google.com/maps/search/?api=1&query=';
+
+  /** リンクを URL として読み直し、query の値を返す */
+  function queryOf(link: string | undefined): string | null {
+    expect(link).toBeDefined();
+    const url = new URL(link as string);
+    expect(url.origin + url.pathname).toBe('https://www.google.com/maps/search/');
+    expect(url.searchParams.get('api')).toBe('1');
+    return url.searchParams.get('query');
+  }
+
+  test('住所があるときは「店名,住所」で探す', () => {
+    const link = buildGoogleMapsLink({ ...shop, address: '東京都新宿区新宿3-1-1' });
+
+    expect(link?.startsWith(PREFIX)).toBe(true);
+    expect(queryOf(link)).toBe('居酒屋 テスト 新宿東口店,東京都新宿区新宿3-1-1');
+  });
+
+  test('住所と座標があるときも、住所を使う', () => {
+    const link = buildGoogleMapsLink({ ...shop, address: '東京都新宿区新宿3-1-1', lat: 35.69, lng: 139.7 });
+
+    expect(queryOf(link)).toBe('居酒屋 テスト 新宿東口店,東京都新宿区新宿3-1-1');
+  });
+
+  test('店名と住所の前後の空白を除く', () => {
+    const link = buildGoogleMapsLink({ ...shop, name: '  居酒屋 テスト\u3000', address: ' 東京都新宿区新宿3-1-1  ' });
+
+    expect(queryOf(link)).toBe('居酒屋 テスト,東京都新宿区新宿3-1-1');
+  });
+
+  test('店名が空のときは住所だけで探す', () => {
+    const link = buildGoogleMapsLink({ ...shop, name: '  ', address: '東京都新宿区新宿3-1-1' });
+
+    expect(queryOf(link)).toBe('東京都新宿区新宿3-1-1');
+  });
+
+  test('住所がなく座標があるときは「緯度,経度」で探す', () => {
+    const link = buildGoogleMapsLink({ ...shop, lat: 35.6905, lng: 139.7004 });
+
+    expect(queryOf(link)).toBe('35.6905,139.7004');
+  });
+
+  test('住所が空白だけで座標があるときは座標で探す', () => {
+    const link = buildGoogleMapsLink({ ...shop, address: '   ', lat: 35.6905, lng: 139.7004 });
+
+    expect(queryOf(link)).toBe('35.6905,139.7004');
+  });
+
+  test('住所も座標もないときは作らない', () => {
+    expect(buildGoogleMapsLink(shop)).toBeUndefined();
+    expect(buildGoogleMapsLink({ ...shop, address: ' ' })).toBeUndefined();
+    expect(buildGoogleMapsLink({ ...shop, lat: 35.69 })).toBeUndefined();
+  });
+
+  test('日本語、空白、&、#、カンマをエンコードし、読み直すと元の文字列に戻る', () => {
+    const name = 'Bar & Grill #1, 新宿';
+    const address = '東京都新宿区新宿3-1-1 ビル 2F';
+    const link = buildGoogleMapsLink({ ...shop, name, address });
+
+    // & や # がそのまま入ると、ほかのパラメータやフラグメントとして読まれる
+    expect(link).not.toMatch(/[&#,]1|Grill #|, /);
+    expect(link?.slice(PREFIX.length)).not.toMatch(/[\s&#,]/);
+    expect(queryOf(link)).toBe(`${name},${address}`);
+  });
+
+  test('計測のパラメータ(utm_*)を付けない', () => {
+    const link = buildGoogleMapsLink({ ...shop, address: '東京都新宿区新宿3-1-1' });
+
+    expect(link).not.toContain('utm_');
+    expect([...new URL(link as string).searchParams.keys()]).toEqual(['api', 'query']);
   });
 });

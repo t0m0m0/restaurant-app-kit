@@ -100,3 +100,20 @@ Web 版(`npx expo export -p web` と `npx expo serve`)を Playwright の Chromiu
 | 4 | ✅ | 「まだありません」と「検索結果の「除外」ボタンか、店舗詳細の「この店を除外」で外せます。」 |
 | 5 | ✅ | 一覧の上は「候補 N件」「条件を変更」「除外したN件の内訳」だけ |
 | 6 | ✅ | `/about` から `/rules` と `/rules/keywords` を開くと `/` に移り、戻ると `/about` に戻った |
+
+## フェーズ16 Google マップで見る
+
+1. 店舗詳細の予約ボタンの下に「Google マップで見る」がある
+2. 押すと、`https://www.google.com/maps/search/?api=1&query=店名,住所` が別タブ(アプリでは Google マップのアプリかブラウザ)で開く
+3. プライバシーポリシーの「ほかのサービスに移るとき」に、Google に店名と住所が届くことが書いてある
+
+### Web での確認(2026-12-17、フェーズ16)
+
+Web 版(`npx expo export -p web` と `npx expo serve`)を Playwright の Chromium で開き、ホットペッパーへの `fetch` を架空のデータに差し替えて(`scripts/a11y/mock-hotpepper.cjs`)確かめた。画面は `docs/screenshots/phase16/` にある。www.google.com にはこの環境から届かないので、Playwright でそのリクエストを空のページに差し替え、開こうとした URL を読んだ。iOS と Android では確かめていない(このクラウド環境にシミュレーターがない)。
+
+| # | 結果 | 確かめたこと |
+|---|---|---|
+| 1 | ✅ | 375、1280、640×400 のどれでも、予約ボタンの下に出る |
+| 2 | ✅ | 押すと別タブが開き、元のタブは店舗詳細のまま。開いた URL は `https://www.google.com/maps/search/` で、パラメータは `api=1` と `query` だけ。`query` は「炭火焼き とりのす 架空東口店,東京都新宿区架空町1-2-3 テストビル1F」(架空の店) |
+| 3 | ✅ | 段落が出る |
+
