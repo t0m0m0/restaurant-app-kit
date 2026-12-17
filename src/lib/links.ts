@@ -91,3 +91,11 @@ export function affiliateDisclosure(shop: Shop, config: AppConfig): string | und
   const text = config.affiliate.disclosureText?.trim();
   return text ? text : DEFAULT_DISCLOSURE_TEXT;
 }
+
+/**
+ * Google マップで店を探すリンク(Maps URLs の検索)。APIキーは使わない。
+ * 住所があれば「店名,住所」、なければ「緯度,経度」で探す。どちらもなければ undefined
+ */
+export function buildGoogleMapsLink(shop: Shop): string | undefined {
+  throw new Error('not implemented');
+}
