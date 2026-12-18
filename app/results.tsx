@@ -10,7 +10,6 @@ import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { NavigationRow, Section } from '@/components/grouped-list';
 import { CreditFooter } from '@/components/hotpepper-credit';
 import { Icon } from '@/components/icon';
 import { LoadingState, MessageState } from '@/components/state-view';
@@ -45,6 +44,9 @@ import {
 
 // 写真を店の顔として大きめに出す。行の高さは文字2〜3行ぶんに収まる
 const THUMBNAIL = 88;
+
+// 文字の高さで見た画面の高さ(height / fontScale)がこれ以上なら、件数の帯を一覧の上に固定する
+const PIN_SUMMARY_MIN_HEIGHT = 560;
 
 // 除外した店が抜けたあと、下の行が詰まる動き。動きを減らす設定では動かさない
 const reflow = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
@@ -220,6 +222,89 @@ function ShopRow(props: {
   );
 }
 
+/**
+ * 一覧の上の帯。「候補 N件」と読み込んだ件数を左に、「条件を変更」を右に並べ、除外した店があれば内訳への行を下に出す。
+ * 画面の上に固定するので、文字と余白を小さめにする(タップできる高さは minTouchSize のまま)。
+ * 朱は件数にだけ使う。画面の見出しは題名なので、件数は見出しにしない
+ */
+function ResultsSummaryBar({
+  count,
+  resultsAvailable,
+  fetchedCount,
+  excludedCount,
+  onEditConditions,
+  onOpenBreakdown,
+}: {
+  count: number;
+  resultsAvailable: number;
+  fetchedCount: number;
+  excludedCount: number;
+  onEditConditions: () => void;
+  onOpenBreakdown: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm }}>
+      {/* 文字が大きくて並ばないときは「条件を変更」を次の行に折り返す */}
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          columnGap: spacing.md,
+          rowGap: spacing.xs,
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <ThemedText
+            variant="headline"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={`候補${count}件`}
+            style={{ color: colors.tint, fontVariant: ['tabular-nums'] }}
+          >
+            {`候補 ${count.toLocaleString('ja-JP')}件`}
+          </ThemedText>
+          <ThemedText variant="footnote" style={{ fontVariant: ['tabular-nums'] }}>
+            {`全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
+          </ThemedText>
+        </View>
+        <Button
+          title="条件を変更"
+          variant="outlined"
+          size="small"
+          accessibilityHint="この検索の条件を変えて、探し直します"
+          onPress={onEditConditions}
+        />
+      </View>
+      {/* 除外を変えるのは「条件を変更」(ホームと同じフォーム)か、この内訳から(フェーズ15) */}
+      {excludedCount > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`除外した${excludedCount}件の内訳`}
+          accessibilityHint="どの除外ルールで外したかを開きます"
+          onPress={onOpenBreakdown}
+          style={({ pressed }) => ({
+            minHeight: minTouchSize,
+            paddingHorizontal: spacing.md,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.sm,
+            borderRadius: radius.md,
+            borderCurve: 'continuous',
+            backgroundColor: pressed ? colors.placeholder : colors.groupedRow,
+          })}
+        >
+          <ThemedText variant="subhead" style={{ flex: 1, color: colors.label, fontVariant: ['tabular-nums'] }}>
+            {`除外した${excludedCount.toLocaleString('ja-JP')}件の内訳`}
+          </ThemedText>
+          <Icon name="chevron" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 // Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
 export function generateMetadata() {
   return pageMetadata('results');
@@ -261,8 +346,11 @@ export default function ResultsScreen() {
   // 一覧の上に出す、予算と絞り込みの要約(4項目まで)
   const summary = summarizeConditions({ budgetLimit, filters }, { includeBudget: true, names, maxItems: 4 });
   // 広い画面ではカードを2列に並べる。文字が大きいときは列が細くなりすぎるので、文字の幅で見た画面幅で決める
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const columns = width / fontScale >= twoColumnMinWidth ? 2 : 1;
+  // 文字の高さで見た画面が低いとき(横向き、文字を大きくしたとき、ブラウザで拡大したとき)は固定しない。
+  // 固定した帯が画面の多くを占め、店が見えなくなるため。そのときは今までどおり一覧と一緒にスクロールする
+  const pinSummary = height / fontScale >= PIN_SUMMARY_MIN_HEIGHT;
   // カードの距離は、検索に使った現在地から測る(エリア検索では出さない)
   const origin: LatLng | undefined =
     place?.kind === 'current' ? { lat: place.lat, lng: place.lng } : undefined;
@@ -362,9 +450,34 @@ export default function ResultsScreen() {
     </View>
   );
 
+  // 一覧の上の、件数と「条件を変更」と除外の内訳。スクロールしても見えるよう、一覧の外に固定する。
+  // 要約、予算で外した件数、スワイプの案内、クレジットは一覧と一緒にスクロールさせ、固定する高さを小さく保つ
+  const summaryBar = (
+    <ResultsSummaryBar
+      count={kept.length}
+      resultsAvailable={resultsAvailable}
+      fetchedCount={fetchedCount}
+      excludedCount={breakdown.total}
+      onEditConditions={openEditConditions}
+      onOpenBreakdown={openBreakdown}
+    />
+  );
+  const contentWidth = columns > 1 ? { maxWidth: wideReadableWidth } : null;
+
   return (
     <>
       {header}
+      {pinSummary ? (
+        <View
+          style={{
+            backgroundColor: colors.background,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.separator,
+          }}
+        >
+          <View style={{ ...readableContent, ...contentWidth }}>{summaryBar}</View>
+        </View>
+      ) : null}
       <Animated.FlatList
         // 列の数は途中で変えられないので、変わったら作り直す
         key={columns}
@@ -373,7 +486,7 @@ export default function ResultsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           ...readableContent,
-          ...(columns > 1 ? { maxWidth: wideReadableWidth } : null),
+          ...contentWidth,
           paddingBottom: (undo ? 120 : 0) + bottomInset,
         }}
         data={kept}
@@ -405,63 +518,33 @@ export default function ResultsScreen() {
           />
         )}
         ListHeaderComponent={
-          <View style={{ padding: spacing.md, gap: spacing.sm }}>
-            {/* 件数を大きく出して一覧の入口にする。朱はここだけに使う。横に「条件を変更」を置き、
-              文字が大きくて並ばないときは次の行に折り返す。画面の見出しは題名なので、件数は見出しにしない */}
+          <>
+            {pinSummary ? null : summaryBar}
             <View
               style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                columnGap: spacing.md,
-                rowGap: spacing.sm,
+                paddingHorizontal: spacing.md,
+                paddingTop: pinSummary ? spacing.sm : 0,
+                paddingBottom: spacing.md,
+                gap: spacing.sm,
               }}
             >
-              <ThemedText
-                variant="title"
-                accessibilityLiveRegion="polite"
-                accessibilityLabel={`候補${kept.length}件`}
-                style={{ color: colors.tint, fontVariant: ['tabular-nums'] }}
-              >
-                {`候補 ${kept.length.toLocaleString('ja-JP')}件`}
-              </ThemedText>
-              <Button
-                title="条件を変更"
-                variant="outlined"
-                accessibilityHint="この検索の条件を変えて、探し直します"
-                onPress={openEditConditions}
-              />
+              {/* 指定した予算と絞り込みの要約。場所と距離は題名にあるので入れない */}
+              {summary !== '' ? (
+                <ThemedText variant="subhead" style={{ color: colors.label }}>
+                  {summary}
+                </ThemedText>
+              ) : null}
+              {budgetLimit !== null ? (
+                <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
+                  {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
+                </ThemedText>
+              ) : null}
+              {process.env.EXPO_OS === 'web' ? null : (
+                <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
+              )}
+              <CreditFooter withPhotoCredit={hasPhoto} compact />
             </View>
-            {/* 指定した予算と絞り込みの要約。場所と距離は題名にあるので入れない */}
-            {summary !== '' ? (
-              <ThemedText variant="subhead" style={{ color: colors.label }}>
-                {summary}
-              </ThemedText>
-            ) : null}
-            <ThemedText variant="footnote" style={{ fontVariant: ['tabular-nums'] }}>
-              {`全${resultsAvailable.toLocaleString('ja-JP')}件中${fetchedCount.toLocaleString('ja-JP')}件を読み込み`}
-            </ThemedText>
-            {budgetLimit !== null ? (
-              <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
-                {`予算の上限 ${formatBudgetLimit(budgetLimit)} を超える${budgetRemoved.length}件は表示していません`}
-              </ThemedText>
-            ) : null}
-            {/* 除外を変えるのは「条件を変更」(ホームと同じフォーム)か、この内訳から(フェーズ15) */}
-            {breakdown.total > 0 ? (
-              <Section>
-                <NavigationRow
-                  label={`除外した${breakdown.total}件の内訳`}
-                  accessibilityHint="どの除外ルールで外したかを開きます"
-                  onPress={openBreakdown}
-                />
-              </Section>
-            ) : null}
-            {process.env.EXPO_OS === 'web' ? null : (
-              <ThemedText variant="footnote">店を左にスワイプすると除外できます。</ThemedText>
-            )}
-            <CreditFooter withPhotoCredit={hasPhoto} compact />
-          </View>
+          </>
         }
         ListFooterComponent={footer}
         ListEmptyComponent={
