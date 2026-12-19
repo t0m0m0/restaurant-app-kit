@@ -282,7 +282,7 @@ function ResultsSummaryBar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`除外した${excludedCount}件の内訳`}
-          accessibilityHint="どの除外ルールで外したかを開きます"
+          accessibilityHint="どのルールで除外したかを開きます"
           onPress={onOpenBreakdown}
           style={({ pressed }) => ({
             minHeight: minTouchSize,
@@ -368,7 +368,7 @@ export default function ResultsScreen() {
     router.push({ pathname: '/edit-conditions', params: routeParams });
   }
 
-  /** 除外の内訳を開く。0件になったときも、どのルールで外れたかを見て、その場でルールを外せる */
+  /** 除外の内訳を開く。0件になったときも、どのルールで除外したかを見て、その場でルールを外せる */
   function openBreakdown() {
     router.push({ pathname: '/exclusions', params: routeParams });
   }
@@ -552,7 +552,7 @@ export default function ResultsScreen() {
             title="条件に合うお店がありません"
             message={
               hasNextPage
-                ? 'ここまでに読み込んだお店はすべて外れました。続きを読み込むと見つかるかもしれません。'
+                ? 'ここまでに読み込んだお店はすべて除外しました。続きを読み込むと見つかるかもしれません。'
                 : breakdown.total > 0
                   ? '除外ルールを削除するか、チェーン店の除外をオフにすると見つかるかもしれません。'
                   : budgetRemoved.length > 0

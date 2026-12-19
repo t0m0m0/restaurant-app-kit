@@ -157,7 +157,7 @@ export default function ExclusionsScreen() {
                 label="このルールを使う"
                 accessibilityLabel={`${ruleTitle(section.rule)}を使う`}
                 detail={
-                  section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また外します。'
+                  section.rule.enabled ? undefined : 'オフにしました。オンに戻すと、また除外します。'
                 }
                 value={section.rule.enabled}
                 onValueChange={(v) => setEnabled(section.rule.id, v)}
@@ -201,7 +201,7 @@ export default function ExclusionsScreen() {
               <NavigationRow
                 label="すべての店"
                 value={`${section.count}件`}
-                accessibilityHint={`${ruleTitle(section.rule)}で外れた店をすべて表示します`}
+                accessibilityHint={`${ruleTitle(section.rule)}で除外した店をすべて表示します`}
                 onPress={() =>
                   router.push({
                     pathname: '/exclusions/[rule]',
