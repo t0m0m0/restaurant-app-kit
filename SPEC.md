@@ -551,7 +551,7 @@ Web 版を検索エンジンで見つけてもらえるようにする。画面�
 - 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。ブラウザ(375 と 1280 の幅、200% 拡大と同じ幅)で店舗詳細を撮り、ボタンのリンク先が上の形であること、別タブで開くことを確かめる。iOS と Android で確かめられなかったことは記録に残す。変えた画面がアクセシビリティレビューを通っている(`docs/a11y/phase16.md`)
 
 ### フェーズ17 構造化データ(Web版)
-「ジモトメシ」で検索されたときに、Google がこのサイトを「ジモトメシ」というサイトとして扱い、検索結果のサイト名にも「ジモトメシ」と出しやすくする。Google のサイト名の仕組みがいちばん重く見る構造化データ(JSON-LD の `WebSite`)を、Web 版の HTML の head に入れる。画面の見た目と機能、ネイティブ版の動きは変えない。
+「ジモトメシ」で検索されたときに、Google がこのサイトを「ジモトメシ」というサイトとして扱い、検索結果のサイト名にも「ジモトメシ」と出しやすくする。サイト側からサイト名を指定するために Google が勧めている構造化データ(JSON-LD の `WebSite`)を、Web 版の HTML の head に入れる。画面の見た目と機能、ネイティブ版の動きは変えない。
 - Google のサイト名は、ドメインとサブドメインの単位で決まる(`jimoto-meshi.expo.app` はサブドメインなので使える)。`WebSite` の構造化データはトップ(`/`)に要る
 - 入れるもの: schema.org の `WebSite` を1つ。項目は次の6つだけにする
   - `@context`: `https://schema.org`
@@ -559,7 +559,7 @@ Web 版を検索エンジンで見つけてもらえるようにする。画面�
   - `name`: アプリ名(`SITE_NAME`。「ジモトメシ」)。トップの title、og:site_name、見出しと同じ名前
   - `alternateName`: 「じもとめし」「Jimoto Meshi」「jimoto-meshi.expo.app」の順の配列。読みのひらがなとローマ字と、Google が最後の候補に勧めているサブドメイン(小文字)。「地元メシ」は普通の言葉で、このサイトの名前ではないので入れない
   - `url`: トップの canonical と同じ(`https://jimoto-meshi.expo.app/`)
-  - `inLanguage`: `ja`
+  - `inLanguage`: `ja`。Google のサイト名では使われないが、schema.org としてサイトの言語を示す
 - 入れないもの
   - `WebApplication`、`SoftwareApplication`: Google のリッチリザルトに評価(`aggregateRating`)か口コミが要り、このアプリには本当の評価がない。作った評価は入れない
   - `SearchAction`(サイト内検索ボックス): Google が検索結果に出すのをやめている。検索の URL をクローラーに教えると、検索プロキシ経由でホットペッパーを呼ばれるおそれもある
@@ -568,7 +568,8 @@ Web 版を検索エンジンで見つけてもらえるようにする。画面�
 - 作り方
   - 中身は `src/lib/seo.ts` の `websiteJsonLd()` で作る。サイトの URL とアプリ名は今の定数(`SITE_ORIGIN`、`SITE_NAME`)を使い、同じ値を別に持たない
   - head に入れる文字列は `serializeJsonLd(value)` で作る。`JSON.stringify` したあとに `<` を `\u003c` に置き換え、値に `</script>` が入っても script がそこで終わらないようにする
-  - `app/+html.tsx` の head に、`<script type="application/ld+json">` で `serializeJsonLd(websiteJsonLd())` を入れる
+  - `app/+html.tsx` の head に、`<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd()) }} />` で入れる(子の文字列で入れる書き方は React の版で扱いが変わりうるので使わない)
+  - `+html.tsx` の冒頭のコメントに、JSON-LD を入れていることとその理由を足す
     - `+html.tsx` に置く理由: `generateMetadata` が返す `Metadata` には JSON-LD の項目がない(`other` は meta タグになる)。画面に置くと、画面のファイルとネイティブ版に Web だけの処理が入る
     - `+html.tsx` には今のパスが渡らないので、すべてのページの head に同じものが入る。`WebSite` はサイト全体のことなので、トップ以外や `noindex` のページにあっても意味は変わらない
   - 検索エンジンに載せるページ、ほかのメタデータ、robots.txt、sitemap.xml は変えない
@@ -579,7 +580,7 @@ Web 版を検索エンジンで見つけてもらえるようにする。画面�
   - `serializeJsonLd(websiteJsonLd())` を `JSON.parse` すると `websiteJsonLd()` と同じになる
   - `</script>` を含む値を `serializeJsonLd` に渡すと、結果に `<` がなく、`JSON.parse` すると元の値に戻る
   - `app/+html.tsx` に `type="application/ld+json"` の script があり、`serializeJsonLd(websiteJsonLd())` を入れている。title はない(フェーズ9のテストのまま)
-- 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。`npx expo export -p web` の出力を `npx expo serve` で配信し、トップと載せないページの1つで、HTML の head に `application/ld+json` の script が1つだけあり、中身を `JSON.parse` できて上の6つの項目であることを curl で確かめる。中身を Schema Markup Validator(`https://validator.schema.org/`)にかけ、エラーと警告がないことを確かめる(開けなかったときは記録に残す)。`app/+html.tsx` は画面のファイルなので、見た目、ページの題名、`lang` が変わっていないことをアクセシビリティレビューで確かめる(`docs/a11y/phase17.md`)
+- 完了条件: 上のテストが Red で失敗し、Green で通っている。`scripts/check.sh` が通る。`npx expo export -p web` の出力を `npx expo serve` で配信し、トップと載せないページの1つで、HTML の head に `application/ld+json` の script が1つだけあり、中身を `JSON.parse` できて上の6つの項目であることを curl で確かめる。中身を Schema Markup Validator(`https://validator.schema.org/`)にかけ、エラーと警告がないことを確かめる(開けなかったときは記録に残す)。`app/+html.tsx` は画面のファイルなので、見た目、ページの題名、`lang` が変わっていないことをアクセシビリティレビューで確かめる(`docs/a11y/phase17.md`)。範囲はフェーズ9(`docs/a11y/seo.md`)と同じで、Web だけを対象にし、375 の幅でトップと載せないページの1つを撮って `docs/screenshots/phase17/` に置く。head だけの変更なので、iOS と Android は対象外と記録に書く(共通の手順 1 のシミュレーターは使わない)。記録の結論は `AA を満たさないまま残したもの: 0件` の形の行で書く
 - リリースのあとに人がすること(このフェーズの範囲外): 本番に出たら、Google のリッチリザルト テストか Search Console の URL 検査でトップの `WebSite` が読まれていることを確かめ、トップのインデックス登録をリクエストする。Search Console に sitemap を送っていなければ送る
 
 ## エンドツーエンドの確認
