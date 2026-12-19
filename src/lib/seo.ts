@@ -10,7 +10,7 @@ export const SITE_ORIGIN = 'https://jimoto-meshi.expo.app';
 
 /** 載せないページに使う説明 */
 export const SITE_DESCRIPTION =
-  'ジモトメシは、チェーン店や行かない店を外して、地元の飲食店を探せる検索アプリです。';
+  'ジモトメシは、チェーン店や行かない店を除外して、地元の飲食店を探せる検索アプリです。';
 
 /** OGP の画像。public/og-image.png */
 export const OG_IMAGE_PATH = '/og-image.png';
@@ -50,7 +50,7 @@ export const PAGES: Record<PageName, Page> = {
     title: SITE_NAME,
     index: true,
     description:
-      'チェーン店や行かない店を外して、地元のお店を探せる飲食店検索アプリ。エリアか現在地から、予算やジャンルで探せます。除外するキーワードや店は自分で決められ、端末の中にだけ保存します。',
+      'チェーン店や行かない店を除外して、地元のお店を探せる飲食店検索アプリ。エリアか現在地から、予算やジャンルで探せます。除外するキーワードや店は自分で決められ、端末の中にだけ保存します。',
   },
   'area/[level]': { title: 'エリア', index: false },
   'filters/[kind]': { title: '絞り込み', index: false },

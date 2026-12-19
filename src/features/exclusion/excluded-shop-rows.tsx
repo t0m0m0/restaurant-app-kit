@@ -78,7 +78,7 @@ function CorrectChainButton({ brand, onPress }: { brand: string; onPress: (brand
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`「${brand}」は検索結果に表示する`}
-        accessibilityHint="このブランドの店を、チェーン店として外さないようにします"
+        accessibilityHint="このブランドの店を、チェーン店として除外しないようにします"
         onPress={() => onPress(brand)}
         style={({ pressed }) => ({
           alignSelf: 'flex-start',

@@ -2,6 +2,8 @@
 // Paper の Button は文言を1行に固定するので、文字を大きくしたときに「ホットペッパーで予約する」が切れるため。
 // primary は塗り(Filled)、secondary は控えめな塗り(Tonal)、outlined は枠線と朱の文字(Outlined)、
 // destructive は枠線とエラーの色(Outlined)
+// size="small" は、画面の上に固定する帯など、場所を取りたくないところで使う。文字と左右の余白だけを小さくし、
+// タップできる高さ(minTouchSize)は変えない
 import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
 import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
@@ -30,6 +32,7 @@ function variantColors(colors: Colors, variant: Variant) {
 export function Button({
   title,
   variant = 'primary',
+  size = 'regular',
   loading = false,
   disabled = false,
   accessibilityHint,
@@ -38,6 +41,7 @@ export function Button({
 }: {
   title: string;
   variant?: Variant;
+  size?: 'regular' | 'small';
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
@@ -59,7 +63,7 @@ export function Button({
           // 文字が大きいときに折り返せるよう、高さは固定せず最小の高さだけ決める
           minHeight: minTouchSize,
           paddingVertical: spacing.sm,
-          paddingHorizontal: spacing.lg,
+          paddingHorizontal: size === 'small' ? spacing.md : spacing.lg,
           borderRadius: radius.full,
           borderWidth: 1,
           borderColor: colors.borderColor,
@@ -74,7 +78,11 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={colors.color} />
       ) : (
-        <ThemedText variant="headline" style={{ color: colors.color, textAlign: 'center' }}>
+        // small の文字は Material 3 のボタンの文字(label-large、14pt の太字)と同じ大きさ
+        <ThemedText
+          variant={size === 'small' ? 'sectionTitle' : 'headline'}
+          style={{ color: colors.color, textAlign: 'center' }}
+        >
           {title}
         </ThemedText>
       )}
