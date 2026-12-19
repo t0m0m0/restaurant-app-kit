@@ -113,7 +113,7 @@ export default function ExcludedByRuleScreen() {
             <ExcludedShopRow shop={item} rule={rule} onCorrect={correct} />
           </View>
         )}
-        ListEmptyComponent={<MessageState title="このルールで外れた店はありません" />}
+        ListEmptyComponent={<MessageState title="このルールで除外した店はありません" />}
         ListFooterComponent={<CreditFooter withPhotoCredit={false} />}
       />
       {corrected ? (

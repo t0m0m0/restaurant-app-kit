@@ -45,8 +45,8 @@ export default function ShopRulesScreen() {
               <ThemedText variant="subhead">まだありません</ThemedText>
               <ThemedText variant="footnote">
                 {process.env.EXPO_OS === 'web'
-                  ? '検索結果の「除外」ボタンか、店舗詳細の「この店を除外」で外せます。'
-                  : '検索結果で店を左にスワイプするか、店舗詳細の「この店を除外」で外せます。'}
+                  ? '検索結果の「除外」ボタンか、店舗詳細の「この店を除外」を押すと除外できます。'
+                  : '検索結果で店を左にスワイプするか、店舗詳細の「この店を除外」を押すと除外できます。'}
               </ThemedText>
             </View>
           ) : null}

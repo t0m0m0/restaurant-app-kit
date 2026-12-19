@@ -1,4 +1,4 @@
-// ホームの「検索から外すお店」(フェーズ13、15)。除外の設定はここだけでする。
+// ホームの「除外するお店」(フェーズ13、15)。除外の設定はここだけでする。
 // チェーン店のオンオフ、キーワードの追加と削除をここでし、ブランド辞書と除外した店の一覧はここから開く。
 // 条件の変更の画面(フェーズ14)も同じフォームを使う。
 // 削除のあとの「取り消す」のバーは、画面が出す(useRemoveWithUndo の undoBar)
@@ -111,7 +111,7 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
         accessibilityRole="header"
         style={{ paddingHorizontal: spacing.md }}
       >
-        検索から外すお店
+        除外するお店
       </ThemedText>
       {saveFailed ? (
         <ThemedText selectable style={{ color: colors.error }} accessibilityLiveRegion="polite">
@@ -120,7 +120,7 @@ export function HomeExclusions({ onRemoveKeyword }: { onRemoveKeyword: (rule: Ke
       ) : null}
       <Section>
         <ToggleRow
-          label="チェーン店を外す"
+          label="チェーン店を除外"
           value={chainOn}
           // 端末から読み込む前に押すと、保存してあるルールの状態がわからないので待つ
           disabled={!loaded}
