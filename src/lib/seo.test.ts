@@ -11,8 +11,11 @@ import {
   documentTitle,
   indexableUrls,
   pageMetadata,
+  serializeJsonLd,
+  websiteJsonLd,
   type PageName,
 } from './seo';
+import { SITE_NAME } from '@/components/site-name';
 
 const ROOT = join(__dirname, '..', '..');
 const APP_DIR = join(ROOT, 'app');
@@ -175,5 +178,67 @@ describe('sitemap.xml', () => {
     const locs = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
     expect(locs.sort()).toEqual(indexableUrls().sort());
     expect(xml).not.toContain('<lastmod>');
+  });
+});
+
+// SPEC.md のフェーズ17: Google の検索結果のサイト名に使われる JSON-LD の WebSite
+describe('JSON-LD の WebSite', () => {
+  test('6つの項目だけを持ち、schema.org の WebSite で、name はアプリ名、言語は ja', () => {
+    const jsonLd = websiteJsonLd();
+    expect(Object.keys(jsonLd).sort()).toEqual(
+      ['@context', '@type', 'alternateName', 'inLanguage', 'name', 'url'].sort(),
+    );
+    expect(jsonLd['@context']).toBe('https://schema.org');
+    expect(jsonLd['@type']).toBe('WebSite');
+    expect(jsonLd.name).toBe(SITE_NAME);
+    expect(jsonLd.inLanguage).toBe('ja');
+  });
+
+  test('url はトップの canonical と同じ', () => {
+    const canonical = pageMetadata('index').alternates?.canonical;
+    expect(canonical).toBe(`${SITE_ORIGIN}/`);
+    expect(websiteJsonLd().url).toBe(canonical);
+  });
+
+  test('alternateName は「じもとめし」「Jimoto Meshi」「jimoto-meshi.expo.app」の順で、最後はサイトのホスト名', () => {
+    const { name, alternateName } = websiteJsonLd();
+    expect(alternateName).toEqual(['じもとめし', 'Jimoto Meshi', 'jimoto-meshi.expo.app']);
+    expect(alternateName[alternateName.length - 1]).toBe(new URL(SITE_ORIGIN).hostname);
+    expect(alternateName).not.toContain(name);
+    for (const value of alternateName) {
+      expect(value.trim()).not.toBe('');
+    }
+  });
+
+  test('serializeJsonLd の結果を JSON.parse すると websiteJsonLd() と同じになる', () => {
+    expect(JSON.parse(serializeJsonLd(websiteJsonLd()))).toEqual(websiteJsonLd());
+  });
+
+  test('</script> を含む値でも結果に「<」がなく、JSON.parse すると元の値に戻る', () => {
+    const value = {
+      name: '</script><script>alert(1)</script>',
+      list: ['a<b', '<!--', { nested: '</SCRIPT>' }],
+    };
+    const serialized = serializeJsonLd(value);
+    expect(serialized).not.toContain('<');
+    expect(JSON.parse(serialized)).toEqual(value);
+  });
+
+  test('+html.tsx の head に application/ld+json の script が1つだけあり、serializeJsonLd(websiteJsonLd()) を入れている', () => {
+    const html = readFileSync(join(APP_DIR, '+html.tsx'), 'utf8');
+    const scripts = [...html.matchAll(/type="application\/ld\+json"/g)];
+    expect(scripts).toHaveLength(1);
+
+    const start = html.indexOf('<head>');
+    const end = html.indexOf('</head>');
+    const position = scripts[0]?.index ?? -1;
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(position).toBeGreaterThan(start);
+    expect(position).toBeLessThan(end);
+
+    expect(html).toMatch(
+      /dangerouslySetInnerHTML=\{\{\s*__html:\s*serializeJsonLd\(websiteJsonLd\(\)\)\s*\}\}/,
+    );
+    expect(html).toMatch(/from '@\/lib\/seo'/);
   });
 });

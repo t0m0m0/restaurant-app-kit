@@ -158,3 +158,24 @@ export function buildSitemapXml(): string {
     '',
   ].join('\n');
 }
+
+/** JSON-LD の WebSite(SPEC.md のフェーズ17)。Google の検索結果のサイト名に使われる */
+export type WebsiteJsonLd = {
+  '@context': 'https://schema.org';
+  '@type': 'WebSite';
+  name: string;
+  alternateName: string[];
+  url: string;
+  inLanguage: 'ja';
+};
+
+/** サイト全体を表す WebSite。app/+html.tsx が head に入れる */
+export function websiteJsonLd(): WebsiteJsonLd {
+  throw new Error('not implemented');
+}
+
+/** script に入れる JSON の文字列。「<」を \u003c にして、値に </script> があっても script が途中で終わらないようにする */
+export function serializeJsonLd(value: unknown): string {
+  void value;
+  throw new Error('not implemented');
+}
