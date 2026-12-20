@@ -158,3 +158,31 @@ export function buildSitemapXml(): string {
     '',
   ].join('\n');
 }
+
+/** JSON-LD の WebSite(SPEC.md のフェーズ17)。Google の検索結果のサイト名に使われる */
+export type WebsiteJsonLd = {
+  '@context': 'https://schema.org';
+  '@type': 'WebSite';
+  name: string;
+  alternateName: string[];
+  url: string;
+  inLanguage: 'ja';
+};
+
+/** サイト全体を表す WebSite。app/+html.tsx が head に入れる */
+export function websiteJsonLd(): WebsiteJsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    // 読みのひらがな、ローマ字、Google が最後の候補に勧めているサブドメイン
+    alternateName: ['じもとめし', 'Jimoto Meshi', new URL(SITE_ORIGIN).hostname],
+    url: `${SITE_ORIGIN}${pagePath('index')}`,
+    inLanguage: 'ja',
+  };
+}
+
+/** script に入れる JSON の文字列。「<」を \u003c にして、値に </script> があっても script が途中で終わらないようにする */
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
