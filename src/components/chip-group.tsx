@@ -98,11 +98,14 @@ export function ChipGroup<T>({
                   }}
                 >
                   {selected ? (
-                    <Icon
-                      source="check"
-                      size={18}
-                      color={palette["on-secondary-container"]}
-                    />
+                    // 選んだことは aria-checked で伝える。Paper の Icon は Web で名前のない画像になるので、読み上げから外す
+                    <View aria-hidden>
+                      <Icon
+                        source="check"
+                        size={18}
+                        color={palette["on-secondary-container"]}
+                      />
+                    </View>
                   ) : null}
                   <ThemedText
                     variant="subhead"
