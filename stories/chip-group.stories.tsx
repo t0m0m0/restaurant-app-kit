@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState } from 'react';
+import { useArgs } from 'storybook/preview-api';
 import { expect, fn } from 'storybook/test';
 
 import { ChipGroup, type ChipChoice } from '@/components/chip-group';
+
+import { Controlled } from './controlled';
 
 const distances: ChipChoice<number>[] = [
   { key: '300', label: '300m', value: 300 },
@@ -28,16 +30,20 @@ const meta = {
   component: ChipGroup<number>,
   args: { title: '現在地からの距離', choices: distances, value: 500, onSelect: fn() },
   render: function Render(args) {
-    const [value, setValue] = useState(args.value);
+    const [, updateArgs] = useArgs();
     return (
-      <ChipGroup
-        {...args}
-        value={value}
-        onSelect={(next) => {
-          args.onSelect(next);
-          setValue(next);
-        }}
-      />
+      <Controlled value={args.value} onChange={(value) => updateArgs({ value })}>
+        {(value, setValue) => (
+          <ChipGroup
+            {...args}
+            value={value}
+            onSelect={(next) => {
+              args.onSelect(next);
+              setValue(next);
+            }}
+          />
+        )}
+      </Controlled>
     );
   },
 } satisfies Meta<typeof ChipGroup<number>>;

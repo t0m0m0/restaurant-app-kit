@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState } from 'react';
+import { useArgs } from 'storybook/preview-api';
 import { expect, fn } from 'storybook/test';
 
 import { SegmentedButtons } from '@/components/segmented-buttons';
+
+import { Controlled } from './controlled';
 
 const meta = {
   component: SegmentedButtons<string>,
@@ -17,16 +19,20 @@ const meta = {
   },
   // 部品は選択を自分で持たないので、ストーリーの側で持つ
   render: function Render(args) {
-    const [value, setValue] = useState(args.value);
+    const [, updateArgs] = useArgs();
     return (
-      <SegmentedButtons
-        {...args}
-        value={value}
-        onSelect={(next) => {
-          args.onSelect(next);
-          setValue(next);
-        }}
-      />
+      <Controlled value={args.value} onChange={(value) => updateArgs({ value })}>
+        {(value, setValue) => (
+          <SegmentedButtons
+            {...args}
+            value={value}
+            onSelect={(next) => {
+              args.onSelect(next);
+              setValue(next);
+            }}
+          />
+        )}
+      </Controlled>
     );
   },
 } satisfies Meta<typeof SegmentedButtons<string>>;

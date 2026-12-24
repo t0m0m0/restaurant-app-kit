@@ -1,25 +1,31 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState } from 'react';
+import { useArgs } from 'storybook/preview-api';
 import { expect, fn } from 'storybook/test';
 
 import { Section, ToggleRow } from '@/components/grouped-list';
+
+import { Controlled } from './controlled';
 
 const meta = {
   component: ToggleRow,
   args: { label: 'チェーン店を除外', value: false, onValueChange: fn() },
   // 行はまとまり(Section)の中に置いて使う。オンオフは部品が自分で持たないので、ストーリーの側で持つ
   render: function Render(args) {
-    const [value, setValue] = useState(args.value);
+    const [, updateArgs] = useArgs();
     return (
       <Section title="除外するお店">
-        <ToggleRow
-          {...args}
-          value={value}
-          onValueChange={(next) => {
-            args.onValueChange(next);
-            setValue(next);
-          }}
-        />
+        <Controlled value={args.value} onChange={(value) => updateArgs({ value })}>
+          {(value, setValue) => (
+            <ToggleRow
+              {...args}
+              value={value}
+              onValueChange={(next) => {
+                args.onValueChange(next);
+                setValue(next);
+              }}
+            />
+          )}
+        </Controlled>
       </Section>
     );
   },
