@@ -1,5 +1,4 @@
-// 2〜3個の択一を横に並べる(Material 3 の Segmented button)。
-// 見た目は React Native Paper の SegmentedButtons にそろえ、作りは Pressable にしている。
+// 2〜3個の択一を横に並べる。選んでいるものは薄い朱の面とチェックで示す。作りは Pressable にしている。
 // Paper のものは Web で aria-checked を出さず、アイコンの文字が読み上げの名前に混ざり、高さが 40 で 48 に届かないため
 // (docs/a11y/phase-paper.md)
 import { Pressable, View } from 'react-native';
@@ -9,7 +8,8 @@ import { minTouchSize, palette, radius, spacing, useColors } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
-export type Segment<T extends string> = { value: T; label: string; icon: string };
+/** icon は選んでいないときのアイコン。なくてもよい(選んでいるものには、いつもチェックを出す) */
+export type Segment<T extends string> = { value: T; label: string; icon?: string };
 
 export function SegmentedButtons<T extends string>({
   label,
@@ -30,9 +30,11 @@ export function SegmentedButtons<T extends string>({
       accessibilityLabel={label}
       style={{
         flexDirection: 'row',
-        borderRadius: radius.full,
+        borderRadius: radius.md,
         borderWidth: 1,
         borderColor: colors.outline,
+        borderCurve: 'continuous',
+        backgroundColor: colors.background,
         overflow: 'hidden',
       }}
     >
@@ -56,29 +58,34 @@ export function SegmentedButtons<T extends string>({
               // 折り返せるようにしているので、行の並びも上下の中央に寄せる
               alignContent: 'center',
               justifyContent: 'center',
-              gap: spacing.sm,
-              paddingHorizontal: spacing.sm,
+              gap: spacing.xs,
+              paddingHorizontal: spacing.xs,
               paddingVertical: spacing.xs,
               borderLeftWidth: i > 0 ? 1 : 0,
               borderColor: colors.outline,
               backgroundColor: pressed
                 ? colors.placeholder
                 : selected
-                  ? colors.secondaryContainer
+                  ? colors.tintContainer
                   : 'transparent',
             })}
           >
-            <Icon
-              source={selected ? 'check' : segment.icon}
-              size={18}
-              color={selected ? palette['on-secondary-container'] : palette.label}
-            />
+            {/* 意味は文字と aria-checked で伝える。Paper の Icon は Web で名前のない画像になるので、読み上げから外す */}
+            {selected || segment.icon ? (
+              <View aria-hidden>
+                <Icon
+                  source={selected ? 'check' : segment.icon}
+                  size={18}
+                  color={selected ? palette['on-tint-container'] : palette.label}
+                />
+              </View>
+            ) : null}
             <ThemedText
-              variant="subhead"
+              variant="fieldLabel"
               style={{
-                fontWeight: '500',
+                fontWeight: '700',
                 textAlign: 'center',
-                color: selected ? colors.onSecondaryContainer : colors.label,
+                color: selected ? colors.onTintContainer : colors.label,
               }}
             >
               {segment.label}

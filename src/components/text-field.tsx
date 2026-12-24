@@ -4,7 +4,7 @@
 import { useWindowDimensions, View } from 'react-native';
 import { TextInput, type TextInputProps } from 'react-native-paper';
 
-import { radius, spacing, type } from '@/theme';
+import { palette, radius, spacing, type } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -14,8 +14,7 @@ type Props = Omit<TextInputProps, 'style' | 'label' | 'mode' | 'placeholderTextC
   hideLabel?: boolean;
 };
 
-// Material 3 の入力欄の高さ
-const FIELD_HEIGHT = 56;
+const FIELD_HEIGHT = 48;
 
 export function TextField({ label, hideLabel = false, ...props }: Props) {
   const { fontScale } = useWindowDimensions();
@@ -23,7 +22,7 @@ export function TextField({ label, hideLabel = false, ...props }: Props) {
   // (style の minHeight は外の枠にしか効かず、文字が大きいと欄の中で切れる)
   const height = props.multiline
     ? undefined
-    : Math.max(FIELD_HEIGHT, Math.ceil(type.body.lineHeight * fontScale) + spacing.md * 2);
+    : Math.max(FIELD_HEIGHT, Math.ceil(type.body.lineHeight * fontScale) + spacing.sm * 3);
   return (
     <View style={{ gap: spacing.xs, flexGrow: 1, flexShrink: 1 }}>
       {hideLabel ? null : (
@@ -34,8 +33,8 @@ export function TextField({ label, hideLabel = false, ...props }: Props) {
       <TextInput
         mode="outlined"
         accessibilityLabel={label}
-        outlineStyle={{ borderRadius: radius.sm }}
-        style={[type.body, height === undefined ? { minHeight: FIELD_HEIGHT } : { height }]}
+        outlineStyle={{ borderRadius: radius.md }}
+        style={[type.body, { backgroundColor: palette.background }, height === undefined ? { minHeight: FIELD_HEIGHT } : { height }]}
         {...props}
       />
     </View>

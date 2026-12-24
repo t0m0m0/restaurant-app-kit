@@ -31,7 +31,7 @@ export type SearchRouteParams = {
   q?: string;
   /**
    * 「この条件で探す」を押すたびに作る、検索のID。同じ条件で探し直しても、別の検索の画面として開く。
-   * 検索結果から開く除外の内訳にも同じIDを渡す
+   * 検索結果から開く除外のシートにも同じIDを渡す
    */
   search_id?: string;
 };

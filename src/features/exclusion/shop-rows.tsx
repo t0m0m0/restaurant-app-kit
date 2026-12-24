@@ -1,4 +1,4 @@
-// 除外した店のルールの行。除外した店の一覧の画面で使う
+// 個別に除外した店のルールの行。個別に除外した店の一覧の画面で使う
 import { DeleteRow } from '@/components/grouped-list';
 import { ruleTitle } from '@/features/exclusion/format';
 import { useExclusionRules } from '@/features/exclusion/rules-context';
@@ -19,7 +19,7 @@ export function ShopRuleRow({ rule, onDelete }: { rule: ShopRule; onDelete: (rul
     <DeleteRow
       label={name}
       onDelete={() => onDelete(rule)}
-      deleteLabel={`${name}を除外した店から削除`}
+      deleteLabel={`${name}の除外を削除`}
     />
   );
 }

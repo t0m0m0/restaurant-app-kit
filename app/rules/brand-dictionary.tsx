@@ -264,6 +264,7 @@ export default function BrandDictionaryScreen() {
           <ToggleRow
             label={item}
             accessibilityLabel={`${item}を除外する`}
+            tone="exclude"
             value={!shownKeys.has(brandKey(item))}
             onValueChange={(v) => toggle(item, v)}
           />

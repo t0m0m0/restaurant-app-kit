@@ -2,19 +2,22 @@
 // 画面がタイトルを変えても(エリアの階層、検索した場所など)、ヘッダーと同じ文言になる。
 // 形はサーバーの HTML の title(src/lib/seo.ts の documentTitle)と同じにする。
 // 拡大したときや長いタイトル(検索した場所の名前など)でも読めるよう、2行まで折り返す。
-// iOS と Android では使わない
+// ヘッダーを自分で描く画面(ホーム、検索結果、シート)は、useDocumentTitle を直接呼ぶ。
+// iOS と Android では何もしない
 import { useIsFocused } from 'expo-router';
-import type { HeaderTitle } from 'expo-router/react-navigation';
+import { HeaderTitle } from 'expo-router/react-navigation';
 import { useEffect, type ComponentProps } from 'react';
 
-import { SiteHeaderTitle } from '@/components/site-header-title';
 import { documentTitle } from '@/lib/seo';
 
-export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
+export function useDocumentTitle(title: string | undefined) {
   const focused = useIsFocused();
-  const title = typeof props.children === 'string' ? props.children : undefined;
   useEffect(() => {
-    if (focused && title) document.title = documentTitle(title);
+    if (process.env.EXPO_OS === 'web' && focused && title) document.title = documentTitle(title);
   }, [focused, title]);
-  return <SiteHeaderTitle {...props} />;
+}
+
+export function WebHeaderTitle(props: ComponentProps<typeof HeaderTitle>) {
+  useDocumentTitle(typeof props.children === 'string' ? props.children : undefined);
+  return <HeaderTitle {...props} numberOfLines={2} />;
 }

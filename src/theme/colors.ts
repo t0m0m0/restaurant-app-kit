@@ -1,48 +1,55 @@
-// 色のトークン。Material 3 の color role を、アクセントの朱(#b13a0a)を種にして作った。
-// 見た目は React Native Paper(Material 3)にそろえるので、iOS、Android、Web で同じ値を使う。
-// アプリはライト表示に固定している(app/_layout.tsx)。
+// 色のトークン(フェーズ18)。地は白、文字と線は少し赤みのあるグレー。
+// 朱(tint)は主な操作と件数、藍(exclude)は「除外」にだけ使い、色で役割を見分けられるようにする。
+// iOS、Android、Web で同じ値を使う。アプリはライト表示に固定している(app/_layout.tsx)。
 // Web は CSS 変数(web-color-style.web.tsx)、iOS と Android は値をそのまま使う。
 import { Platform, type ColorValue } from 'react-native';
 
-/**
- * 色の値。primary だけは、トーナルの生成で茶色に寄るので、これまでの朱(白地 6.0:1)を使う。
- * ほかは @material/material-color-utilities の SchemeTonalSpot(#b13a0a、ライト)の値。
- * 文字と背景のコントラストは WCAG AA(4.5:1)を満たす(docs/a11y/phase-paper.md)。
- */
+/** 色の値。文字と背景のコントラストは WCAG AA(4.5:1)を満たす(docs/a11y/phase18.md) */
 export const palette = {
-  /** on-surface。本文 */
-  label: '#231917',
-  /** on-surface-variant。補足の文字 */
-  'secondary-label': '#53433f',
-  /** outline-variant。区切り線 */
-  separator: '#d8c2bb',
-  /** outline。操作できる部品の境界(3:1 以上) */
-  outline: '#85736e',
-  /** surface。画面の背景 */
-  background: '#fff8f6',
-  /** surface-container。グループ化したリストの面 */
-  'grouped-row': '#fceae5',
-  /** surface-container-low。カードの面 */
-  card: '#fff1ed',
-  /** surface-container-highest。写真がないときの下地、押したときの面 */
-  placeholder: '#f1dfda',
-  /** primary。朱 */
+  /** 本文 */
+  label: '#1f1a17',
+  /** 補足の文字 */
+  'secondary-label': '#5c5350',
+  /** 区切り線 */
+  separator: '#ddd8d5',
+  /** 操作できる部品の境界(3:1 以上) */
+  outline: '#857b76',
+  /** 画面の背景 */
+  background: '#ffffff',
+  /** グループ化したリストの面 */
+  'grouped-row': '#f6f4f2',
+  /** カードの面 */
+  card: '#faf9f8',
+  /** 写真がないときの下地、押したときの面 */
+  placeholder: '#e4dfdc',
+  /** 写真がないときの下地に置く絵 */
+  'placeholder-icon': '#8d837e',
+  /** 朱。主な操作と候補の件数 */
   tint: '#b13a0a',
-  /** on-primary */
   'on-tint': '#ffffff',
-  'tint-container': '#ffdbd0',
-  'on-tint-container': '#723520',
-  'secondary-container': '#ffdbd0',
-  'on-secondary-container': '#5d4036',
+  /** ロゴ */
+  brand: '#a83208',
+  /** 選んでいるものの面(場所の2択、チップ) */
+  'tint-container': '#fbe6dd',
+  'on-tint-container': '#9a3006',
+  /** 藍。除外の札、スイッチ、見出し */
+  exclude: '#2b4c6f',
+  'on-exclude': '#ffffff',
+  /** 除外の区画の面 */
+  'exclude-container': '#e9eff4',
+  /** 除外の区画の中の、補足の文字、枠、区切り線 */
+  'exclude-secondary': '#4b5a67',
+  'exclude-outline': '#5f7d97',
+  'exclude-separator': '#c3d1dd',
+  /** 除外の区画の中の行を押したときの面 */
+  'exclude-pressed': '#d3dfe9',
+  /** 案内の帯(条件を戻せなかったとき) */
   'tertiary-container': '#f4e2a7',
   'on-tertiary-container': '#51461a',
   link: '#b13a0a',
   error: '#ba1a1a',
-  'inverse-surface': '#392e2b',
-  'inverse-on-surface': '#ffede8',
-  'inverse-tint': '#ffb59d',
-  /** Web のスイッチのつまみ(toggle-switch.web.tsx)。つまみの色は白 */
-  'switch-thumb': '#ffffff',
+  /** シートの後ろを暗くする面 */
+  scrim: 'rgba(35, 25, 23, 0.45)',
 } as const;
 
 export type PaletteKey = keyof typeof palette;
@@ -69,25 +76,32 @@ const colors = {
   card: token('card'),
   /** 写真がないときの下地、押したときの面 */
   placeholder: token('placeholder'),
+  placeholderIcon: token('placeholder-icon'),
   /** 操作できる要素の色(ボタン、選択中の印) */
   tint: token('tint'),
   /** tint の上に載せる文字 */
   onTint: token('on-tint'),
-  /** 控えめな強調の面(選択中のチップ、ラベル) */
+  /** ロゴ */
+  brand: token('brand'),
+  /** 選んでいるものの面(場所の2択、チップ) */
   tintContainer: token('tint-container'),
   onTintContainer: token('on-tint-container'),
-  secondaryContainer: token('secondary-container'),
-  onSecondaryContainer: token('on-secondary-container'),
   tertiaryContainer: token('tertiary-container'),
   onTertiaryContainer: token('on-tertiary-container'),
   /** リンクの文字 */
   link: token('link'),
   /** エラーの文字 */
   error: token('error'),
-  /** スナックバーの面と文字 */
-  inverseSurface: token('inverse-surface'),
-  inverseOnSurface: token('inverse-on-surface'),
-  inverseTint: token('inverse-tint'),
+  /** 藍。除外の札、スイッチ、見出し */
+  exclude: token('exclude'),
+  onExclude: token('on-exclude'),
+  excludeContainer: token('exclude-container'),
+  excludeSecondary: token('exclude-secondary'),
+  excludeOutline: token('exclude-outline'),
+  excludeSeparator: token('exclude-separator'),
+  excludePressed: token('exclude-pressed'),
+  /** シートの後ろを暗くする面 */
+  scrim: token('scrim'),
 } as const;
 
 export type Colors = typeof colors;

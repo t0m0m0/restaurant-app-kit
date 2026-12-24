@@ -1,5 +1,4 @@
-// 択一の選択肢をチップで並べる(Material 3 の Filter chip)。
-// 見た目は React Native Paper の Chip にそろえ、作りは Pressable にしている。
+// 択一の選択肢をチップで並べる。作りは Pressable にしている。
 // Paper の Chip は Web で aria-checked を出さず、選んだかどうかが読み上げに伝わらないため(docs/a11y/phase-paper.md)
 // 選択肢が数個で短いもの(距離、予算)に使う。項目が多いものはグループ化したリストの ChoiceRow を使う。
 // 一覧の上に置く絞り込み(ブランド辞書のジャンル)のように、縦の場所を取りたくないときは scroll で横1行に並べる。
@@ -89,28 +88,31 @@ export function ChipGroup<T>({
                     borderRadius: radius.sm,
                     borderCurve: "continuous",
                     borderWidth: 1,
-                    borderColor: selected ? "transparent" : colors.outline,
+                    borderColor: selected ? colors.onTintContainer : colors.outline,
                     backgroundColor: pressed
                       ? colors.placeholder
                       : selected
-                        ? colors.secondaryContainer
+                        ? colors.tintContainer
                         : "transparent",
                   }}
                 >
                   {selected ? (
-                    <Icon
-                      source="check"
-                      size={18}
-                      color={palette["on-secondary-container"]}
-                    />
+                    // 選んだことは aria-checked で伝える。Paper の Icon は Web で名前のない画像になるので、読み上げから外す
+                    <View aria-hidden>
+                      <Icon
+                        source="check"
+                        size={18}
+                        color={palette["on-tint-container"]}
+                      />
+                    </View>
                   ) : null}
                   <ThemedText
                     variant="subhead"
                     style={{
-                      fontWeight: "500",
+                      fontWeight: selected ? "700" : "400",
                       color: selected
-                        ? colors.onSecondaryContainer
-                        : colors.secondaryLabel,
+                        ? colors.onTintContainer
+                        : colors.label,
                     }}
                   >
                     {choice.label}

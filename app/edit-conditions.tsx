@@ -1,20 +1,24 @@
-// 条件の変更(フェーズ14)。検索結果の一覧のルートの条件を、ホームと同じフォームに入れて開く。
+// 条件の変更(フェーズ14、18)。検索結果の一覧のルートの条件を、ホームと同じフォームに入れてシートで開く。
+// 除外は検索ごとの条件ではないので、ここには置かない(除外のシートで変える)。
 // 「この条件で再検索」で新しい検索として一覧を開き直し、この画面と元の一覧を履歴から外す。
-// 「キャンセル」と戻る操作では元の一覧に戻り、ホームのフォームも開く前の条件に戻す
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+// 閉じるボタンと戻る操作では元の一覧に戻り、ホームのフォームも開く前の条件に戻す
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import { HeaderButton } from '@/components/header-button';
-import { Icon } from '@/components/icon';
+import { BottomActionBar, useBottomActionFixed } from '@/components/bottom-action';
+import { Sheet } from '@/components/sheet';
 import { LoadingState } from '@/components/state-view';
-import { ThemedText } from '@/components/themed-text';
+import { useDocumentTitle } from '@/components/web-document-title';
 import { pickConditions, useSearchConditions } from '@/features/search/conditions';
-import { unknownMessage, useRestoredConditions } from '@/features/search/restore-conditions';
-import { SearchFormScreen } from '@/features/search/search-form-screen';
+import { useRestoredConditions } from '@/features/search/restore-conditions';
+import { SearchAction } from '@/features/search/search-action';
+import { SearchForm } from '@/features/search/search-form';
+import { UnknownConditionsNotice } from '@/features/search/unknown-conditions-notice';
 import type { SearchRouteParams } from '@/features/search/use-filtered-search';
-import { pageMetadata } from '@/lib/seo';
-import { radius, spacing, useColors } from '@/theme';
+import { useStartSearch } from '@/features/search/use-start-search';
+import { PAGES, pageMetadata } from '@/lib/seo';
+import { spacing, useScrollBottomInset } from '@/theme';
 
 // Web 版のサーバーの HTML の head(title、説明、検索エンジンに載せるかどうか)。src/lib/seo.ts を参照
 export function generateMetadata() {
@@ -26,11 +30,14 @@ type Route = { name: string; key?: string; params?: object };
 export default function EditConditionsScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const colors = useColors();
+  const bottomInset = useScrollBottomInset();
+  const search = useStartSearch();
+  const fixed = useBottomActionFixed();
+  useDocumentTitle(PAGES['edit-conditions'].title);
   const params = useLocalSearchParams<SearchRouteParams>();
   const restored = useRestoredConditions(params);
   const conditions = useSearchConditions();
-  // 開く前のホームの条件。キャンセルと戻る操作で元に戻す
+  // 開く前のホームの条件。閉じるボタンと戻る操作で元に戻す
   const before = useRef(pickConditions(conditions));
   const searched = useRef(false);
   const [applied, setApplied] = useState(false);
@@ -53,7 +60,7 @@ export default function EditConditionsScreen() {
     // エリアの名前を引き終えたときに一度だけ入れる
   }, [restored.status]);
 
-  // 閉じたかどうか。現在地を取っている間にキャンセルや戻る操作で閉じたら、取り終えても一覧を開かない
+  // 閉じたかどうか。現在地を取っている間に閉じたら、取り終えても一覧を開かない
   const closed = useRef(false);
   useEffect(() => {
     closed.current = false;
@@ -84,57 +91,41 @@ export default function EditConditionsScreen() {
     });
   }
 
-  const header = (
-    <Stack.Screen
-      options={{
-        headerBackVisible: false,
-        headerLeft: () => (
-          <HeaderButton
-            title="キャンセル"
-            accessibilityHint="条件を変えずに検索結果に戻ります"
-            onPress={() => router.back()}
-          />
-        ),
-      }}
-    />
-  );
-
-  if (restored.status !== 'ready' || !applied) {
-    return (
-      <>
-        {header}
-        <LoadingState label="条件を読み込んでいます" />
-      </>
-    );
-  }
+  const action = <SearchAction title="この条件で再検索" search={search} open={openResults} />;
 
   return (
-    <>
-      {header}
-      <SearchFormScreen
-        actionTitle="この条件で再検索"
-        open={openResults}
-        header={
-          restored.unknown.length > 0 ? (
-            <View
-              accessibilityRole="alert"
-              style={{
-                flexDirection: 'row',
-                gap: spacing.sm,
-                padding: spacing.md,
-                borderRadius: radius.md,
-                borderCurve: 'continuous',
-                backgroundColor: colors.tertiaryContainer,
-              }}
-            >
-              <Icon name="info" color={colors.onTertiaryContainer} />
-              <ThemedText selectable style={{ flex: 1, color: colors.onTertiaryContainer }}>
-                {`前の検索の条件の一部を元に戻せませんでした。${unknownMessage(restored.unknown)}。`}
-              </ThemedText>
-            </View>
-          ) : null
-        }
-      />
-    </>
+    <Sheet
+      title={PAGES['edit-conditions'].title}
+      closeLabel="条件を変えずに閉じる"
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+    >
+      {restored.status !== 'ready' || !applied ? (
+        <View style={{ height: 320 }}>
+          <LoadingState label="条件を読み込んでいます" />
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: spacing.md,
+              paddingTop: spacing.sm,
+              paddingBottom: spacing.lg + (fixed ? 0 : bottomInset),
+              gap: spacing.md,
+            }}
+          >
+            <UnknownConditionsNotice unknown={restored.unknown} />
+            <SearchForm
+              title={false}
+              // 現在地のエラーはエリアで探すときには関係ないので消す
+              onModeChange={(mode) => (mode === 'area' ? search.clearLocationError() : undefined)}
+            />
+            {fixed ? null : <View style={{ gap: spacing.sm }}>{action}</View>}
+          </ScrollView>
+          {fixed ? <BottomActionBar>{action}</BottomActionBar> : null}
+        </>
+      )}
+    </Sheet>
   );
 }

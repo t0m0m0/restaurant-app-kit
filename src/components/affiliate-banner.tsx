@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { useAppConfig } from '@/features/shop/config';
-import { radius, spacing, useColors } from '@/theme';
+import { radius, spacing, useColors, useMounted } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -24,12 +24,14 @@ type Size = { width: number; height: number };
 
 export function AffiliateBanner() {
   const { affiliate } = useAppConfig();
+  // サーバーの HTML にはバナーがない。引き継ぐ前に設定が届くと中身が食い違うので、画面に出てから出す
+  const mounted = useMounted();
   const colors = useColors();
   // 画像の大きさは読み込むまでわからない。読めたら縦横比をそろえて出し、読めなければ何も出さない
   const [size, setSize] = useState<Size | null>(null);
   const [failed, setFailed] = useState(false);
 
-  if (!affiliate.enabled || failed) return null;
+  if (!mounted || !affiliate.enabled || failed) return null;
 
   return (
     <View

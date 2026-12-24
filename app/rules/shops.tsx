@@ -1,4 +1,4 @@
-// 除外した店の全件。ホームの「除外した店」の行から開く(フェーズ15)。
+// 個別に除外した店の全件。「いつも除外するお店」の「個別に除外した店」から開く(フェーズ15、18)。
 // 削除は各行でする。店舗データは出さないのでクレジットも出さない
 import { ScrollView, View } from 'react-native';
 
@@ -44,9 +44,7 @@ export default function ShopRulesScreen() {
             <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + spacing.xs, gap: spacing.xs }}>
               <ThemedText variant="subhead">まだありません</ThemedText>
               <ThemedText variant="footnote">
-                {process.env.EXPO_OS === 'web'
-                  ? '検索結果の「除外」ボタンか、店舗詳細の「この店を除外」を押すと除外できます。'
-                  : '検索結果で店を左にスワイプするか、店舗詳細の「この店を除外」を押すと除外できます。'}
+                検索結果の行の右の除外ボタンか、店舗詳細の「この店を除外」を押すと除外できます。
               </ThemedText>
             </View>
           ) : null}
