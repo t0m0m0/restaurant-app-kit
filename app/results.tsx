@@ -3,7 +3,7 @@
 // 広い画面では左に条件と除外を置き、シートを開かずに変えられるようにする(フェーズ18)。
 // 店は行の右のボタンで除外する。iOS と Android では左へのスワイプでも除外できる
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
@@ -123,8 +123,13 @@ function Sidebar({
   const ready = restored.status === 'ready';
   const key = JSON.stringify(searchParamsForRoute(params));
 
-  useEffect(() => {
-    if (restored.status === 'ready') replaceAll(restored.conditions);
+  const [applied, setApplied] = useState(false);
+
+  // 画面に出る前に入れる。前の条件のフォームが一瞬見えないようにする
+  useLayoutEffect(() => {
+    if (restored.status !== 'ready') return;
+    replaceAll(restored.conditions);
+    setApplied(true);
     // 検索ごとに一度だけ入れる。入力の途中や、選択の画面から戻ったときには入れ直さない
   }, [key, ready]);
 
@@ -134,21 +139,30 @@ function Sidebar({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.lg }}
     >
-      <UnknownConditionsNotice unknown={ready ? restored.unknown : []} />
-      <SearchForm
-        onModeChange={(mode) => (mode === 'area' ? search.clearLocationError() : undefined)}
-      />
-      <View style={{ gap: spacing.sm }}>
-        <SearchAction
-          title="この条件で探す"
-          search={search}
-          // 今の一覧を新しい一覧で置き換える。戻ると検索画面に戻る
-          open={(next) => {
-            // 現在地を取っている間に別の画面を開いたときは、その画面を置き換えない
-            if (navigation.isFocused()) router.replace({ pathname: '/results', params: next });
-          }}
-        />
-      </View>
+      {/* エリアの名前を引き終えるまでは、前の条件で探したり、入れた条件が上書きされたりしないよう、フォームを出さない */}
+      {restored.status === 'loading' || (ready && !applied) ? (
+        <View style={{ height: 320 }}>
+          <LoadingState label="条件を読み込んでいます" />
+        </View>
+      ) : (
+        <>
+          <UnknownConditionsNotice unknown={ready ? restored.unknown : []} />
+          <SearchForm
+            onModeChange={(mode) => (mode === 'area' ? search.clearLocationError() : undefined)}
+          />
+          <View style={{ gap: spacing.sm }}>
+            <SearchAction
+              title="この条件で探す"
+              search={search}
+              // 今の一覧を新しい一覧で置き換える。戻ると検索画面に戻る
+              open={(next) => {
+                // 現在地を取っている間に別の画面を開いたときは、その画面を置き換えない
+                if (navigation.isFocused()) router.replace({ pathname: '/results', params: next });
+              }}
+            />
+          </View>
+        </>
+      )}
       <RulesPanel boxed breakdown={breakdown} onRemoveKeyword={onRemoveKeyword} />
     </ScrollView>
   );
