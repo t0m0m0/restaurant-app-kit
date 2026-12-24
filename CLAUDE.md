@@ -3,6 +3,8 @@
 - 型チェック: `npx tsc --noEmit`
 - テスト: `npx jest` (単体で回すときは `npx jest path/to/file`)
 - まとめてチェック: `scripts/check.sh`
+- 部品の見本(Storybook): `npm run storybook`。起動している間、`.mcp.json` の `storybook` から部品の一覧、ストーリーのテスト、レビューを使える(Claude Code より先に起動するか、`/mcp` でつなぎ直す)
+- ストーリーのテスト: `npm run test:storybook`(アクセシビリティの検査を含む。CI と `scripts/check.sh` には入れていない)。ストーリーは `stories/` に置く
 
 # 環境変数
 - `HOTPEPPER_API_KEY` はサーバー側(`+api.ts`)でだけ読む。`EXPO_PUBLIC_` を付けるとクライアントのバンドルに入るので付けない

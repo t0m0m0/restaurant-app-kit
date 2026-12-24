@@ -68,11 +68,14 @@ export function SegmentedButtons<T extends string>({
                   : 'transparent',
             })}
           >
-            <Icon
-              source={selected ? 'check' : segment.icon}
-              size={18}
-              color={selected ? palette['on-secondary-container'] : palette.label}
-            />
+            {/* 意味は文字と aria-checked で伝える。Paper の Icon は Web で名前のない画像になるので、読み上げから外す */}
+            <View aria-hidden>
+              <Icon
+                source={selected ? 'check' : segment.icon}
+                size={18}
+                color={selected ? palette['on-secondary-container'] : palette.label}
+              />
+            </View>
             <ThemedText
               variant="subhead"
               style={{

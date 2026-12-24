@@ -4,7 +4,7 @@
 // destructive は枠線とエラーの色(Outlined)
 // size="small" は、画面の上に固定する帯など、場所を取りたくないところで使う。文字と左右の余白だけを小さくし、
 // タップできる高さ(minTouchSize)は変えない
-import { ActivityIndicator, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, type StyleProp, View, type ViewStyle } from 'react-native';
 
 import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
 
@@ -76,7 +76,10 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.color} />
+        // 名前はボタンの accessibilityLabel で伝える。回る印は名前のない進み具合の表示になるので、読み上げから外す
+        <View aria-hidden>
+          <ActivityIndicator color={colors.color} />
+        </View>
       ) : (
         // small の文字は Material 3 のボタンの文字(label-large、14pt の太字)と同じ大きさ
         <ThemedText
