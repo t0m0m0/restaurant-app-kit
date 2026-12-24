@@ -1,4 +1,4 @@
-// 飾りのアイコン。React Native Paper と同じ Material Design Icons を、iOS、Android、Web で使う
+// 飾りのアイコン。Material Design Icons を、iOS、Android、Web で使う
 import { useWindowDimensions, View, type ColorValue } from 'react-native';
 import { Icon as PaperIcon } from 'react-native-paper';
 
@@ -17,6 +17,8 @@ const ICONS = {
   plus: 'plus',
   minus: 'minus',
   info: 'information-outline',
+  back: 'arrow-left',
+  photo: 'image-outline',
 } as const;
 
 export type IconName = keyof typeof ICONS;

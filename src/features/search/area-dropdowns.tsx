@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -9,12 +9,12 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/button';
-import { NavigationRow, Section } from '@/components/grouped-list';
+import { FieldButton, FieldRow } from '@/components/field-row';
 import { Icon } from '@/components/icon';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import type { Area, AreaLevel } from '@/lib/api-types';
-import { minTouchSize, readableWidth, spacing, useColors } from '@/theme';
+import { minTouchSize, radius, spacing, useColors } from '@/theme';
 
 import { errorMessage } from './api';
 import { useSearchConditions } from './conditions';
@@ -27,19 +27,8 @@ const AREA_LABELS: Record<AreaLevel, string> = {
   small: '小エリア',
 };
 
-/**
- * エリアの段階選択(大エリア → 中エリア → 小エリア)。before と after に渡した行と一緒に、1つのグループに並べる
- * (ホームの「場所と予算」で、探す場所と予算の行の間に置くため)
- */
-export function AreaDropdowns({
-  title,
-  before = [],
-  after = [],
-}: {
-  title?: string;
-  before?: ReactNode[];
-  after?: ReactNode[];
-}) {
+/** エリアの段階選択(大エリア → 中エリア → 小エリア)。「今回の条件」の、場所の行の下に並べる */
+export function AreaDropdowns() {
   const { largeArea, middleArea, smallArea, setLargeArea, setMiddleArea, setSmallArea } =
     useSearchConditions();
   const [openLevel, setOpenLevel] = useState<AreaLevel>();
@@ -49,8 +38,7 @@ export function AreaDropdowns({
   }
 
   return (
-    <Section title={title}>
-      {before}
+    <>
       <AreaDropdown
         level="large"
         selected={largeArea}
@@ -78,7 +66,7 @@ export function AreaDropdowns({
         level="small"
         parentCode={middleArea?.code}
         selected={smallArea}
-        placeholder={middleArea ? '指定しない' : '先に中エリアを選ぶ'}
+        placeholder={middleArea ? '指定しない(任意)' : '先に中エリアを選ぶ'}
         expanded={openLevel === 'small'}
         onToggle={() => toggle('small')}
         onSelect={(area) => {
@@ -86,8 +74,7 @@ export function AreaDropdowns({
           setOpenLevel(undefined);
         }}
       />
-      {after}
-    </Section>
+    </>
   );
 }
 
@@ -113,15 +100,17 @@ function AreaDropdown({
 
   return (
     <View>
-      <NavigationRow
-        ref={trigger}
-        label={level === 'small' ? `${label}（任意）` : label}
-        value={selected?.name}
-        placeholder={placeholder}
-        disabled={level !== 'large' && parentCode === undefined}
-        expanded={expanded}
-        onPress={onToggle}
-      />
+      <FieldRow label={label}>
+        <FieldButton
+          ref={trigger}
+          label={level === 'small' ? `${label}(任意)` : label}
+          value={selected?.name}
+          placeholder={placeholder}
+          disabled={level !== 'large' && parentCode === undefined}
+          expanded={expanded}
+          onPress={onToggle}
+        />
+      </FieldRow>
       {expanded ? (
         <AreaOptions
           level={level}
@@ -153,10 +142,12 @@ function AreaOptions({
   const [filter, setFilter] = useState('');
   const list = useRef<ScrollViewInstance>(null);
   const colors = useColors();
-  const { width, height, fontScale } = useWindowDimensions();
-  // 一覧は画面の高さの半分まで広げ、幅に余裕があれば2列で並べる(ホットペッパーと同じく一度に多く見せる)
+  const { height, fontScale } = useWindowDimensions();
+  // 広い画面では左の細い段に入るので、画面ではなく置かれた場所の幅で列の数を決める
+  const [width, setWidth] = useState(0);
+  // 一覧は画面の高さの半分まで広げ、幅に余裕があれば2列で並べる(一度に多く見せる)
   const listHeight = Math.max(minTouchSize * 4, Math.round(height * 0.5));
-  const columns = Math.min(width, readableWidth) / fontScale >= 340 ? 2 : 1;
+  const columns = width / fontScale >= 300 ? 2 : 1;
   const filterLabel = `${AREA_LABELS[level]}名で絞り込む`;
   const query = filter.normalize('NFKC').trim().toLowerCase();
   const areas = data?.areas ?? [];
@@ -175,16 +166,21 @@ function AreaOptions({
 
   return (
     <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{
         backgroundColor: colors.background,
-        borderTopColor: colors.separator,
-        borderTopWidth: 1,
+        borderColor: colors.outline,
+        borderWidth: 1,
+        borderRadius: radius.md,
+        borderCurve: 'continuous',
+        overflow: 'hidden',
         gap: spacing.xs,
         paddingVertical: spacing.sm,
+        marginTop: spacing.xs,
       }}
     >
       {areas.length > 0 ? (
-        <View style={{ paddingHorizontal: spacing.md }}>
+        <View style={{ paddingHorizontal: spacing.sm }}>
           <TextField
             label={filterLabel}
             hideLabel
@@ -234,7 +230,7 @@ function AreaOptions({
                 style={({ pressed }) => ({
                   width: columns === 2 && area.code !== '' ? '50%' : '100%',
                   minHeight: minTouchSize,
-                  paddingHorizontal: spacing.md,
+                  paddingHorizontal: spacing.sm + spacing.xs,
                   paddingVertical: spacing.sm,
                   flexDirection: 'row',
                   alignItems: 'center',

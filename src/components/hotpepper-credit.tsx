@@ -14,7 +14,7 @@ const SERVICE_NAME = 'ホットペッパーグルメ Webサービス';
 export const PHOTO_CREDIT = '【画像提供：ホットペッパー グルメ】';
 
 /** 店舗データを表示する画面に出すクレジット */
-export function HotpepperCredit() {
+export function HotpepperCredit({ inline = false }: { inline?: boolean }) {
   const colors = useColors();
   return (
     <Pressable
@@ -25,8 +25,8 @@ export function HotpepperCredit() {
       style={({ pressed }) => ({
         minHeight: minTouchSize,
         justifyContent: 'center',
-        alignSelf: 'center',
-        paddingHorizontal: spacing.sm,
+        alignSelf: inline ? 'flex-start' : 'center',
+        paddingHorizontal: inline ? 0 : spacing.sm,
         opacity: pressed ? 0.6 : 1,
       })}
     >
@@ -54,7 +54,7 @@ export function PhotoCredit() {
 
 /**
  * 一覧や詳細の末尾に置く、クレジットのまとまり。
- * compact は一覧の上に置くとき。上下の余白をなくし、店がすぐ見えるようにする(リンクの高さは変えない)
+ * compact は一覧の上に置くとき。左にそろえて上下の余白をなくし、店がすぐ見えるようにする(リンクの高さは変えない)
  */
 export function CreditFooter({
   withPhotoCredit,
@@ -66,13 +66,13 @@ export function CreditFooter({
   return (
     <View
       style={{
-        alignItems: 'center',
-        gap: spacing.xs,
+        alignItems: compact ? 'flex-start' : 'center',
+        gap: compact ? 0 : spacing.xs,
         paddingVertical: compact ? 0 : spacing.md,
       }}
     >
       {withPhotoCredit ? <PhotoCredit /> : null}
-      <HotpepperCredit />
+      <HotpepperCredit inline={compact} />
     </View>
   );
 }

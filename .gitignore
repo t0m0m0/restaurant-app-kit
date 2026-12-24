@@ -41,3 +41,6 @@ yarn-error.*
 
 # Storybook
 storybook-static/
+
+# scripts/copy-web-fonts.mjs が npm のパッケージから写す
+public/fonts/

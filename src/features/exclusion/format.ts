@@ -1,5 +1,4 @@
 // 除外ルールの表示用の文字列。ルールはユーザーが入力したものなので、そのまま見せる
-import type { ChainJudgement } from '@/lib/chain';
 import type { ExclusionRule } from '@/lib/exclusion';
 
 /** ルールを1行で表す */
@@ -14,24 +13,19 @@ export function ruleTitle(rule: ExclusionRule): string {
   }
 }
 
-/** ルールの種類 */
-export function ruleKind(rule: ExclusionRule): string {
+/** 店が除外された理由としての言い方。除外した店の行と、店舗詳細で使う */
+export function ruleReason(rule: ExclusionRule): string {
   switch (rule.type) {
     case 'keyword':
-      return 'キーワード';
+      return ruleTitle(rule);
     case 'shop_id':
-      return '除外した店';
+      return '個別に除外';
     case 'chain':
-      return 'チェーン';
+      return 'チェーン店';
   }
 }
 
-/** チェーンの判定の理由。除外の内訳で、店ごとに出す */
-export function chainReason(judgement: ChainJudgement): string | undefined {
-  switch (judgement.reason) {
-    case 'dictionary':
-      return 'チェーン店の一覧にあります';
-    default:
-      return undefined;
-  }
+/** 当たったルールの id から、理由の一覧を作る。ルールの順に並べる */
+export function exclusionReasons(ruleIds: readonly string[], rules: readonly ExclusionRule[]): string[] {
+  return rules.filter((rule) => ruleIds.includes(rule.id)).map(ruleReason);
 }

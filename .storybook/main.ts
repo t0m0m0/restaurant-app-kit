@@ -8,6 +8,8 @@ import { mergeConfig } from 'vite';
 const config: StorybookConfig = {
   // ストーリーは src の外に置く。画面のファイル(src/components など)と分け、アプリのバンドルとレビューの対象に混ぜない
   stories: ['../stories/**/*.stories.tsx'],
+  // アプリと同じ書体(public/fonts/)を配る。読み込むのは preview-head.html
+  staticDirs: ['../public'],
   addons: [
     '@storybook/addon-docs',
     '@storybook/addon-a11y',

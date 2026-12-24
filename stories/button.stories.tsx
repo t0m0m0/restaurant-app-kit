@@ -19,23 +19,20 @@ export const Primary: Story = {
   },
 };
 
-/** 控えめな塗り。主な操作のとなりや、エラーの画面の再試行に使う */
+/** 枠線。主な操作のとなりや、エラーの画面の再試行に使う */
 export const Secondary: Story = { args: { title: 'もう一度試す', variant: 'secondary' } };
 
-/** 枠線と朱の文字 */
-export const Outlined: Story = { args: { title: '条件を変更', variant: 'outlined' } };
-
-/** 元に戻せない操作 */
-export const Destructive: Story = { args: { title: 'すべて削除', variant: 'destructive' } };
-
-/** 場所を取りたくないところで使う。タップできる高さは変わらない */
-export const Small: Story = {
-  args: { title: '条件を変更', variant: 'secondary', size: 'small' },
+/** アイコン付き。店舗詳細の「この店を除外」 */
+export const WithIcon: Story = {
+  args: { title: 'この店を除外', variant: 'secondary', icon: 'hide' },
   play: async ({ canvas, args }) => {
     const button = canvas.getByRole('button', { name: args.title });
     await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
   },
 };
+
+/** 除外の操作。藍の塗り */
+export const Exclude: Story = { args: { title: '追加', variant: 'exclude' } };
 
 /** 押せないとき */
 export const Disabled: Story = {

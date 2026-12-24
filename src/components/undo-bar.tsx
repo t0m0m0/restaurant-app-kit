@@ -7,13 +7,14 @@
 // 新しい操作のバーを出すときは、呼ぶ側で操作ごとに key を変えて作り直す(文言が同じでも時間を数え直すため)
 // Paper の action と閉じるアイコンは高さが 38 と 40 で、タップ領域の 48 に届かないので、中身はこちらで組む
 import { useEffect, useEffectEvent, useState } from 'react';
-import { AccessibilityInfo, Platform, useWindowDimensions, View } from 'react-native';
-import { Button, IconButton, Snackbar } from 'react-native-paper';
+import { AccessibilityInfo, Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   minTouchSize,
   palette,
+  radius,
   readableWidth,
   spacing,
   stackBelowWidth,
@@ -21,6 +22,7 @@ import {
   useColors,
 } from '@/theme';
 
+import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 
 /** バーを出しておく時間。Material 3 のスナックバーの目安(4〜10秒)の中で、Paper の既定(DURATION_MEDIUM)と同じ */
@@ -49,12 +51,15 @@ export function UndoBar({
   onUndo,
   onClose,
   bottomOffset = 0,
+  fill = false,
 }: {
   message: string;
   onUndo: () => void;
   onClose: () => void;
   /** 画面の下に固定したボタンなどの高さ。その上に出して重ならないようにする */
   bottomOffset?: number;
+  /** 置いた枠の幅いっぱいに出す。シートの中など、枠がすでに一覧の幅になっているとき */
+  fill?: boolean;
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -62,7 +67,7 @@ export function UndoBar({
   // 文字が大きいときは、文言を1行目、ボタンを2行目に置く
   const stacked = width / fontScale < stackBelowWidth;
   // 広い画面では、一覧と同じ幅(readableWidth)の中に置く
-  const sideInset = Math.max(0, (width - readableWidth) / 2);
+  const sideInset = fill ? 0 : Math.max(0, (width - readableWidth) / 2);
 
   // iOS は accessibilityLiveRegion が効かないので、出たことを読み上げる
   useEffect(() => {
@@ -87,6 +92,13 @@ export function UndoBar({
       duration={Number.POSITIVE_INFINITY}
       onDismiss={onClose}
       accessibilityLiveRegion="polite"
+      // 白い面に枠線と影。黒い面は画面の中で強すぎる
+      style={{
+        backgroundColor: palette.background,
+        borderWidth: 1,
+        borderColor: palette.outline,
+        borderRadius: radius.md,
+      }}
       wrapperStyle={{
         left: sideInset,
         right: sideInset,
@@ -110,29 +122,41 @@ export function UndoBar({
         <ThemedText
           style={[
             type.subhead,
-            { color: colors.inverseOnSurface, paddingVertical: spacing.sm },
+            { color: colors.label, paddingVertical: spacing.sm },
             stacked ? null : { flex: 1 },
           ]}
         >
           {message}
         </ThemedText>
         <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' }}>
-          <Button
-            mode="text"
-            textColor={palette['inverse-tint']}
+          <Pressable
+            accessibilityRole="button"
             onPress={onUndo}
-            accessibilityLabel="取り消す"
-            contentStyle={{ minHeight: minTouchSize }}
+            style={({ pressed }) => ({
+              minHeight: minTouchSize,
+              justifyContent: 'center',
+              paddingHorizontal: spacing.sm + spacing.xs,
+              opacity: pressed ? 0.6 : 1,
+            })}
           >
-            取り消す
-          </Button>
-          <IconButton
-            icon="close"
-            iconColor={palette['inverse-on-surface']}
+            <ThemedText variant="subhead" style={{ color: colors.tint, fontWeight: '700' }}>
+              取り消す
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="閉じる"
             onPress={onClose}
-            style={{ width: minTouchSize, height: minTouchSize, margin: 0 }}
-          />
+            style={({ pressed }) => ({
+              width: minTouchSize,
+              height: minTouchSize,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Icon name="close" color={colors.label} />
+          </Pressable>
         </View>
       </View>
     </Snackbar>

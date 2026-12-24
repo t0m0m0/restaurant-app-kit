@@ -22,10 +22,13 @@ export const stackBelowWidth = 280;
  */
 export const readableWidth = 720;
 
-/** 2段組にした画面での、内容の最大の幅 */
-export const wideReadableWidth = 1080;
+/** 広い画面の作りでの、内容の最大の幅 */
+export const wideReadableWidth = 1240;
 
-/** 文字の幅で見た画面幅(width / fontScale)がこれ以上なら、店舗詳細を2段組にする */
+/** 広い画面の検索結果で、左に置く条件と除外の幅 */
+export const sidebarWidth = 336;
+
+/** 文字の幅で見た画面幅(width / fontScale)がこれ以上なら、広い画面の作りにする(layout.ts の useWideLayout) */
 export const twoColumnMinWidth = 960;
 
 /**

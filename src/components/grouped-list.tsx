@@ -6,7 +6,7 @@ import { minTouchSize, radius, spacing, stackBelowWidth, useColors } from '@/the
 
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
-import { ToggleSwitch } from './toggle-switch';
+import { ToggleSwitch, type SwitchTone } from './toggle-switch';
 
 export function Section({
   title,
@@ -38,7 +38,7 @@ export function Section({
         accessibilityLabel={radioGroup ? title : undefined}
         style={{
           backgroundColor: colors.groupedRow,
-          borderRadius: radius.lg,
+          borderRadius: radius.md,
           borderCurve: 'continuous',
           overflow: 'hidden',
         }}
@@ -247,9 +247,12 @@ export function ToggleRow({
   onValueChange,
   accessibilityLabel,
   disabled = false,
+  tone,
 }: {
   label: string;
   detail?: string;
+  /** スイッチの色。除外のオンオフには exclude(藍)を使う */
+  tone?: SwitchTone;
   /** 読み上げの名前。同じ label の行が画面に複数あるときに、何のスイッチかわかるようにする */
   accessibilityLabel?: string;
   value: boolean;
@@ -279,7 +282,7 @@ export function ToggleRow({
         <ThemedText>{label}</ThemedText>
         {detail ? <ThemedText variant="subhead">{detail}</ThemedText> : null}
       </View>
-      <ToggleSwitch value={value} />
+      <ToggleSwitch value={value} tone={tone} />
     </Pressable>
   );
 }

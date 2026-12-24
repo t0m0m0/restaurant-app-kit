@@ -1,6 +1,6 @@
 // キーワードと除外した店のルールを削除し、直後に「取り消す」のバーを出す。
 // 確認のダイアログは出さない(検索結果で店を除外したときと同じく、取り消しで戻せるようにする)。
-// ホームのキーワードのチップ、除外した店の一覧、除外の内訳で使う
+// 「いつも除外するお店」のキーワードの札(ホーム、除外のシート、広い画面の検索結果)と、個別に除外した店の一覧で使う
 import { useState } from 'react';
 
 import { UndoBar } from '@/components/undo-bar';
@@ -17,8 +17,14 @@ function ruleName(rule: KeywordRule | ShopIdRule): string {
   return rule.type === 'keyword' ? `キーワード「${rule.value}」` : `「${ruleTitle(rule)}」`;
 }
 
-/** bottomOffset: 画面の下に固定したボタンの高さ。取り消しのバーをその上に出す */
-export function useRemoveWithUndo({ bottomOffset = 0 }: { bottomOffset?: number } = {}) {
+/**
+ * bottomOffset: 画面の下に固定したボタンの高さ。取り消しのバーをその上に出す。
+ * fill: 置いた枠の幅いっぱいに出す(シートの中)
+ */
+export function useRemoveWithUndo({
+  bottomOffset = 0,
+  fill = false,
+}: { bottomOffset?: number; fill?: boolean } = {}) {
   const { rules, removeRule, insertRule } = useExclusionRules();
   const [removed, setRemoved] = useState<Removed | null>(null);
 
@@ -37,6 +43,7 @@ export function useRemoveWithUndo({ bottomOffset = 0 }: { bottomOffset?: number 
       // 続けて削除したときも、新しいバーとして読み上げる
       key={pending.rule.id}
       bottomOffset={bottomOffset}
+      fill={fill}
       message={`${ruleName(pending.rule)}を削除しました`}
       onUndo={() => {
         insertRule(pending.rule, pending.precedingIds);

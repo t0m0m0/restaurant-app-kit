@@ -1,38 +1,30 @@
-// ボタン(Material 3 の Common button)。見た目は React Native Paper の Button にそろえ、作りは Pressable にしている。
-// Paper の Button は文言を1行に固定するので、文字を大きくしたときに「ホットペッパーで予約する」が切れるため。
-// primary は塗り(Filled)、secondary は控えめな塗り(Tonal)、outlined は枠線と朱の文字(Outlined)、
-// destructive は枠線とエラーの色(Outlined)
-// size="small" は、画面の上に固定する帯など、場所を取りたくないところで使う。文字と左右の余白だけを小さくし、
-// タップできる高さ(minTouchSize)は変えない
+// ボタン。角丸は小さく、文字は太字。
+// Paper の Button は文言を1行に固定するので、文字を大きくしたときに「ホットペッパーで予約する」が切れる。Pressable で作る。
+// primary は朱の塗り(画面で一番大事な操作に1つだけ)、secondary は枠線、exclude は藍の塗り(除外の操作)
 import { ActivityIndicator, Pressable, type StyleProp, View, type ViewStyle } from 'react-native';
 
 import { minTouchSize, radius, spacing, useColors, type Colors } from '@/theme';
 
+import { Icon, type IconName } from './icon';
 import { ThemedText } from './themed-text';
 
-type Variant = 'primary' | 'secondary' | 'outlined' | 'destructive';
+type Variant = 'primary' | 'secondary' | 'exclude';
 
 function variantColors(colors: Colors, variant: Variant) {
   switch (variant) {
     case 'primary':
-      return { backgroundColor: colors.tint, color: colors.onTint, borderColor: 'transparent' };
+      return { backgroundColor: colors.tint, color: colors.onTint, borderColor: colors.tint };
     case 'secondary':
-      return {
-        backgroundColor: colors.secondaryContainer,
-        color: colors.onSecondaryContainer,
-        borderColor: 'transparent',
-      };
-    case 'outlined':
-      return { backgroundColor: 'transparent', color: colors.tint, borderColor: colors.tint };
-    case 'destructive':
-      return { backgroundColor: 'transparent', color: colors.error, borderColor: colors.outline };
+      return { backgroundColor: colors.background, color: colors.label, borderColor: colors.outline };
+    case 'exclude':
+      return { backgroundColor: colors.exclude, color: colors.onExclude, borderColor: colors.exclude };
   }
 }
 
 export function Button({
   title,
   variant = 'primary',
-  size = 'regular',
+  icon,
   loading = false,
   disabled = false,
   accessibilityHint,
@@ -41,7 +33,8 @@ export function Button({
 }: {
   title: string;
   variant?: Variant;
-  size?: 'regular' | 'small';
+  /** 文字の左に置く飾りのアイコン */
+  icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
@@ -50,6 +43,7 @@ export function Button({
 }) {
   const colors = variantColors(useColors(), variant);
   const inactive = disabled || loading;
+  const primary = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
@@ -60,11 +54,12 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          // 文字が大きいときに折り返せるよう、高さは固定せず最小の高さだけ決める
-          minHeight: minTouchSize,
+          // 文字が大きいときに折り返せるよう、高さは固定せず最小の高さだけ決める。主なボタンは一回り大きくする
+          minHeight: primary ? 56 : minTouchSize,
           paddingVertical: spacing.sm,
-          paddingHorizontal: size === 'small' ? spacing.md : spacing.lg,
-          borderRadius: radius.full,
+          paddingHorizontal: primary ? spacing.lg : spacing.md,
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
           borderWidth: 1,
           borderColor: colors.borderColor,
           alignItems: 'center',
@@ -81,13 +76,15 @@ export function Button({
           <ActivityIndicator color={colors.color} />
         </View>
       ) : (
-        // small の文字は Material 3 のボタンの文字(label-large、14pt の太字)と同じ大きさ
-        <ThemedText
-          variant={size === 'small' ? 'sectionTitle' : 'headline'}
-          style={{ color: colors.color, textAlign: 'center' }}
-        >
-          {title}
-        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          {icon ? <Icon name={icon} color={colors.color} /> : null}
+          <ThemedText
+            variant={primary ? 'cardTitle' : 'headline'}
+            style={{ color: colors.color, textAlign: 'center', flexShrink: 1 }}
+          >
+            {title}
+          </ThemedText>
+        </View>
       )}
     </Pressable>
   );
