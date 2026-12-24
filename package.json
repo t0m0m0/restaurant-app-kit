@@ -33,12 +33,24 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/addon-docs": "^11.1.0",
+    "@storybook/addon-mcp": "^11.1.0",
+    "@storybook/addon-vitest": "^11.1.0",
+    "@storybook/react-native-web-vite": "^11.1.0",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
-    "typescript": "~6.0.3"
+    "playwright": "^1.63.0",
+    "react-docgen": "^8.0.5",
+    "storybook": "^11.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
@@ -47,7 +59,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "storybook": "storybook dev -p 6006",
+    "test:storybook": "vitest run"
   },
   "private": true
 }
