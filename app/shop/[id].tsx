@@ -1,80 +1,107 @@
 // 店舗詳細。店舗データは検索結果のキャッシュから取る。なければ店舗IDで1件取る。端末には保存しない
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { useMemo, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Linking,
   Platform,
+  Pressable,
   ScrollView,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Card, Chip, Divider, Icon as PaperIcon } from 'react-native-paper';
 
+import { BottomActionBar, useBottomActionFixed } from '@/components/bottom-action';
 import { Button } from '@/components/button';
 import { CONTACT_FORM_BODY_ENTRY_ID, CONTACT_FORM_URL } from '@/components/contact';
 import { CreditFooter, PhotoCredit } from '@/components/hotpepper-credit';
+import { ShopPhoto } from '@/components/shop-photo';
 import { LoadingState, MessageState } from '@/components/state-view';
 import { ThemedText } from '@/components/themed-text';
 import { useChainVerdicts } from '@/features/chain/chain-context';
+import { exclusionReasons } from '@/features/exclusion/format';
 import { newRuleId, useExclusionRules } from '@/features/exclusion/rules-context';
 import { ApiRequestError, errorMessage } from '@/features/search/api';
 import { useShop } from '@/features/search/queries';
 import { useAppConfig } from '@/features/shop/config';
 import { BUDGET_UNKNOWN } from '@/features/shop/format';
 import { isBudgetUnknown } from '@/lib/budget';
-import { buildChainReportUrl, canReportChain } from '@/lib/chain';
-import { createShopIdRule } from '@/lib/exclusion';
+import { buildChainReportUrl, canReportChain, createIsChain } from '@/lib/chain';
+import { applyExclusions, createShopIdRule } from '@/lib/exclusion';
 import { sendReserveTap } from '@/lib/analytics';
 import { affiliateDisclosure, buildGoogleMapsLink, buildShopLink } from '@/lib/links';
 import type { Shop } from '@/lib/shop';
 import { pageMetadata } from '@/lib/seo';
 import {
-  palette,
+  minTouchSize,
   radius,
   readableContent,
+  readableWidth,
   spacing,
-  twoColumnMinWidth,
+  stackBelowWidth,
   useColors,
   useScrollBottomInset,
+  useWideLayout,
   wideReadableWidth,
 } from '@/theme';
 
-const INFO_ICONS = {
-  ジャンル: 'silverware-fork-knife',
-  '予算(ディナー)': 'cash',
-  アクセス: 'walk',
-  住所: 'map-marker-outline',
-  営業時間: 'clock-outline',
-  定休日: 'calendar-remove-outline',
-} as const;
-
-/** 店の情報の1行。Material 3 のリストの行のように、左にアイコン、上に項目名、下に値を置く */
-function InfoItem({ label, value }: { label: keyof typeof INFO_ICONS; value?: string }) {
-  if (!value) return null;
+/** 店の情報の1行。左に項目名、右に値を置く。文字が大きいときは上下に積む */
+function InfoItem({ label, children }: { label: string; children: ReactNode }) {
+  const colors = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < stackBelowWidth;
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: spacing.md,
-        paddingHorizontal: spacing.md,
+        flexDirection: stacked ? 'column' : 'row',
+        columnGap: spacing.sm + spacing.xs,
+        rowGap: spacing.xs,
         paddingVertical: spacing.sm + spacing.xs,
+        borderTopWidth: 1,
+        borderTopColor: colors.separator,
       }}
     >
-      <PaperIcon source={INFO_ICONS[label]} size={24} color={palette['secondary-label']} />
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <ThemedText variant="footnote" accessibilityRole="header">
-          {label}
-        </ThemedText>
-        <ThemedText selectable>{value}</ThemedText>
-      </View>
+      <ThemedText
+        variant="fieldLabel"
+        accessibilityRole="header"
+        aria-level={2}
+        style={{ lineHeight: 24, width: stacked ? undefined : 72 * Math.min(fontScale, 2) }}
+      >
+        {label}
+      </ThemedText>
+      <View style={{ flex: stacked ? undefined : 1, minWidth: 0, gap: spacing.sm }}>{children}</View>
     </View>
   );
 }
 
-/** 予約ボタンの近くに出す、広告であることの表記。文言は config で変えられる */
+/** 下線を引いた、文字だけのリンク */
+function TextLink({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={title}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignSelf: 'flex-start',
+        minHeight: minTouchSize,
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <ThemedText variant="subhead" style={{ color: colors.link, textDecorationLine: 'underline' }}>
+        {title}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** 予約ボタンの下に出す、広告であることの表記の短い形。全文はページの最後に出す */
+const SHORT_DISCLOSURE = '予約が成立すると、運営者が紹介料を受け取ることがあります。';
+
+/** 広告であることの表記。「広告」の札と文 */
 function AdDisclosure({ text }: { text: string }) {
   const colors = useColors();
   return (
@@ -117,12 +144,19 @@ export default function ShopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { shop, isLoading, error, refetch } = useShop(id);
   const colors = useColors();
-  const { rules, addRule, removeRule } = useExclusionRules();
+  const { rules, loaded: rulesLoaded, addRule, removeRule } = useExclusionRules();
   const appConfig = useAppConfig();
   const chain = useChainVerdicts();
-  // 広い画面では2段組にする。文字が大きいときは段が細くなりすぎるので、文字の幅で見た画面幅で決める
-  const { width, height, fontScale } = useWindowDimensions();
-  const twoColumns = width / fontScale >= twoColumnMinWidth;
+  // 広い画面では2段組にし、予約ボタンは左の段の中に置く。それ以外では予約ボタンを画面の下に固定する
+  const { width, height } = useWindowDimensions();
+  const twoColumns = useWideLayout();
+  const fixed = useBottomActionFixed() && !twoColumns;
+  // この店が、いまの除外の設定で検索結果から外れる理由。一覧と同じ判定を使う
+  const reasons = useMemo(() => {
+    if (!shop || !rulesLoaded || !chain.loaded) return [];
+    const { excluded } = applyExclusions([shop], rules, { isChain: createIsChain(chain.knowledge) });
+    return exclusionReasons(excluded[0]?.ruleIds ?? [], rules);
+  }, [shop, rules, rulesLoaded, chain.loaded, chain.knowledge]);
 
   if (!shop) {
     if (isLoading) return <LoadingState label="店舗情報を読み込んでいます" />;
@@ -180,119 +214,131 @@ export default function ShopScreen() {
   }
   const photo = shop.photo?.large ?? shop.photo?.medium;
   const genre = [shop.genre.name, shop.subGenre?.name].filter(Boolean).join(' / ');
+  const photoWidth = twoColumns ? wideReadableWidth / 2 : Math.min(width, readableWidth);
+  // 写真が画面を占めて、店名と情報が下に追いやられないようにする
+  const photoHeight = Math.min((photoWidth * 2) / 3, 360, height / 2.5);
 
-  return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        ...readableContent,
-        ...(twoColumns ? { maxWidth: wideReadableWidth } : null),
-        padding: spacing.md,
-        paddingBottom: spacing.md + bottomInset,
-        gap: spacing.lg,
-      }}
-    >
-      <View
-        style={
-          twoColumns
-            ? { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xl }
-            : { gap: spacing.lg }
+  const reserve = link ? (
+    <>
+      <Button
+        title="ホットペッパーで予約する"
+        accessibilityHint={
+          disclosure
+            ? '広告のリンクです。ブラウザでホットペッパーグルメの店舗ページを開きます'
+            : 'ブラウザでホットペッパーグルメの店舗ページを開きます'
         }
-      >
-        {/* 左の段(1段のときは上): 写真、店名、予約と除外のボタン */}
-        <View style={{ gap: spacing.lg, flex: twoColumns ? 1 : undefined }}>
-          {photo ? (
-            <View style={{ gap: spacing.xs }}>
-              <Image
-                source={{ uri: photo }}
-                style={{
-                  width: '100%',
-                  aspectRatio: 4 / 3,
-                  // タブレットの幅で1段のときや、拡大したとき、横向きのときに、
-                  // 写真が画面を占めてボタンが下に追いやられないようにする
-                  maxHeight: Math.min(400, height / 2),
-                  borderRadius: radius.lg,
-                  backgroundColor: colors.placeholder,
-                }}
-                contentFit="cover"
-                // 店の写真を端末に保存しない(メモリにだけ持つ)
-                cachePolicy="memory"
-                accessibilityLabel={`${shop.name}の写真`}
-              />
-              <PhotoCredit />
-            </View>
-          ) : null}
+        onPress={() => {
+          // 計測はタップの数だけ。店舗データと位置情報は送らない
+          void sendReserveTap();
+          // Web の openBrowserAsync は PC で別ウィンドウ(ポップアップ)になるので、Web は別タブで開く
+          if (Platform.OS === 'web') void Linking.openURL(link);
+          else void WebBrowser.openBrowserAsync(link);
+        }}
+      />
+      {disclosure ? <AdDisclosure text={SHORT_DISCLOSURE} /> : null}
+    </>
+  ) : null;
 
-          <View style={{ gap: spacing.sm }}>
-            <ThemedText variant="title" accessibilityRole="header" selectable>
-              {shop.name}
-            </ThemedText>
-            {genre ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                {[shop.genre.name, shop.subGenre?.name].filter(Boolean).map((name) => (
-                  // 見た目だけのラベル。押せないので、読み上げでは文字として読ませる
-                  <Chip key={name} compact icon="silverware-fork-knife" accessibilityRole="text">
-                    {name}
-                  </Chip>
-                ))}
-              </View>
-            ) : null}
-            {shop.catch ? <ThemedText selectable>{shop.catch}</ThemedText> : null}
+  const picture = photo ? (
+    <View style={{ gap: spacing.xs }}>
+      <ShopPhoto
+        uri={photo}
+        width="100%"
+        height={photoHeight}
+        borderRadius={twoColumns ? radius.md : 0}
+        accessibilityLabel={`${shop.name}の写真`}
+      />
+      <View style={{ alignItems: 'flex-start', paddingHorizontal: twoColumns ? 0 : spacing.md }}>
+        <PhotoCredit />
+      </View>
+    </View>
+  ) : null;
+
+  const heading = (
+    <View style={{ gap: spacing.xs }}>
+      <ThemedText variant="title" accessibilityRole="header" aria-level={1} selectable>
+        {shop.name}
+      </ThemedText>
+      {shop.catch ? <ThemedText selectable>{shop.catch}</ThemedText> : null}
+    </View>
+  );
+
+  const details = (
+    <View>
+      {/* 除外すると中に文が入る。読み上げが変化に気づけるよう、枠はいつも置いておく */}
+      <View accessibilityLiveRegion="polite">
+        {reasons.length > 0 ? (
+          <View
+            style={{
+              marginBottom: spacing.md,
+              backgroundColor: colors.excludeContainer,
+              borderRadius: radius.md,
+              borderCurve: 'continuous',
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm + spacing.xs,
+            }}
+          >
+            <ThemedText selectable>{`検索結果から除外しています(${reasons.join('、')})`}</ThemedText>
           </View>
+        ) : null}
+      </View>
 
-          {link ? (
-            <View style={{ gap: spacing.sm }}>
-              <Button
-                title="ホットペッパーで予約する"
-                accessibilityHint={
-                  disclosure
-                    ? '広告のリンクです。ブラウザでホットペッパーグルメの店舗ページを開きます'
-                    : 'ブラウザでホットペッパーグルメの店舗ページを開きます'
-                }
-                onPress={() => {
-                  // 計測はタップの数だけ。店舗データと位置情報は送らない
-                  void sendReserveTap();
-                  // Web の openBrowserAsync は PC で別ウィンドウ(ポップアップ)になるので、Web は別タブで開く
-                  if (Platform.OS === 'web') void Linking.openURL(link);
-                  else void WebBrowser.openBrowserAsync(link);
-                }}
-              />
-              {disclosure ? <AdDisclosure text={disclosure} /> : null}
-            </View>
-          ) : null}
-
-          {mapsLink ? (
-            <Button
-              title="Google マップで見る"
-              variant="secondary"
-              accessibilityHint="Google マップで、この店を店名と住所から探します。営業時間などを Google マップで確かめられます"
-              onPress={() => {
-                // アプリ内のブラウザではなく openURL で開く(Google マップのアプリが入っていればアプリで開くため)。
-                // Web では別タブで開く
-                void Linking.openURL(mapsLink);
-              }}
-            />
-          ) : null}
-
+      <View>
+        {(
+          [
+            ['ジャンル', genre],
+            ['予算', budgetText(shop)],
+            ['アクセス', shop.access],
+            ['営業時間', shop.open],
+            ['住所', shop.address],
+            ['定休日', shop.close],
+          ] as const
+        ).map(([label, value]) =>
+          // 営業時間がわからない店でも、Google マップへのリンクは出す
+          value || (label === '営業時間' && mapsLink) ? (
+            <InfoItem key={label} label={label}>
+              {value ? <ThemedText selectable>{value}</ThemedText> : null}
+              {label === '営業時間' && mapsLink ? (
+                <TextLink
+                  title="Google マップで見る"
+                  hint="Google マップで、この店を店名と住所から探します。営業時間などを Google マップで確かめられます"
+                  onPress={() => {
+                    // アプリ内のブラウザではなく openURL で開く(Google マップのアプリが入っていればアプリで開くため)。
+                    // Web では別タブで開く
+                    void Linking.openURL(mapsLink);
+                  }}
+                />
+              ) : null}
+            </InfoItem>
+          ) : null,
+        )}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: spacing.md,
+            rowGap: spacing.xs,
+            paddingTop: spacing.md,
+            borderTopWidth: 1,
+            borderTopColor: colors.separator,
+          }}
+        >
           {excludedByShopRule ? (
-            <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
-              <ThemedText selectable>この店を除外しています。検索結果に出ません。</ThemedText>
-              <Button title="取り消す" variant="secondary" onPress={undoExclude} />
-            </View>
+            <Button title="この店の除外を取り消す" variant="secondary" onPress={undoExclude} />
           ) : (
             <Button
               title="この店を除外"
               variant="secondary"
+              icon="hide"
               accessibilityHint="この店を検索結果に出さないようにします"
               onPress={() => exclude(shop)}
             />
           )}
-
           {chainReportUrl ? (
-            <Button
+            <TextLink
               title="チェーン店として報告"
-              variant="secondary"
-              accessibilityHint="問い合わせフォームを、この店の店舗IDを入れた状態でブラウザで開きます。送るかどうかはフォームで決められます"
+              hint="問い合わせフォームを、この店の店舗IDを入れた状態でブラウザで開きます。送るかどうかはフォームで決められます"
               onPress={() => {
                 // Web の openBrowserAsync は PC で別ウィンドウ(ポップアップ)になるので、Web は別タブで開く
                 if (Platform.OS === 'web') void Linking.openURL(chainReportUrl);
@@ -301,30 +347,55 @@ export default function ShopScreen() {
             />
           ) : null}
         </View>
-
-        {/* 右の段(1段のときは下): 店の情報 */}
-        <Card mode="contained" style={{ flex: twoColumns ? 1 : undefined, overflow: 'hidden' }}>
-          {(
-            [
-              ['ジャンル', genre || undefined],
-              ['予算(ディナー)', budgetText(shop)],
-              ['アクセス', shop.access],
-              ['住所', shop.address],
-              ['営業時間', shop.open],
-              ['定休日', shop.close],
-            ] as const
-          )
-            .filter(([, value]) => value)
-            .map(([label, value], i) => (
-              <View key={label}>
-                {i > 0 ? <Divider style={{ marginLeft: spacing.md + 24 + spacing.md }} /> : null}
-                <InfoItem label={label} value={value} />
-              </View>
-            ))}
-        </Card>
       </View>
+    </View>
+  );
 
-      <CreditFooter withPhotoCredit={false} />
-    </ScrollView>
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          ...readableContent,
+          ...(twoColumns ? { maxWidth: wideReadableWidth, padding: spacing.md } : null),
+          paddingBottom: spacing.md + (fixed && reserve ? 0 : bottomInset),
+          gap: spacing.md,
+        }}
+      >
+        {twoColumns ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xl }}>
+            <View style={{ flex: 1, gap: spacing.md }}>
+              {picture}
+              {reserve ? <View style={{ gap: spacing.sm }}>{reserve}</View> : null}
+            </View>
+            <View style={{ flex: 1, gap: spacing.md }}>
+              {heading}
+              {details}
+            </View>
+          </View>
+        ) : (
+          <>
+            {picture}
+            <View
+              style={{
+                gap: spacing.md,
+                paddingHorizontal: spacing.md,
+                paddingTop: picture ? 0 : spacing.md,
+              }}
+            >
+              {heading}
+              {fixed || !reserve ? null : <View style={{ gap: spacing.sm }}>{reserve}</View>}
+              {details}
+            </View>
+          </>
+        )}
+
+        <View style={{ paddingHorizontal: twoColumns ? 0 : spacing.md, gap: spacing.sm }}>
+          {disclosure ? <AdDisclosure text={disclosure} /> : null}
+          <CreditFooter withPhotoCredit={false} />
+        </View>
+      </ScrollView>
+      {fixed && reserve ? <BottomActionBar>{reserve}</BottomActionBar> : null}
+    </View>
   );
 }

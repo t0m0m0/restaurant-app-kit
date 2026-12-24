@@ -6,10 +6,12 @@ import { PaperProvider } from 'react-native-paper';
 
 import { WebColorStyle, paperTheme, spacing, useColors } from '@/theme';
 
-function Surface({ children }: { children: React.ReactNode }) {
+function Surface({ edgeToEdge, children }: { edgeToEdge: boolean; children: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View style={{ backgroundColor: colors.background, padding: spacing.md }}>{children}</View>
+    <View style={{ backgroundColor: colors.background, padding: edgeToEdge ? 0 : spacing.md }}>
+      {children}
+    </View>
   );
 }
 
@@ -20,16 +22,18 @@ const preview: Preview = {
   },
   tags: ['autodocs'],
   decorators: [
-    (Story) => (
+    (Story, { parameters }) => (
       <PaperProvider theme={paperTheme}>
         <WebColorStyle />
-        <Surface>
+        <Surface edgeToEdge={parameters.edgeToEdge === true}>
           <Story />
         </Surface>
       </PaperProvider>
     ),
   ],
   parameters: {
+    // 余白は Surface が付ける。画面の端まで広がる部品(検索結果のヘッダーなど)は edgeToEdge: true で余白をなくす
+    layout: 'fullscreen',
     // アクセシビリティの指摘があれば、ストーリーのテストを失敗させる
     a11y: { test: 'error' },
   },

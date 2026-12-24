@@ -9,10 +9,10 @@ import { Controlled } from './controlled';
 const meta = {
   component: SegmentedButtons<string>,
   args: {
-    label: '探し方',
+    label: '探す場所',
     segments: [
-      { value: 'location', label: '現在地', icon: 'crosshairs-gps' },
-      { value: 'area', label: 'エリア', icon: 'map-marker-outline' },
+      { value: 'location', label: '現在地の近く' },
+      { value: 'area', label: 'エリアを選ぶ' },
     ],
     value: 'location',
     onSelect: fn(),
@@ -40,12 +40,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 2つの探し方を切り替える */
+/** 検索の条件の「場所」。選んでいる方にチェックが付く */
 export const TwoSegments: Story = {
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('radio', { name: 'エリア' }));
+    await userEvent.click(canvas.getByRole('radio', { name: 'エリアを選ぶ' }));
     await expect(args.onSelect).toHaveBeenCalledWith('area');
-    await expect(canvas.getByRole('radio', { name: 'エリア' })).toBeChecked();
-    await expect(canvas.getByRole('radio', { name: '現在地' })).not.toBeChecked();
+    await expect(canvas.getByRole('radio', { name: 'エリアを選ぶ' })).toBeChecked();
+    await expect(canvas.getByRole('radio', { name: '現在地の近く' })).not.toBeChecked();
   },
 };

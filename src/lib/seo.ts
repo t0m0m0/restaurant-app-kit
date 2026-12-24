@@ -58,11 +58,11 @@ export const PAGES: Record<PageName, Page> = {
   results: { title: '検索結果', index: false },
   'edit-conditions': { title: '条件を変更', index: false },
   'shop/[id]': { title: '店舗詳細', index: false },
-  'exclusions/index': { title: '除外の内訳', index: false },
+  'exclusions/index': { title: 'いつも除外するお店', index: false },
   'exclusions/[rule]': { title: '除外した店', index: false },
   'rules/index': { title: '除外ルール', index: false },
   'rules/keywords': { title: '除外するキーワード', index: false },
-  'rules/shops': { title: '除外した店', index: false },
+  'rules/shops': { title: '個別に除外した店', index: false },
   'rules/brand-dictionary': { title: 'チェーン店', index: false },
   about: {
     title: 'このアプリについて',
