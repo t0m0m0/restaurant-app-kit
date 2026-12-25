@@ -98,10 +98,7 @@ function TextLink({ title, hint, onPress }: { title: string; hint: string; onPre
   );
 }
 
-/** 予約ボタンの下に出す、広告であることの表記の短い形。全文はページの最後に出す */
-const SHORT_DISCLOSURE = '予約が成立すると、運営者が紹介料を受け取ることがあります。';
-
-/** 広告であることの表記。「広告」の札と文 */
+/** 予約ボタンの下に出す、広告であることの表記。「広告」の札と文。ページの中で出すのはここだけにする */
 function AdDisclosure({ text }: { text: string }) {
   const colors = useColors();
   return (
@@ -235,7 +232,7 @@ export default function ShopScreen() {
           else void WebBrowser.openBrowserAsync(link);
         }}
       />
-      {disclosure ? <AdDisclosure text={SHORT_DISCLOSURE} /> : null}
+      {disclosure ? <AdDisclosure text={disclosure} /> : null}
     </>
   ) : null;
 
@@ -390,8 +387,7 @@ export default function ShopScreen() {
           </>
         )}
 
-        <View style={{ paddingHorizontal: twoColumns ? 0 : spacing.md, gap: spacing.sm }}>
-          {disclosure ? <AdDisclosure text={disclosure} /> : null}
+        <View style={{ paddingHorizontal: twoColumns ? 0 : spacing.md }}>
           <CreditFooter withPhotoCredit={false} />
         </View>
       </ScrollView>
